@@ -1,0 +1,1457 @@
+---
+title: "Álgebra lineal con R"
+---
+
+```{r setup, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+---
+
+## Introducción {#sec:algebra-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                          				  				  			         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El álgebra lineal es una herramienta fundamental en la enseñanza de la matemática a nivel universitario. Los sistemas de ecuaciones lineales, las transformaciones lineales, los modelos de equilibrio y muchas otras estructuras matemáticas se expresan de forma natural mediante matrices y vectores. 
+R proporciona un conjunto robusto de funciones para el álgebra lineal, tanto en su base como a través de paquetes especializados como **`matlib`**, que está diseñado específicamente para la enseñanza y el aprendizaje de conceptos de álgebra matricial.
+
+En este capítulo exploraremos las operaciones matriciales básicas, la resolución de sistemas de ecuaciones lineales, el cálculo de autovalores y autovectores, la descomposición de matrices, y finalmente aplicaremos estas herramientas a modelos concretos. Entre los ejemplos de aplicación que utilizaremos se encuentran el equilibrio de un mercado con dos bienes y el modelo de insumo-producto de Leontief, que son clásicos en la enseñanza de la matemática aplicada a la economía. El objetivo no es reemplazar el desarrollo teórico del álgebra lineal, sino mostrar cómo R permite verificar resultados, explorar propiedades y resolver problemas de forma eficiente, tanto en el aula como en el trabajo profesional.
+
+
+---
+
+## Operaciones básicas con matrices {#sec:algebra-oper}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Operaciones básicas con matrices           				  				  	       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las matrices son la estructura de datos sobre la que se construye todo el álgebra lineal. Antes de abordar la resolución de sistemas, el cálculo de autovalores o las descomposiciones, es necesario dominar las operaciones elementales: cómo se crea una matriz, cómo se suman y multiplican, y cómo se obtienen la transpuesta, el determinante y la inversa. Esta sección cubre esas operaciones con las funciones base de R.
+
+
+###  Creación de matrices {#subsec:algebra-oper-matrix}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.1                                         -->
+<!-- Creación de matrices                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `matrix()` es la forma estándar de crear una matriz en R. Su sintaxis básica es:
+
+`matrix(data, nrow, ncol, byrow = FALSE, dimnames = NULL)`
+
+donde:
+
+- `data` : un vector de datos que se utilizarán para llenar la matriz.
+- `nrow` : el número de filas.
+- `ncol` : el número de columnas.
+- `byrow` : un valor lógico. Si es `FALSE` (valor por defecto), los datos se rellenan por columnas; si es `TRUE`, se rellenan por filas.
+- `dimnames` : una lista de dos vectores para nombrar las filas y las columnas.
+
+El siguiente bloque muestra tres formas de crear matrices: una matriz 3x3 rellenada por columnas (el comportamiento por defecto), una matriz 2x3 rellenada por filas, y una matriz con nombres de filas y columnas especificados mediante `dimnames`.
+
+
+```{r}
+## Matriz 3x3 rellenada por columnas (comportamiento por defecto)
+A <- matrix(1:9, nrow = 3, ncol = 3)
+A
+
+## Matriz 2x3 rellenada por filas
+B <- matrix(1:6, nrow = 2, ncol = 3, byrow = TRUE)
+B
+
+## Matriz con nombres de filas y columnas
+C <- matrix(1:4, nrow = 2, ncol = 2,
+           dimnames = list(c("Fila1", "Fila2"), 
+                           c("Col1", "Col2"))
+           )
+C
+```
+
+
+---
+
+### Operaciones elemento a elemento {#subsec:algebra-oper-elem}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.2                                         -->
+<!-- Operaciones elemento a elemento             			     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las operaciones aritméticas básicas (`+`, `-`, `*`, `/`) se aplican elemento a elemento cuando se usan con matrices del mismo tamaño. Es decir, la suma de dos matrices suma cada elemento de la primera con el elemento correspondiente de la segunda, y lo mismo ocurre con la resta, la multiplicación y la división. Este comportamiento es distinto del producto matricial, que se estudia en la subsección siguiente.
+
+El siguiente bloque ilustra la suma, el producto elemento a elemento y la división elemento a elemento de la matriz `A` consigo misma.
+
+```{r}
+## Suma de matrices
+A + A
+
+## Producto elemento a elemento (no es el producto matricial)
+A * A
+
+## División elemento a elemento
+A / A
+```
+
+---
+
+<!-- <br> -->
+
+### Producto matricial {#subsec:algebra-oper-prod}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.3                                         -->
+<!-- Producto matricial             			                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El producto matricial se realiza con el operador `%*%`. 
+Su sintaxis es simplemente `A %*% B`, donde `A` y `B` son matrices con dimensiones compatibles: el número de columnas de `A` debe coincidir con el número de filas de `B`. 
+El resultado es una nueva matriz cuyas dimensiones son el número de filas de `A` por el número de columnas de `B`.
+
+El siguiente bloque muestra el producto de dos matrices, el producto de una matriz por un vector, y el producto de un vector por una matriz. 
+En los dos últimos casos, R interpreta el vector como columna o como fila según la posición que ocupe en el producto, para que las dimensiones resulten conformables.
+
+
+```{r}
+## Producto matricial
+B %*% A
+
+
+## Producto de una matriz por un vector
+x <- c(1, 2, 3)
+A %*% x
+
+## Producto de un vector por una matriz 
+x %*% A
+
+## Producto de un vector por una matriz (transponiendo el vector)
+t(x) %*% A
+```
+
+
+<br>
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 IMPORTANTE</span>**  
+En R, un objeto creado mediante `c()` es un vector y no tiene, por sí mismo, orientación de fila o de columna. 
+Al utilizar el operador `%*%`, R interpreta el vector según la posición que ocupa en el producto, de modo que las dimensiones resulten conformables.
+
+
+Así, si `A` es una matriz ($n\times n$) y `x` es un vector de longitud ($n$),
+<p style="text-align: center;">
+  `A %*% x`
+</p>
+interpreta `x` como un vector columna, por lo que el resultado es un vector de longitud ($n$). 
+
+En cambio,
+<p style="text-align: center;">
+  `x %*% A`
+</p>
+interpreta `x` como un vector fila, por lo que también se obtiene un vector de longitud ($n$).
+
+
+Esta última operación es equivalente a `t(x) %*% A` ya que `t(x)` transforma explícitamente el vector x en una matriz fila de dimensión ($1\times n$).
+
+<br>
+Por el contrario, `A %*% t(x)` no resulta conformable: `t(x)` es una matriz fila de dimensión ($1\times n$), mientras que A es ($n\times n$). 
+Por lo tanto, se intenta realizar el producto $(n\times n)(1\times n)$, cuyas dimensiones interiores no coinciden. 
+En consecuencia, R genera un error de incompatibilidad de dimensiones. 
+
+Para obtener explícitamente una matriz columna a partir de x, puede utilizarse, por ejemplo,
+<p style="text-align: center;">
+  `matrix(x, ncol = 1)`
+</p>
+que produce una matriz de dimensión ($n\times 1$).
+</div>
+
+---
+
+<!-- <br> -->
+
+### Transpuesta, determinante e inversa {#subsec:algebra-oper-transp}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.4                                         -->
+<!-- Transpuesta, determinante e inversa 						       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `t()` calcula la transpuesta de una matriz o un vector. Su sintaxis es simplemente `t(x)`, donde `x` es una matriz o un vector. La transpuesta intercambia filas por columnas: si `A` es de dimensión $n \times m$, `t(A)` es de dimensión $m \times n$.
+
+Por su parte, `det()` calcula el determinante de una matriz cuadrada. Su sintaxis es `det(x)`, donde `x` es una matriz cuadrada. El determinante es un número que indica si la matriz es invertible: si es distinto de cero, la matriz tiene inversa; si es cero, la matriz es singular y no se puede invertir.
+
+Finalmente `solve()`, calcula la inversa de una matriz cuadrada cuando se usa como `solve(a)`, o resuelve el sistema $A \mathbf{x} = \mathbf{b}$ cuando se usa como `solve(a, b)`. Su sintaxis básica es:
+
+`solve(a, b, ...)`
+
+donde:
+
+- `a` : una matriz cuadrada.
+- `b` : un vector o matriz del lado derecho del sistema. Si se omite, `solve(a)` devuelve la inversa de `a`.
+
+<br>
+
+El siguiente bloque muestra la transpuesta y el determinante de `A`, y la inversa de una matriz `M` de 2x2. La verificación final comprueba que `M %*% M_inv` es la matriz identidad.
+
+
+```{r}
+## Transpuesta
+t(A)
+
+## Determinante
+det(A)
+
+## Inversa (matriz cuadrada no singular)
+M <- matrix(c(2, 1, 1, 3), nrow = 2, ncol = 2)
+M_inv <- solve(M)
+M_inv
+
+## Verificamos que M %*% M_inv es la matriz identidad
+M %*% M_inv
+
+zapsmall(M %*% M_inv)
+```
+
+<br>
+
+>**Notas:** 
+>
+> * La función es `zapsmall()`. Reemplaza por cero todos los números cuyo valor absoluto es menor que una tolerancia, lo que permite visualizar la matriz identidad sin los residuos numéricos de la aritmética de punto flotante.
+>
+> * Si la matriz es singular (determinante cero), `solve()` producirá un error. Es recomendable verificar el determinante antes de intentar invertir.
+
+<br>
+
+---
+
+## Resolución de sistemas de ecuaciones lineales con `solve()` {#sec:algebra-sist}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Resolución de sistemas de ecuaciones lineales con `solve()` 				     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `solve()` también permite resolver un sistema de ecuaciones lineales de la forma $\mathbf{A}\mathbf{x} = \mathbf{b}$. Su sintaxis es la misma: `solve(a, b)`, donde `a` es la matriz de coeficientes y `b` es el vector de términos independientes. La solución que devuelve es el vector $\mathbf{x}$ que satisface todas las ecuaciones simultáneamente.
+
+
+Consideremos un primer ejemplo con dos ecuaciones y dos incógnitas:
+\begin{eqnarray*}
+  \begin{cases}
+    2x + y = 5 \\
+    x + 3y = 10 
+    \end{cases}
+\end{eqnarray*}
+
+En R, la matriz de coeficientes se construye con los coeficientes de las incógnitas, y el vector de términos independientes con los valores del lado derecho. La solución se obtiene con `solve()` y se verifica multiplicando la matriz por el vector solución.
+
+
+```{r}
+## Sistema 2x2:
+#               2x + y = 5
+#               x + 3y = 10
+A_sys <- matrix(c(2, 1, 
+                  1, 3), 
+                nrow = 2, ncol = 2, 
+                byrow = TRUE)
+b_sys <- c(5, 10)
+
+## Solución
+x_sol <- solve(A_sys, b_sys)
+x_sol
+
+## Verificación
+A_sys %*% x_sol
+```
+
+
+<br>
+
+El procedimiento se extiende sin cambios a sistemas de mayor tamaño. Consideremos ahora un sistema de tres ecuaciones con tres incógnitas:
+
+\begin{eqnarray*}
+  \begin{cases}
+    2x + y - z = 8 \\
+    -3x - y + 2z = -11 \\
+    -2x + y + 2z = -3
+    \end{cases}
+\end{eqnarray*}
+
+Se construye la matriz de coeficientes y el vector de términos independientes, se resuelve con `solve()` y se verifica el resultado.
+
+```{r}
+## Matriz de coeficientes
+A <- matrix(c(2, 1, -1,
+              -3, -1, 2,
+              -2, 1, 2),
+            nrow = 3, ncol = 3, byrow = TRUE)
+
+# Vector de términos independientes
+b <- c(8, -11, -3)
+
+## Resolución del sistema
+sol <- solve(A, b)
+sol
+
+## Verificación: A %*% sol debe ser igual a b
+A %*% sol
+```
+
+
+<br>
+
+
+Para sistemas con más ecuaciones que incógnitas (sobredeterminados) o con más incógnitas que ecuaciones (subdeterminados), `solve()` no es directamente aplicable. En estos casos, se puede utilizar la función `qr.solve()`, que resuelve el sistema por mínimos cuadrados utilizando la descomposición QR.
+
+La función `qr.solve()` tiene la sintaxis `qr.solve(a, b, tol = 1e-07)`, donde `a` es la matriz de coeficientes, `b` es el vector del lado derecho, y `tol` es la tolerancia para detectar singularidades.
+
+El siguiente ejemplo resuelve un sistema sobredeterminado, donde hay más ecuaciones que incógnitas y no existe una solución exacta. Consideremos el sistema:
+
+\begin{eqnarray*}
+  \begin{cases}
+    x + 2y = 6 \\
+    x + 3y = 9 \\
+    x + 4y = 12
+    \end{cases}
+\end{eqnarray*}
+
+Se trata de tres ecuaciones con dos incógnitas. No existe un par $(x, y)$ que satisfaga las tres simultáneamente, porque la primera y la tercera implican valores incompatibles de $x$ e $y$. La función `qr.solve()` devuelve la solución de mínimos cuadrados, que minimiza la suma de los cuadrados de los residuos.
+
+
+```{r}
+## Sistema sobredeterminado: más ecuaciones que incógnitas
+A_over <- matrix(c(1, 1, 1, 2, 3, 4), nrow = 3, ncol = 2)
+b_over <- c(6, 9, 12)
+
+## Solución de mínimos cuadrados con qr.solve()
+qr.solve(A_over, b_over)
+```
+
+---
+
+<br>
+
+## Autovalores y autovectores {#sec:algebra-eigen}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Autovalores y autovectores 															               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El cálculo de autovalores y autovectores es esencial en muchas áreas de la matemática aplicada: para analizar la estabilidad de sistemas dinámicos, estudiar la convergencia de procesos iterativos, o realizar análisis de componentes principales. En economía, por ejemplo, se utiliza para analizar la estabilidad de modelos de equilibrio y la convergencia de modelos de crecimiento. Los autovalores indican cómo se expande o contrae una transformación lineal en distintas direcciones, y los autovectores indican cuáles son esas direcciones.
+
+La función base `eigen()` calcula los autovalores y autovectores de una matriz cuadrada. Su sintaxis es:
+
+`eigen(x, symmetric = FALSE, only.values = FALSE)`
+
+donde:
+
+- `x` : una matriz cuadrada.
+- `symmetric` : un valor lógico. Si es `TRUE`, se asume que la matriz es simétrica, lo que permite utilizar algoritmos más eficientes y garantiza que los autovalores sean reales.
+- `only.values` : si es `TRUE`, solo se devuelven los autovalores (no los autovectores).
+
+<br>
+
+La función devuelve una lista con dos elementos: `$values` (vector de autovalores) y `$vectors` (matriz cuyas columnas son los autovectores correspondientes).
+
+El siguiente bloque calcula los autovalores y autovectores de una matriz simétrica `S`, y verifica la relación fundamental $S \mathbf{v} = \lambda \mathbf{v}$ para el primer autovalor y su autovector asociado.
+
+
+
+```{r}
+## Matriz de ejemplo (simétrica)
+S <- matrix(c(4, 2, 2, 3), 
+            nrow = 2, ncol = 2)
+
+## Cálculo de autovalores y autovectores
+eigen(S)
+
+## Cálculo de autovalores y autovectores
+eig <- eigen(S)
+eig$values
+eig$vectors
+
+```
+
+
+<br>
+
+La verificación de que todos los autovectores satisfacen la relación $S \mathbf{v}_i = \lambda_i \mathbf{v}_i$ puede hacerse comparando dos matrices: el producto de la matriz original por la matriz de autovectores, y el producto de la matriz de autovectores por la matriz diagonal de autovalores. Si ambos productos coinciden, todos los pares autovalor-autovector son correctos.
+
+Para escribir la relación en forma matricial, conviene partir de la ecuación que satisface cada autovector. Si la matriz $S$ tiene $n$ autovalores $\lambda_1, \lambda_2, \dots, \lambda_n$ y $n$ autovectores asociados $\mathbf{v}_1, \mathbf{v}_2, \dots, \mathbf{v}_n$, cada par cumple:
+
+$$
+  S \mathbf{v}_i = \lambda_i \mathbf{v}_i, \quad i = 1, \dots, n.
+$$
+
+Si se agrupan los autovectores como columnas de una matriz $V = [\mathbf{v}_1 \; \mathbf{v}_2 \; \dots \; \mathbf{v}_n]$ y los autovalores como elementos diagonales de una matriz $D = \mathrm{diag}(\lambda_1, \lambda_2, \dots, \lambda_n)$, entonces el producto $S V$ devuelve una matriz cuyas columnas son $S \mathbf{v}_1, S \mathbf{v}_2, \dots, S \mathbf{v}_n$. 
+Por la relación anterior, esas columnas son $\lambda_1 \mathbf{v}_1, \lambda_2 \mathbf{v}_2, \dots, \lambda_n \mathbf{v}_n$, que es exactamente lo que se obtiene al multiplicar $V$ por $D$ a la derecha, porque $V D$ multiplica cada columna $i$ de $V$ por el escalar $\lambda_i$. Por lo tanto, la relación para todos los autovectores a la vez se escribe:
+
+$$
+S V = V D.
+$$
+
+```{r}
+## Verificación para todos los autovectores a la vez
+zapsmall(S %*% eig$vectors) == zapsmall(eig$vectors %*% diag(eig$values))
+```
+
+Si se prefiere una verificación que devuelva `TRUE` o `FALSE` de forma global, se puede usar `all()`:
+
+```{r}
+## Verificación global
+all(zapsmall(S %*% eig$vectors) == zapsmall(eig$vectors %*% diag(eig$values)))
+```
+
+<br>
+
+> **Nota:** `diag()` en R tiene dos comportamientos según el argumento que recibe. Cuando se le pasa un vector, devuelve una matriz diagonal cuyos elementos son los del vector. Cuando se le pasa una matriz, devuelve el vector de su diagonal principal. En la verificación anterior, `diag(eig$values)` construye la matriz diagonal de autovalores, lo que permite escribir la relación $S V = V D$ en forma matricial y comprobar de una sola vez que todos los pares autovalor-autovector satisfacen la ecuación.
+
+
+<!-- <br> -->
+
+### Autovalores y autovectores de una matriz no simétrica {#subsec:algebra-eigen-complex}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.1                                           -->
+<!-- Autovalores y autovectores de una matriz no simétrica -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+Para matrices no simétricas, los autovalores pueden ser reales o complejos. Cuando la matriz representa una transformación que incluye una rotación, los autovalores aparecen en pares conjugados con parte imaginaria distinta de cero. 
+La función `eigen()` maneja estos casos devolviendo números complejos, que R representa con la notación `a+bi`, donde `i` es la unidad imaginaria.
+
+Un caso típico es la matriz de rotación en el plano:
+
+\begin{eqnarray*}
+N 
+  = \begin{pmatrix}
+    0 & -1 \\
+    1 & 0
+    \end{pmatrix}
+\end{eqnarray*}
+cuyos autovalores son $i$ y $-i$, ambos con parte real nula. El siguiente bloque muestra el cálculo con `eigen()`.
+
+```{r}
+## Matriz no simétrica con autovalores complejos (rotación pura)
+N <- matrix(c(0, 1, -1, 0), nrow = 2, ncol = 2)
+eigen(N)
+```
+
+
+Cuando la rotación se combina con un escalamiento, los autovalores complejos tienen parte real distinta de cero. Por ejemplo, la matriz:
+\begin{eqnarray*}
+N_2 
+  = \begin{pmatrix}
+    1 & -1 \\
+    1 & 1
+  \end{pmatrix}
+\end{eqnarray*}
+tiene autovalores $1+i$ y $1-i$, que son conjugados entre sí.
+
+```{r}
+## Matriz no simétrica con autovalores complejos con parte real no nula
+N2 <- matrix(c(1, 1, -1, 1), nrow = 2, ncol = 2)
+eigen(N2)
+```
+
+En ambos casos, la función `eigen()` devuelve un vector de autovalores complejos y una matriz de autovectores también complejos. La interpretación geométrica de estos autovalores está ligada a la rotación y al escalamiento que la matriz induce en el plano.
+
+
+---
+
+<br>
+
+## Descomposición de matrices {#sec:algebra-descomp}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Descomposición de matrices 															               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La descomposición de matrices es una herramienta fundamental en álgebra lineal numérica y tiene aplicaciones directas en estadística, optimización y análisis de datos. Consiste en expresar una matriz como producto de otras matrices con propiedades especiales (triangulares, ortogonales, diagonales), lo que facilita la resolución de sistemas, el cálculo de determinantes y la comprensión de la estructura de los datos.
+
+
+### Descomposición QR {#subsec:algebra-descomp-qr}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.1                                           -->
+<!-- Descomposición QR -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La descomposición QR factoriza una matriz como el producto de una matriz ortogonal ($Q$) y una triangular superior ($R$). Es la base de `qr.solve()` para mínimos cuadrados y se utiliza en la resolución de sistemas sobredeterminados.
+
+En R, esta descomposición se calcula con `qr()`, cuya sintaxis es `qr(x, tol = 1e-07, LAPACK = FALSE)`. Sin embargo, el objeto que devuelve `qr()` no contiene las matrices Q y R de forma explícita, sino una **representación compacta** de la descomposición. Esa representación incluye los siguientes componentes:
+
+- `$qr` : una matriz que contiene a R en su parte triangular superior (incluida la diagonal) y, en la parte triangular inferior, los vectores de Householder que permiten reconstruir Q.
+- `$rank` : el rango de la matriz.
+- `$qraux` : un vector con información auxiliar necesaria para reconstruir los vectores de Householder.
+- `$pivot` : el orden de las columnas si se hubiera usado pivoteo.
+
+El siguiente bloque muestra el objeto compacto que devuelve `qr()` para la matriz `M`:
+
+```{r}
+## Objeto compacto que devuelve qr()
+qr(M)
+```
+
+
+<br>
+
+La matriz R puede extraerse directamente de la parte triangular superior de `qr$qr`, reemplazando por cero los elementos que están por debajo de la diagonal. La matriz $Q$, en cambio, puede obtenerse recordando que $M = Q R$, de modo que $Q = M R^{-1}$. Esta relación permite recuperar $Q$ sin necesidad de reconstruir los vectores de Householder, que es un proceso más complejo.
+
+El siguiente bloque extrae R y Q manualmente a partir del objeto compacto, y verifica que su producto reconstruye la matriz original:
+
+```{r}
+## Descomposición QR de M
+qr_decomp <- qr(M)
+
+## Extraer R: parte triangular superior de qr$qr
+R_manual <- qr_decomp$qr
+R_manual[lower.tri(R_manual)] <- 0
+R_manual
+
+## Extraer Q: Q = M %*% R^{-1}
+Q_manual <- M %*% solve(R_manual)
+Q_manual
+
+## Verificación: M = Q %*% R
+all(zapsmall(Q_manual %*% R_manual) == zapsmall(M))
+```
+
+
+
+<br>
+
+Para obtener las matrices $Q$ y $R$ de forma directa, R proporciona las funciones `qr.Q()` y `qr.R()`, que toman el objeto compacto y reconstruyen cada matriz. Sus sintaxis son `qr.Q(qr, complete = FALSE, Dvec = NULL)` y `qr.R(qr, complete = FALSE)`. 
+El siguiente bloque calcula la descomposición, extrae $Q$ y $R$, y verifica que su producto reconstruye la matriz original.
+
+```{r}
+## Descomposición QR de M
+qr_decomp <- qr(M)
+
+## Extraer Q y R
+Q <- qr.Q(qr_decomp)
+Q
+
+R <- qr.R(qr_decomp)
+R
+
+## Verificación: M = Q %*% R
+all(zapsmall(Q %*% R) == zapsmall(M))
+```
+
+En resumen, `qr()` no devuelve Q y R directamente, sino una representación interna eficiente de la descomposición. Las funciones `qr.Q()` y `qr.R()` son las que permiten acceder a las matrices Q y R de forma explícita a partir de ese objeto compacto.
+
+
+---
+
+<!-- <br> -->
+
+### Descomposición de Cholesky {#subsec:algebra-descomp-chol}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.2                                           -->
+<!-- Descomposición de Cholesky -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La descomposición de Cholesky es un caso particular de la descomposición LU que se aplica exclusivamente a **matrices simétricas definidas positivas**. Una matriz $A$ es simétrica si $A = A^\top$, y es definida positiva si todos sus autovalores son estrictamente positivos, lo que equivale a que $\mathbf{x}^\top A \mathbf{x} > 0$ para todo vector $\mathbf{x} \neq \mathbf{0}$. Estas matrices aparecen con frecuencia en estadística y econometría, por ejemplo en las matrices de covarianzas, y en optimización, donde la matriz Hessiana de una función convexa es definida positiva.
+
+La descomposición de Cholesky factoriza una matriz simétrica definida positiva $A$ como el producto de una matriz triangular superior $R$ y su transpuesta:
+
+\begin{eqnarray*}
+  A = R^\top R,
+\end{eqnarray*}
+donde $R$ es una matriz triangular superior con elementos diagonales estrictamente positivos. Esta factorización es única, y es más eficiente que la descomposición LU general, porque aprovecha la simetría de la matriz y solo requiere calcular la mitad de los elementos.
+
+En R, la función base `chol()` calcula la descomposición de Cholesky. Su sintaxis es `chol(x, pivot = FALSE, ...)`, donde `x` es una matriz simétrica definida positiva. Si `pivot = TRUE`, se realiza un pivoteo para mayor estabilidad numérica cuando la matriz está cerca de ser singular. La función devuelve el factor superior $R$, no la matriz $L$ de la descomposición LU.
+
+El siguiente bloque calcula la descomposición de Cholesky de la matriz simétrica `S`, que ya habíamos usado en la sección de autovalores, y verifica que el producto de la transpuesta del factor por el factor reconstruye la matriz original.
+
+```{r}
+## Descomposición de Cholesky (la matriz S es simétrica definida positiva)
+chol(S)
+
+## Verificación: t(R) %*% R = S
+R_chol <- chol(S)
+all(zapsmall(t(R_chol) %*% R_chol) == zapsmall(S))
+```
+
+La verificación confirma que $R^\top R = S$. El resultado es la matriz original `S`, lo que muestra que la factorización es correcta. La función `chol()` devuelve únicamente el factor $R$; si se necesita el factor triangular inferior $L = R^\top$, basta con transponer el resultado.
+
+La descomposición de Cholesky tiene aplicaciones directas en la resolución de sistemas de ecuaciones, en la simulación de variables aleatorias con una estructura de correlación dada, y en el cálculo del determinante de una matriz simétrica definida positiva, que se obtiene como el cuadrado del producto de los elementos diagonales de $R$.
+
+
+<br>
+
+>**Nota:** La descomposición LU no está implementada directamente en la base de R. Para realizarla, es necesario recurrir al paquete `matlib` (que veremos en la @sec-subsec-algebra-matlib-lu) o a paquetes especializados como `Matrix`.
+
+
+---
+
+### Descomposición en valores singulares (SVD) {#subsec:algebra-descomp-svd}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.3                                           -->
+<!-- Descomposición en valores singulares (SVD) -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La descomposición en valores singulares (SVD, por _Singular Value Decomposition_) es una de las descomposiciones matriciales más versátiles y se utiliza, entre otras aplicaciones, en el análisis de componentes principales, la compresión de datos y la solución de sistemas mal condicionados. A diferencia de la descomposición QR o la de Cholesky, la SVD existe para **cualquier matriz**, sea cuadrada o rectangular, simétrica o no, de rango completo o no.
+
+Para una matriz $A$ de dimensión $n\times p$, la SVD permite expresar la matriz como:
+\begin{eqnarray*}
+A 
+  = U D V^\top,
+\end{eqnarray*}
+donde $U$ es una matriz ortogonal de dimensión $n\times n$, $V$ es una matriz ortogonal de dimensión $p\times p$, y $D$ es una matriz diagonal rectangular de dimensión $n\times p$ cuyos elementos diagonales son los **valores singulares** de $A$. En particular, las columnas de $U$ son los **vectores singulares izquierdos**, mientras que las columnas de $V$ son los **vectores singulares derechos**. Los valores singulares son siempre no negativos y se ordenan de mayor a menor.
+
+Esta descomposición permite reconstruir la matriz original a partir de sus tres componentes. En R, la función `svd()` devuelve una lista con tres elementos: `$d` (un vector con los valores singulares), `$u` (la matriz de vectores singulares izquierdos) y `$v` (la matriz de vectores singulares derechos). La matriz $D$ no se devuelve directamente, sino que hay que construirla a partir del vector `$d`, colocando los valores singulares en la diagonal mediante `diag()`. Una vez construida $D$, la matriz original se recupera con `U %*% D %*% t(V)`.
+
+La función `svd()` tiene la sintaxis `svd(x, nu = min(n, p), nv = min(n, p))`, donde `x` es la matriz, `nu` es el número de vectores singulares izquierdos a calcular y `nv` es el número de vectores singulares derechos. Por defecto, se calculan todos los vectores singulares, pero en matrices muy grandes puede ser conveniente limitar su número para ahorrar memoria.
+
+El siguiente bloque calcula la SVD de la matriz `M`, muestra sus componentes y reconstruye la matriz original.
+
+```{r}
+M
+
+## SVD de una matriz
+svd(M)
+
+## SVD de una matriz
+svd_decomp <- svd(M)
+svd_decomp$d    # valores singulares
+svd_decomp$u    # vectores singulares izquierdos
+svd_decomp$v    # vectores singulares derechos
+
+## Reconstrucción de la matriz original
+U <- svd_decomp$u
+D <- diag(svd_decomp$d)
+V <- svd_decomp$v
+
+## Verificación
+all(zapsmall(U %*% D %*% t(V)) == zapsmall(M))
+
+```
+
+La reconstrucción devuelve la matriz original `M`, lo que confirma que la descomposición es correcta. La ventaja de la SVD es que permite aproximar la matriz original usando solo los primeros valores singulares, lo que la convierte en una herramienta fundamental para la reducción de dimensionalidad. Si se conservan los $k$ valores singulares más grandes y se descartan los restantes, se obtiene la mejor aproximación de rango $k$ de la matriz original, en el sentido de la norma de Frobenius.
+
+---
+
+<!-- <br> -->
+
+## El paquete `matlib` {#sec:algebra-matlib}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- El paquete `matlib` 															  		  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete `matlib` es una colección de funciones diseñadas específicamente para la enseñanza y el aprendizaje del álgebra lineal y la estadística multivariada. A diferencia de las funciones base de R, que están optimizadas para la producción y la eficiencia computacional, las funciones de `matlib` están pensadas para **mostrar los pasos intermedios de los algoritmos** y para **ilustrar conceptos** de forma visual y didáctica. La documentación del paquete lo describe como "funciones para propósitos tutoriales en la enseñanza y aprendizaje de ideas de álgebra matricial usando R".
+
+##### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+install.packages("matlib")
+library(matlib)
+```
+
+```{r, echo=FALSE}
+library(matlib)
+```
+
+
+### Inversa con `inv()` {#subsec:algebra-matlib-inv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.1                                           -->
+<!-- Inversa con `inv()`                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `inv()` calcula la inversa de una matriz cuadrada. Su sintaxis es `inv(x)`, donde `x` es una matriz cuadrada. El resultado es la matriz $\mathbf{A}^{-1}$ tal que $\mathbf{A}\mathbf{A}^{-1} = \mathbf{I}$.
+
+La diferencia entre `inv()` y `solve()` es fundamentalmente didáctica. La función base `solve()` está diseñada para resolver sistemas de ecuaciones lineales de la forma $\mathbf{A}\mathbf{x} = \mathbf{b}$. Cuando se usa con un solo argumento, `solve(A)` devuelve la inversa de `A`, pero este comportamiento no es evidente para quien está aprendiendo: el nombre `solve` sugiere "resolver", no "invertir". En cambio, `inv()` tiene un nombre explícito que coincide con la notación matemática $\mathbf{A}^{-1}$, lo que facilita la asociación mental. Además, `inv()` forma parte de un conjunto de funciones de `matlib` diseñadas para ilustrar propiedades de la inversa, como la reflexividad $\text{inv}(\text{inv}(\mathbf{A})) = \mathbf{A}$ o la simetría $(\mathbf{A}^{-1})^\top = (\mathbf{A}^\top)^{-1}$. Este enfoque guiado es lo que la hace más adecuada para el aula.
+
+El siguiente bloque calcula la inversa de una matriz 3x3 con `inv()` y verifica que su producto con la matriz original es la identidad. La función `zapsmall()` se utiliza para eliminar los residuos numéricos de la aritmética de punto flotante, que de otro modo aparecerían como valores muy pequeños en lugar de ceros.
+
+```{r}
+## Matriz cuadrada no singular
+A <- matrix(c(5, 1, 0, 3, -1, 2, 4, 0, -1), nrow = 3, byrow = TRUE)
+
+## Inversa con inv()
+inv(A)
+
+## Verificación: A %*% inv(A) = I
+zapsmall(A %*% inv(A))
+```
+
+---
+
+<!-- <br> -->
+
+### Forma escalonada con `echelon()` {#subsec:algebra-matlib-echelon}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2                                           -->
+<!-- Forma escalonada con `echelon()`                      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La **forma escalonada** de una matriz es el resultado de aplicar eliminación gaussiana para transformarla en una matriz triangular superior, es decir, una matriz en la que todos los elementos por debajo de la diagonal principal son cero. Si además se normalizan los pivotes a 1 y se eliminan también los elementos por encima de la diagonal, se obtiene la **forma escalonada reducida**. Esta última es la que se utiliza habitualmente para resolver sistemas de ecuaciones, calcular el rango de una matriz o determinar si un sistema tiene solución única, infinitas soluciones o ninguna.
+
+La función `echelon()` de `matlib` calcula la forma escalonada de una matriz y, opcionalmente, resuelve el sistema asociado. Su sintaxis es `echelon(A, B, reduced = TRUE, ...)`, donde:
+
+- `A` : la matriz de coeficientes.
+- `B` : un vector o matriz del lado derecho (opcional). Si se proporciona, la función reduce la matriz aumentada $[A | B]$ y devuelve la solución del sistema.
+- `reduced` : si es `TRUE` (valor por defecto), devuelve la forma escalonada reducida; si es `FALSE`, devuelve la forma escalonada no reducida, en la que los pivotes no están normalizados a 1.
+
+El siguiente bloque muestra ambas formas para la matriz `A`, sin pasar el vector `B`. En este caso, la función solo reduce la matriz de coeficientes, lo que permite estudiar su estructura (por ejemplo, calcular su rango), pero no resolver ningún sistema.
+
+```{r}
+## Forma escalonada reducida de A
+echelon(A)
+
+## Forma escalonada no reducida
+echelon(A, reduced = FALSE)
+```
+
+Para resolver un sistema, hay que pasar también el vector de términos independientes `B`. La función reduce entonces la matriz aumentada $[A | B]$ y devuelve la solución del sistema, además de la forma escalonada. El siguiente bloque resuelve el sistema asociado a la matriz `A` y al vector `b`, usando la misma matriz y el mismo vector que en la sección anterior.
+
+```{r}
+## Definir un vector de términos independientes para A
+b <- c(1, 2, 3)
+
+## Resolver el sistema A x = b con echelon()
+echelon(A, b)
+
+echelon(A, b, reduced = FALSE)
+```
+
+La forma escalonada reducida de la matriz aumentada permite leer directamente la solución del sistema: cada fila no nula corresponde a una ecuación en la que una variable queda despejada en función de las demás. Si aparece una fila de la forma $0 = 0$, el sistema tiene infinitas soluciones; si aparece una fila de la forma $0 = c$ con $c \neq 0$, el sistema es incompatible y no tiene solución. En el ejemplo anterior, el sistema tiene solución única, porque todas las filas son no nulas y los pivotes ocupan posiciones distintas.
+
+---
+
+<!-- <br> -->
+
+### Mostrar ecuaciones con `showEqn()` {#subsec:algebra-matlib-showeq}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.3                                           -->
+<!-- Mostrar ecuaciones con `showEqn()`                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `showEqn()` convierte la representación matricial $\mathbf{A}\mathbf{x} = \mathbf{b}$ en un conjunto de ecuaciones legibles, con las incógnitas escritas explícitamente. Su sintaxis es `showEqn(A, b, vars, simplify = FALSE, ...)`, donde:
+
+- `A` : la matriz de coeficientes.
+- `b` : el vector de términos independientes.
+- `vars` : un vector de caracteres con los nombres de las variables. Si se omite, la función usa los nombres `x1`, `x2`, etc.
+- `simplify` : si es `TRUE`, simplifica la notación de los términos.
+
+Esta función es útil en el aula porque permite mostrar el sistema tal como se escribiría en la pizarra, antes de resolverlo, y ayuda a que los estudiantes conecten la representación matricial con la representación algebraica que ya conocen.
+
+Consideremos el sistema de tres ecuaciones con tres incógnitas que ya hemos usado en las secciones anteriores:
+\begin{eqnarray*}
+  \begin{cases}
+    2x + y - z = 8 \\
+    -3x - y + 2z = -11 \\
+    -2x + y + 2z = -3
+    \end{cases}
+\end{eqnarray*}
+
+El siguiente bloque construye la matriz de coeficientes y el vector de términos independientes, y muestra el sistema con los nombres de variable por defecto y con nombres personalizados.
+
+```{r}
+## Sistema de ecuaciones 3x3
+A_sys <- matrix(c(2, 1, -1, -3, -1, 2, -2, 1, 2), 
+                nrow = 3, byrow = TRUE)
+b_sys <- c(8, -11, -3)
+
+## Mostrar el sistema como ecuaciones
+showEqn(A_sys, b_sys)
+
+## Mostrar el sistema como ecuaciones ("x", "y", "z")
+showEqn(A_sys, b_sys, vars = c("x", "y", "z"))
+```
+
+---
+
+<!-- <br> -->
+
+### Resolver con pasos intermedios: `Solve()` {#subsec:algebra-matlib-solve}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.4                                           -->
+<!-- Resolver con pasos intermedios: `Solve()`             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `Solve()` resuelve un sistema de ecuaciones lineales mostrando los pasos intermedios del método de eliminación y presentando la solución de forma legible. Su sintaxis es `Solve(A, b, vars, verbose = FALSE, simplify = TRUE, fractions = FALSE, ...)`, donde:
+
+- `A` : la matriz de coeficientes.
+- `b` : el vector de términos independientes.
+- `vars` : un vector de caracteres con los nombres de las variables.
+- `verbose` : si es `TRUE`, muestra los pasos intermedios del algoritmo.
+- `fractions` : si es `TRUE`, expresa los resultados como fracciones racionales.
+
+El argumento `fractions = TRUE` resulta especialmente útil en el aula, porque evita los errores de redondeo que introduce la aritmética de punto flotante y permite comparar la solución que devuelve R con la que se obtiene a mano mediante eliminación gaussiana. En lugar de mostrar valores como `0.9999999` o `-2.0000001`, la función presenta la solución exacta en forma de fracciones, lo que facilita la verificación y refuerza la comprensión del método.
+
+El siguiente bloque resuelve el sistema de tres ecuaciones con tres incógnitas que venimos utilizando, mostrando los pasos intermedios y las fracciones.
+
+```{r}
+## Resolver el sistema con pasos y fracciones
+Solve(A_sys, b_sys, fractions = TRUE)
+```
+
+La salida muestra, paso a paso, cómo se transforma la matriz aumentada hasta obtener la solución, y presenta el resultado final como un vector de fracciones. Esta transparencia en el proceso es lo que distingue a `Solve()` de `solve()`: mientras que `solve()` devuelve directamente el vector solución sin mostrar cómo lo obtuvo, `Solve()` expone el razonamiento y permite seguir la eliminación gaussiana paso a paso.
+
+
+---
+
+<!-- <br> -->
+
+### Eliminación gaussiana con `gaussianElimination()` {#subsec:algebra-matlib-gauss}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.5                                           -->
+<!-- Eliminación gaussiana con `gaussianElimination()`     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `gaussianElimination()` muestra el proceso completo de eliminación gaussiana aplicado a la matriz aumentada $[A | b]$, paso a paso. Su sintaxis es `gaussianElimination(A, b, verbose = FALSE, ...)`, donde:
+
+- `A` : la matriz de coeficientes.
+- `b` : el vector de términos independientes.
+- `verbose` : si es `TRUE`, muestra todos los pasos intermedios del algoritmo; si es `FALSE` (valor por defecto), muestra solo el resultado final.
+
+Esta función es complementaria a `Solve()`. Mientras que `Solve()` presenta la solución del sistema de forma legible, `gaussianElimination()` se centra en el proceso de transformación de la matriz aumentada: muestra cómo se van eliminando los elementos por debajo de la diagonal, fila por fila, hasta obtener una matriz triangular superior. Es especialmente útil para que los estudiantes comparen el método que ellos aplican a mano con el que R ejecuta internamente, y para detectar en qué paso se producen los pivotes.
+
+El siguiente bloque muestra la eliminación gaussiana en su forma compacta (solo el resultado final) y en su forma detallada (todos los pasos intermedios).
+
+```{r}
+## Eliminación gaussiana (resultado final)
+gaussianElimination(A_sys, b_sys)
+
+## Eliminación gaussiana paso a paso (con verbose = TRUE)
+gaussianElimination(A_sys, b_sys, verbose = TRUE)
+```
+
+La primera llamada devuelve la matriz aumentada después de completar la eliminación, es decir, la forma triangular superior del sistema. La segunda muestra cada una de las operaciones elementales que se aplican a las filas, lo que permite seguir el proceso completo desde la matriz original hasta la triangular. En el aula, esta transparencia es valiosa porque convierte un procedimiento abstracto en una secuencia de pasos concretos que el estudiante puede reproducir y verificar.
+
+---
+
+<!-- <br> -->
+
+### Descomposición LU con `LU()` {#sec-subsec-algebra-matlib-lu}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.6                                           -->
+<!-- Descomposición LU con `LU()` -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La **descomposición LU** factoriza una matriz $\mathbf{A}$ como el producto de una matriz triangular inferior $\mathbf{L}$ y una matriz triangular superior $\mathbf{U}$, de modo que $\mathbf{P}\mathbf{A} = \mathbf{L}\mathbf{U}$, donde $\mathbf{P}$ es una matriz de permutación que puede ser necesaria si se requieren intercambios de filas para evitar pivotes nulos o para mejorar la estabilidad numérica del algoritmo.
+
+Esta descomposición es fundamental porque permite resolver sistemas de ecuaciones de forma mucho más eficiente que calcular la inversa. La razón es que resolver un sistema con una matriz triangular es trivial: se puede hacer por **sustitución hacia adelante** o **hacia atrás**, que son procesos iterativos muy rápidos y numéricamente estables. Una vez obtenida la factorización $\mathbf{P}\mathbf{A} = \mathbf{L}\mathbf{U}$, resolver $\mathbf{A}\mathbf{x} = \mathbf{b}$ se reduce a resolver dos sistemas triangulares, lo que requiere muchas menos operaciones que invertir la matriz completa.
+
+La función `LU()` de `matlib` calcula esta descomposición. Su sintaxis es `LU(A, b, tol = sqrt(.Machine$double.eps), verbose = FALSE, ...)`, donde:
+
+- `A` : la matriz cuadrada a factorizar.
+- `b` : un vector o matriz del lado derecho (opcional). Si se proporciona, la función también resuelve el sistema.
+- `tol` : la tolerancia para detectar pivotes cercanos a cero.
+- `verbose` : si es `TRUE`, muestra los pasos intermedios del algoritmo.
+
+La función devuelve una lista con tres componentes: `$L` (matriz triangular inferior), `$U` (matriz triangular superior) y `$P` (matriz de permutación). El siguiente bloque calcula la descomposición LU de la matriz `A_sys` y verifica la relación $\mathbf{P}\mathbf{A} = \mathbf{L}\mathbf{U}$.
+
+```{r}
+## Descomposición LU de la matriz A_sys
+ret <- LU(A_sys)
+
+ret$L  # Matriz triangular inferior
+ret$U  # Matriz triangular superior
+ret$P  # Matriz de permutación
+
+## Verificación: P %*% A = L %*% U
+all(zapsmall(ret$P %*% A_sys) == zapsmall(ret$L %*% ret$U))
+all.equal(zapsmall(ret$P %*% A_sys),  zapsmall(ret$L %*% ret$U))
+```
+
+La verificación confirma que la factorización es correcta: el producto de la matriz de permutación por la matriz original coincide con el producto de las matrices triangular inferior y triangular superior. La función `zapsmall()` se utiliza para eliminar los residuos numéricos de la aritmética de punto flotante, y `all.equal()` comprueba que ambas matrices son iguales dentro de una tolerancia razonable.
+
+
+<br>
+
+#### Resolución de un sistema usando la descomposición {#subsubsec:algebra-matlib-lu-sist}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 6.6.1             -->
+<!-- Resolución de un sistema usando la descomposición -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+Una vez que tenemos la factorización $\mathbf{P}\mathbf{A} = \mathbf{L}\mathbf{U}$, resolver el sistema original $\mathbf{A}\mathbf{x} = \mathbf{b}$ se reduce a dos pasos:
+
+1. **Sustitución hacia adelante**: Resolver $\mathbf{L}\mathbf{y} = \mathbf{P}\mathbf{b}$ para $\mathbf{y}$.
+2. **Sustitución hacia atrás**: Resolver $\mathbf{U}\mathbf{x} = \mathbf{y}$ para $\mathbf{x}$.
+
+**¿Qué es la sustitución hacia adelante?** Es el proceso de resolver un sistema donde la matriz de coeficientes es triangular inferior. Se empieza por la primera ecuación (que solo involucra a $y_1$), se despeja $y_1$, y ese valor se sustituye en la segunda ecuación para despejar $y_2$, y así sucesivamente hasta la última. R implementa este proceso con la función `forwardsolve()`.
+
+La función `forwardsolve()` tiene la sintaxis `forwardsolve(l, x, ...)`, donde `l` es la matriz triangular inferior y `x` es el vector del lado derecho. Resuelve el sistema $\mathbf{L}\mathbf{y} = \mathbf{x}$.
+
+**¿Qué es la sustitución hacia atrás?** Es el proceso de resolver un sistema donde la matriz de coeficientes es triangular superior. Se empieza por la última ecuación (que solo involucra a $x_n$), se despeja $x_n$, y ese valor se sustituye en la penúltima ecuación para despejar $x_{n-1}$, y así sucesivamente hasta la primera. R implementa este proceso con la función `backsolve()`.
+
+La función `backsolve()` tiene la sintaxis `backsolve(r, x, ...)`, donde `r` es la matriz triangular superior y `x` es el vector del lado derecho. Resuelve el sistema $\mathbf{R}\mathbf{x} = \mathbf{x}$.
+
+El siguiente bloque resuelve el sistema paso a paso usando la descomposición LU y compara el resultado con `solve()`.
+
+```{r}
+## Resolver el sistema usando la descomposición LU paso a paso:
+## 1. Sustitución hacia adelante: resolver L %*% y = P %*% b
+y <- forwardsolve(ret$L, ret$P %*% b_sys)
+y
+
+## 2. Sustitución hacia atrás: resolver U %*% x = y
+x_lu <- backsolve(ret$U, y)
+x_lu
+
+## Verificación: comparamos con solve()
+cbind(LU = x_lu, solve = solve(A_sys, b_sys))
+```
+
+---
+
+<!-- <br> -->
+
+### Autovalores con `showEig()` {#subsec:algebra-matlib-eigen}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.7                                           -->
+<!-- Autovalores con `showEig()`                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `showEig()` ilustra visualmente el cálculo de autovalores para matrices 2x2 y 3x3. A diferencia de `eigen()`, que devuelve directamente los autovalores y autovectores, `showEig()` muestra el **polinomio característico** de la matriz y su solución, lo que permite comprender de dónde provienen los autovalores. Este enfoque es especialmente útil en el aula, porque conecta el cálculo numérico con el desarrollo algebraico que los estudiantes realizan a mano. Su sintaxis es `showEig(x, ...)`, donde `x` es una matriz cuadrada de tamaño 2x2 o 3x3.
+
+El siguiente bloque muestra el cálculo de autovalores para la matriz simétrica `S` que ya usamos en la sección anterior. Primero se ejecuta `showEig()` para ver el polinomio característico y sus raíces, y luego se compara el resultado con el que devuelve `eigen()`.
+
+```{r}
+## Matriz simétrica 2x2
+S <- matrix(c(4, 2, 2, 3), nrow = 2, ncol = 2)
+
+## Ilustración del cálculo de autovalores
+showEig(S)
+
+## Comparación con eigen()
+eigen(S)
+```
+
+La salida de `showEig()` muestra la ecuación característica $\det(S - \lambda I) = 0$ desarrollada como un polinomio en $\lambda$, junto con sus raíces. Para la matriz `S`, el polinomio es $\lambda^2 - 7\lambda + 8 = 0$, cuyas soluciones son los dos autovalores de la matriz. La comparación con `eigen()` confirma que ambos métodos producen el mismo resultado: `showEig()` muestra el proceso algebraico, y `eigen()` devuelve los valores numéricos.
+
+
+---
+
+<br>
+
+### Inversa generalizada con `Ginv()` {#subsec:algebra-matlib-ginv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.8                                           -->
+<!-- Inversa generalizada con `Ginv()` -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La **inversa generalizada** (o pseudoinversa) extiende el concepto de inversa matricial a matrices que no son cuadradas o que, siendo cuadradas, son singulares. Mientras que la inversa ordinaria $\mathbf{A}^{-1}$ solo existe para matrices cuadradas no singulares, la inversa generalizada $\mathbf{A}^-$ se define como cualquier matriz que satisface la condición $\mathbf{A}\mathbf{A}^-\mathbf{A} = \mathbf{A}$. Esta condición garantiza que $\mathbf{A}^-$ actúa como inversa en el subespacio generado por las columnas de $\mathbf{A}$, y permite resolver sistemas sobredeterminados o subdeterminados, proporcionando una solución de mínimos cuadrados cuando no existe una solución exacta.
+
+La función `Ginv()` de `matlib` calcula una inversa generalizada utilizando eliminación gaussiana. Su sintaxis es `Ginv(A, tol = sqrt(.Machine$double.eps), verbose = FALSE, fractions = FALSE)`, donde:
+
+- `A` : la matriz (cuadrada o rectangular) de la que se quiere calcular la inversa generalizada.
+- `tol` : la tolerancia para detectar pivotes cercanos a cero.
+- `verbose` : si es `TRUE`, muestra los pasos intermedios del algoritmo.
+- `fractions` : si es `TRUE`, expresa los resultados como fracciones racionales.
+
+El propósito de esta función es principalmente didáctico: muestra cómo se puede calcular la inversa generalizada paso a paso, lo que ayuda a comprender por qué la condición $\mathbf{A}\mathbf{A}^-\mathbf{A} = \mathbf{A}$ se cumple incluso cuando la matriz no tiene inversa ordinaria.
+
+El siguiente bloque calcula la inversa generalizada de una matriz singular y verifica la condición $\mathbf{B}\mathbf{B}^-\mathbf{B} = \mathbf{B}$. La matriz `B` es singular porque sus columnas son linealmente dependientes (la tercera columna es el doble de la segunda menos la primera), por lo que no tiene inversa ordinaria. Sin embargo, `Ginv()` devuelve una matriz que satisface la condición de inversa generalizada.
+
+```{r}
+## Matriz singular (no tiene inversa ordinaria)
+B <- matrix(1:9, nrow = 3, ncol = 3)
+B
+
+## Inversa generalizada
+Ginv(B, fractions = TRUE)
+
+## Verificación: B %*% Ginv(B) %*% B = B
+all(zapsmall(B %*% Ginv(B) %*% B) == zapsmall(B))
+```
+
+La verificación confirma que el producto $\mathbf{B}\mathbf{B}^-\mathbf{B}$ reconstruye la matriz original `B`. La inversa generalizada que devuelve `Ginv()` no es única: existen infinitas matrices que satisfacen la condición, y `Ginv()` devuelve una de ellas. En aplicaciones prácticas, la más utilizada es la pseudoinversa de Moore-Penrose, que además de la condición anterior satisface otras tres propiedades adicionales y es única. La función `ginv()` del paquete `MASS` calcula la pseudoinversa de Moore-Penrose, mientras que `Ginv()` de `matlib` se centra en el aspecto didáctico del cálculo paso a paso.
+
+---
+
+<!-- <br> -->
+
+## Aplicaciones {#sec:algebra-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Aplicaciones 															                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las herramientas del álgebra lineal que hemos estudiado en las secciones anteriores se aplican de forma directa a la modelización de problemas en distintas disciplinas. En esta sección presentamos cuatro aplicaciones que ilustran, en conjunto, el uso de los sistemas de ecuaciones lineales, la inversa de una matriz, los autovalores y autovectores, y la descomposición QR. 
+Las dos primeras son aplicaciones económicas clásicas: el equilibrio de un mercado con dos bienes, que se resuelve con un sistema de ecuaciones lineales, y el modelo de insumo-producto de Leontief, que se resuelve con la inversa de una matriz. Las dos siguientes son aplicaciones de alcance más general: las cadenas de Markov, que utilizan autovalores y autovectores para calcular la distribución estacionaria de un sistema que evoluciona entre estados, y el ajuste por mínimos cuadrados, que utiliza la descomposición QR para encontrar la recta que mejor se ajusta a un conjunto de datos. En cada caso, el objetivo no es solo mostrar cómo se resuelve el problema con R, sino también ilustrar cómo los conceptos del álgebra lineal aparecen de forma natural en contextos concretos.
+
+
+### Modelo de equilibrio de mercado con dos bienes {#subsec:algebra-aplic-equilibrio}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.1                                           -->
+<!-- Modelo de equilibrio de mercado con dos bienes 		  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Consideremos un mercado con dos bienes cuyas funciones de demanda y oferta son lineales. El equilibrio se alcanza cuando la cantidad demandada de cada bien iguala a la cantidad ofrecida, lo que da lugar a un sistema de ecuaciones lineales cuyas incógnitas son los precios de equilibrio.
+
+Supongamos que las demandas y ofertas de los dos bienes son:
+\begin{eqnarray*}
+  \begin{cases}
+  Q_{d1} = 100 - 2P_1 + P_2 \\
+  Q_{s1} = -10 + 3P_1 \\
+  Q_{d2} = 80 + P_1 - 3P_2 \\
+  Q_{s2} = -20 + 2P_2
+  \end{cases}
+\end{eqnarray*}
+donde $Q_{d1}$ y $Q_{s1}$ son la cantidad demandada y ofrecida del bien 1, $Q_{d2}$ y $Q_{s2}$ las del bien 2, y $P_1$ y $P_2$ sus precios respectivos. Nótese que la demanda de cada bien depende de su propio precio y del precio del otro bien, lo que refleja la interdependencia entre ambos mercados.
+
+En equilibrio, la cantidad demandada iguala a la cantidad ofrecida en cada mercado: $Q_{d1} = Q_{s1}$ y $Q_{d2} = Q_{s2}$. Esto da lugar a un sistema de dos ecuaciones con dos incógnitas ($P_1$ y $P_2$):
+\begin{eqnarray*}
+  \begin{cases}
+  100 - 2P_1 + P_2 = -10 + 3P_1 \\
+  80 + P_1 - 3P_2 = -20 + 2P_2
+  \end{cases}
+\end{eqnarray*}
+
+Reorganizando los términos para dejar las incógnitas del lado izquierdo y los términos independientes del lado derecho:
+\begin{eqnarray*}
+  \begin{cases}
+  5P_1 - P_2 = 110 \\
+  -P_1 + 5P_2 = 100
+  \end{cases}
+\end{eqnarray*}
+
+El siguiente bloque construye la matriz de coeficientes y el vector de términos independientes, resuelve el sistema con `solve()` y calcula las cantidades de equilibrio sustituyendo los precios obtenidos en las funciones de oferta.
+
+```{r}
+## Matriz de coeficientes y vector de términos independientes
+A_eq <- matrix(c(5, -1, -1, 5), nrow = 2, ncol = 2, byrow = TRUE)
+b_eq <- c(110, 100)
+
+## Resolución del sistema
+P_eq <- solve(A_eq, b_eq)
+P_eq
+
+## Cantidades de equilibrio
+Q1_eq <- -10 + 3 * P_eq[1]
+Q2_eq <- -20 + 2 * P_eq[2]
+
+c(Q1 = Q1_eq, Q2 = Q2_eq)
+```
+
+La solución del sistema devuelve los precios de equilibrio de ambos bienes, y las cantidades se obtienen sustituyendo esos precios en las funciones de oferta. El resultado permite verificar que ambos mercados se vacían simultáneamente, es decir, que no hay exceso de demanda ni de oferta en ninguno de los dos. Si el sistema tuviera más bienes, la matriz de coeficientes crecería en tamaño y `solve()` seguiría siendo aplicable, siempre que la matriz sea cuadrada e invertible.
+
+---
+
+<br>
+
+### Modelo de insumo-producto de Leontief {#subsec:algebra-aplic-leontief}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.2                                           -->
+<!-- Modelo de insumo-producto de Leontief 		  			  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El modelo de insumo-producto fue desarrollado por el economista ruso-estadounidense **Wassily Leontief**, quien recibió el Premio Nobel de Economía en 1973 por este trabajo. 
+Su objetivo es describir las **interdependencias** que existen entre los distintos sectores de una economía. 
+En una economía moderna, ningún sector produce de forma aislada: cada sector utiliza productos de otros sectores como insumos para producir, y a su vez su producción es utilizada como insumo por los demás sectores o vendida a la demanda final (consumo de los hogares, gasto del gobierno, exportaciones, inversión, etc.). 
+Esta red de relaciones se puede representar de forma compacta mediante una matriz, y el problema de determinar cuánto debe producir cada sector para satisfacer una demanda final dada se reduce a resolver un sistema de ecuaciones lineales.
+
+
+##### La ecuación fundamental {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- La ecuación fundamental 			-->
+<!-- %%%%%%%%%%%%%% -->
+
+El modelo parte de una identidad contable: la producción total de cada sector se reparte entre lo que se utiliza como insumo intermedio en los demás sectores y lo que se destina a la demanda final. En forma matricial, esta identidad se escribe como:
+\begin{eqnarray*}
+\mathbf{x} = \mathbf{A}\mathbf{x} + \mathbf{d}
+\end{eqnarray*}
+donde:
+
+- $\mathbf{x}$ es el vector de **producción total** de cada sector. Su componente $x_i$ es la producción del sector $i$.
+- $\mathbf{A}$ es la **matriz de coeficientes técnicos**. El elemento $a_{ij}$ indica cuánto insumo del sector $i$ se necesita para producir **una unidad** del sector $j$. Por ejemplo, si $a_{12} = 0.3$, significa que para producir 1 unidad del sector 2 se necesitan 0.3 unidades del sector 1.
+- $\mathbf{d}$ es el vector de **demanda final**, es decir, lo que se consume fuera del sistema productivo.
+
+El producto $\mathbf{A}\mathbf{x}$ representa la parte de la producción total que se utiliza como insumo intermedio en los demás sectores, mientras que $\mathbf{d}$ representa la parte que va a demanda final. La suma de ambos debe igualar la producción total $\mathbf{x}$.
+
+
+<br>
+
+##### La solución: la matriz inversa de Leontief {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- La solución: la matriz inversa de Leontief		-->
+<!-- %%%%%%%%%%%%%% -->
+
+
+La ecuación fundamental plantea un problema circular: para calcular la producción de cada sector ($\mathbf{x}$) necesitamos conocer cuánto demandan los demás sectores ($\mathbf{A}\mathbf{x}$), pero esa demanda depende a su vez de la producción total. La solución consiste en despejar $\mathbf{x}$ algebraicamente:
+\begin{eqnarray*}
+  \mathbf{x} - \mathbf{A}\mathbf{x} 
+    &=& \mathbf{d} \\
+(\mathbf{I} - \mathbf{A})\mathbf{x} 
+  &=& \mathbf{d} \\
+\mathbf{x} 
+  &=& (\mathbf{I} - \mathbf{A})^{-1} \mathbf{d}
+\end{eqnarray*}
+
+La matriz $\mathbf{L} = (\mathbf{I} - \mathbf{A})^{-1}$ se conoce como la **matriz inversa de Leontief** o **matriz de requerimientos totales**. Su existencia requiere que $(\mathbf{I} - \mathbf{A})$ sea invertible, lo que en términos económicos equivale a que la economía sea productiva: que ningún sector consuma más de lo que produce, ni directa ni indirectamente.
+
+<br> 
+
+**¿Qué significa cada elemento de $\mathbf{L}$?** El elemento $l_{ij}$ de la matriz inversa de Leontief indica **cuánto debe aumentar la producción del sector $i$ para satisfacer un aumento de una unidad en la demanda final del sector $j$**, considerando todos los efectos directos e indirectos. Los efectos directos son los insumos que el sector $j$ demanda directamente al sector $i$; los efectos indirectos son los insumos que los proveedores del sector $j$ demandan al sector $i$, y los que demandan los proveedores de esos proveedores, y así sucesivamente. La matriz inversa de Leontief captura toda esa cadena de efectos.
+
+
+<br>
+
+##### Los multiplicadores de producción {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Los multiplicadores de producción	-->
+<!-- %%%%%%%%%%%%%% -->
+
+La **suma de los elementos de la columna $j$** de la matriz inversa de Leontief se conoce como el **multiplicador de producción del sector $j$**. Este multiplicador indica cuánto aumenta la producción total de **toda la economía** cuando la demanda final del sector $j$ aumenta en una unidad. Si el multiplicador es, por ejemplo, 2.5, significa que un aumento de 1 unidad en la demanda final del sector $j$ genera un aumento total de 2.5 unidades en la producción de todos los sectores, sumando efectos directos e indirectos.
+
+<br>
+
+##### Ejemplo {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ejemplo		    -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos una economía con tres sectores. La matriz de coeficientes técnicos es:
+
+\begin{eqnarray*}
+\mathbf{A} = \begin{pmatrix}
+    0.2 & 0.3 & 0.1 \\
+    0.4 & 0.1 & 0.2 \\
+    0.1 & 0.2 & 0.3
+  \end{pmatrix}
+\end{eqnarray*}
+
+y la demanda final es $\mathbf{d} = (100, 150, 200)'$.
+
+El siguiente bloque calcula la matriz inversa de Leontief y la producción total necesaria para satisfacer esa demanda final.
+
+```{r}
+## Matriz de coeficientes técnicos
+A_leo <- matrix(c(0.2, 0.3, 0.1,
+                  0.4, 0.1, 0.2,
+                  0.1, 0.2, 0.3),
+                nrow = 3, ncol = 3, byrow = TRUE)
+
+## Demanda final
+d_leo <- c(100, 150, 200)
+
+## Matriz identidad
+I <- diag(3)
+
+## Matriz inversa de Leontief
+L <- solve(I - A_leo)
+L
+
+## Producción total necesaria
+x_leo <- L %*% d_leo
+x_leo
+```
+
+La matriz inversa de Leontief muestra, por ejemplo, que $l_{11} = 1.47$, lo que significa que por cada unidad adicional de demanda final del sector 1, el propio sector 1 debe aumentar su producción en 1.47 unidades (efecto directo más indirecto). La producción total necesaria para satisfacer la demanda final $\mathbf{d}$ es $\mathbf{x} = (253.7, 235.5, 271.4)'$.
+
+La comparación entre la producción total y la demanda final revela el efecto multiplicador del sistema: mientras que la demanda final del sector 1 es de 100 unidades, la producción total requerida es de 253.7 unidades, porque el sector 1 debe producir no solo para satisfacer su propia demanda final, sino también para proveer insumos a los sectores 2 y 3, que a su vez proveen insumos al propio sector 1 y entre sí.
+
+
+<br>
+
+#### El paquete `leontief` {#subsubsec:algebra-aplic-leontief-leontief}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 7.2.1             -->
+<!-- El paquete `leontief`		      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El cálculo de la matriz inversa de Leontief y de los multiplicadores de producción puede realizarse directamente con las funciones base de R, como hemos visto en el ejemplo anterior. Sin embargo, el paquete **`leontief`** proporciona funciones específicas para el análisis insumo-producto que simplifican estos cálculos y ofrecen herramientas adicionales para el análisis de encadenamientos sectoriales.
+
+La función principal del paquete es `leontief_inverse()`, que calcula la matriz inversa de Leontief a partir de la matriz de coeficientes técnicos. La función `multiplier_product_matrix()` calcula los multiplicadores de producción, es decir, las sumas por columnas de la matriz inversa.
+
+
+##### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+```{r, eval=FALSE}
+install.packages("leontief")
+library(leontief)
+```
+
+```{r, echo=FALSE}
+library(leontief)
+```
+
+
+El siguiente bloque calcula la matriz inversa de Leontief y los multiplicadores de producción usando el paquete.
+
+```{r}
+## Matriz inversa de Leontief (usando la función del paquete)
+L_pkg <- leontief_inverse(A_leo)
+L_pkg
+
+## Multiplicadores de producción
+multiplier_product_matrix(A_leo)
+```
+
+
+Los multiplicadores de producción obtenidos coinciden con las sumas por columnas de la matriz inversa de Leontief. Por ejemplo, el multiplicador del sector 1 es aproximadamente 1.97, lo que significa que un aumento de 1 unidad en la demanda final del sector 1 genera un aumento total de 1.97 unidades en la producción de toda la economía. La coincidencia entre el cálculo manual con `solve()` y el cálculo con las funciones del paquete confirma la coherencia de ambos enfoques y permite al docente elegir el que mejor se adapte a sus necesidades.
+
+---
+
+
+### Cadenas de Markov y distribución estacionaria {#subsec:algebra-aplic-markov}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.3                                           -->
+<!-- Cadenas de Markov y distribución estacionaria 		  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una **cadena de Markov** es un modelo matemático que describe la evolución de un sistema que, en cada paso, se encuentra en uno de un conjunto finito de estados y pasa de un estado a otro con probabilidades que dependen únicamente del estado actual. 
+Estas probabilidades se recogen en una **matriz de transición** $\mathbf{P}$, donde el elemento $p_{ij}$ es la probabilidad de pasar del estado $i$ al estado $j$ en un paso. 
+Como cada fila representa las probabilidades de transición desde un estado, cada fila suma 1. 
+Las cadenas de Markov se utilizan en meteorología para modelar el clima, en biología para modelar la dinámica de poblaciones, en ingeniería para modelar sistemas de colas, y en muchas otras áreas.
+
+Supongamos que el clima de una ciudad puede clasificarse en tres estados: soleado (S), nublado (N) y lluvioso (L). 
+Las probabilidades de transición de un día al siguiente son las siguientes: si un día está soleado, al día siguiente hay un 70% de probabilidad de que siga soleado, un 20% de que esté nublado y un 10% de que llueva; si está nublado, hay un 30% de que salga el sol, un 40% de que siga nublado y un 30% de que llueva; si llueve, hay un 20% de que salga el sol, un 30% de que esté nublado y un 50% de que siga lloviendo. La matriz de transición es:
+\begin{eqnarray*}
+\mathbf{P} 
+  = \begin{pmatrix}
+    0.7 & 0.2 & 0.1 \\
+    0.3 & 0.4 & 0.3 \\
+    0.2 & 0.3 & 0.5
+  \end{pmatrix}
+\end{eqnarray*}
+donde las filas corresponden a los estados de partida (S, N, L) y las columnas a los estados de llegada (S, N, L). Cada fila suma 1, como corresponde a una distribución de probabilidad.
+
+La distribución de probabilidad del estado del clima en cada día evoluciona multiplicando el vector de distribución del día anterior por la matriz de transición: $\pi_{n+1} = \pi_n \mathbf{P}$. El siguiente bloque define la matriz de transición, verifica que cada fila suma 1, y calcula la distribución del clima después de uno, dos y cinco días, partiendo de un día soleado.
+
+```{r}
+## Matriz de transición
+P <- matrix(c(0.7, 0.2, 0.1,
+              0.3, 0.4, 0.3,
+              0.2, 0.3, 0.5),
+            nrow = 3, byrow = TRUE)
+P
+
+## Verificar que cada fila suma 1
+rowSums(P)
+
+## Distribución inicial: día soleado
+pi0 <- c(1, 0, 0)
+
+## Distribución después de 1, 2 y 5 días
+pi1 <- pi0 %*% P
+pi2 <- pi1 %*% P
+pi5 <- pi0 %*% P %*% P %*% P %*% P %*% P
+
+pi1
+pi2
+pi5
+```
+
+La distribución después de un día es simplemente la primera fila de la matriz de transición, porque partimos de un día soleado. 
+Después de dos días, la distribución se ha desplazado ligeramente hacia el estado nublado y lluvioso. Después de cinco días, la distribución parece haberse estabilizado en un valor que ya no depende del estado inicial.
+
+Esa distribución límite se conoce como **distribución estacionaria** y se define como el vector de probabilidades $\pi$ que no cambia al aplicar la matriz de transición:
+
+\begin{eqnarray*}
+\pi \mathbf{P} = \pi
+\end{eqnarray*}
+
+La distribución estacionaria es el **autovector izquierdo** de $\mathbf{P}$ asociado al autovalor 1. 
+Equivalentemente, es el autovector derecho de la matriz transpuesta $\mathbf{P}^\top$ asociado al mismo autovalor. 
+En R, se calcula con `eigen()` aplicada a `t(P)`. Como los autovalores de una matriz de transición pueden ser complejos, conviene quedarse con la parte real y normalizar el vector para que sus componentes sumen 1.
+
+```{r}
+## Distribución estacionaria: autovector de t(P) con autovalor 1
+eig <- eigen(t(P))
+eig$values
+
+## El autovalor 1 es el primero (los autovalores vienen ordenados por módulo)
+pi_est <- Re(eig$vectors[, 1])
+pi_est <- pi_est / sum(pi_est)
+pi_est
+
+## Verificar que pi_est %*% P = pi_est
+all(zapsmall(pi_est %*% P)  == zapsmall(pi_est))
+```
+
+La distribución estacionaria es aproximadamente $(0.457, 0.283, 0.261)$, lo que significa que, a largo plazo, el 45.7% de los días son soleados, el 28.3% nublados y el 26.1% lluviosos, independientemente del estado inicial. Esta propiedad es característica de las cadenas de Markov irreducibles y aperiódicas, y es la razón por la que se utilizan para modelar sistemas que alcanzan un régimen estacionario. La distribución estacionaria también puede calcularse resolviendo el sistema lineal $(\mathbf{I} - \mathbf{P}^\top)\pi = \mathbf{0}$ con la restricción $\sum \pi_i = 1$, pero el cálculo con `eigen()` es más directo y aprovecha las herramientas de autovalores que ya hemos estudiado.
+
+<br>
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ ADVERTENCIA</span>**  
+El ejemplo anterior ilustra cómo se calcula la distribución estacionaria de una cadena de Markov utilizando autovalores y autovectores. Sin embargo, no todas las cadenas de Markov tienen una distribución estacionaria única, ni convergen a ella desde cualquier estado inicial.
+
+La existencia y unicidad de la distribución estacionaria requieren que la cadena sea <span style="color: #FFD700;">_irreducible_</span> (todos los estados se comunican entre sí) y <span style="color: #FFD700;">_aperiódica_</span> (no hay ciclos regulares). 
+La cadena del ejemplo cumple ambas condiciones, pero eso no es cierto en general. El estudio completo de las cadenas de Markov, con sus condiciones de convergencia y sus aplicaciones, excede los alcances de este capítulo, que se ha centrado en la mecánica algebraica del cálculo. 
+El lector interesado en la teoría de procesos estocásticos puede consultar la bibliografía específica de esa área.
+</div>
+
+
+---
+
+### Ajuste por mínimos cuadrados y recta de regresión {#subsec:algebra-aplic-mincuad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.4                                           -->
+<!-- Ajuste por mínimos cuadrados y recta de regresión	  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El **ajuste por mínimos cuadrados** es una técnica fundamental en estadística y análisis de datos que consiste en encontrar la función que mejor se ajusta a un conjunto de observaciones, minimizando la suma de los cuadrados de las diferencias entre los valores observados y los valores predichos por el modelo. 
+Cuando la función es una recta, el problema se reduce a encontrar los coeficientes $a$ y $b$ de la recta $y = a + bx$ que mejor se ajustan a los datos.
+
+El problema puede formularse como un sistema de ecuaciones sobredeterminado. Dados $n$ puntos $(x_i, y_i)$, queremos encontrar $a$ y $b$ tales que:
+
+\begin{eqnarray*}
+  y_i \approx a + b \, x_i, \quad i = 1, \dots, n.
+\end{eqnarray*}
+
+En forma matricial, esto se escribe como:
+
+\begin{eqnarray*}
+  \mathbf{X} \boldsymbol{\beta} \approx \mathbf{y},
+\end{eqnarray*}
+
+donde $\mathbf{X}$ es la **matriz de diseño** de dimensión $n \times 2$, con una columna de unos (para el término independiente) y una columna con los valores de $x$; $\boldsymbol{\beta} = (a, b)$ es el vector de coeficientes; y $\mathbf{y}$ es el vector de valores observados. Como el sistema tiene más ecuaciones que incógnitas, no tiene solución exacta en general. La solución de mínimos cuadrados se obtiene resolviendo las **ecuaciones normales** $\mathbf{X}^\top \mathbf{X} \boldsymbol{\beta} = \mathbf{X}^\top \mathbf{y}$, o equivalentemente, usando la descomposición QR de $\mathbf{X}$, que es numéricamente más estable.
+
+En R, la función `qr.solve()` resuelve el sistema por mínimos cuadrados directamente, usando la descomposición QR. El siguiente bloque define un conjunto de datos, construye la matriz de diseño, calcula la solución y compara el resultado con la función `lm()`, que ajusta el mismo modelo por el método de mínimos cuadrados.
+
+```{r}
+## Datos
+x <- 1:5
+y <- c(2.1, 3.9, 6.2, 7.8, 10.1)
+
+## Matriz de diseño: columna de unos y columna de x
+X <- cbind(1, x)
+X
+
+## Solución de mínimos cuadrados con qr.solve()
+beta <- qr.solve(X, y)
+beta
+
+## Recta ajustada: y = a + b x
+a <- beta[1]
+b <- beta[2]
+
+## Valores predichos
+y_pred <- a + b * x
+y_pred
+
+## Residuos
+residuos <- y - y_pred
+residuos
+
+## Suma de cuadrados de los residuos
+sum(residuos^2)
+
+## Comparación con lm()
+lm(y ~ x)
+```
+
+Los coeficientes obtenidos son $a \approx 0.05$ y $b \approx 1.99$, lo que indica que la recta ajustada es $y = 0.05 + 1.99x$, muy cercana a la recta $y = 2x$ que generó los datos (con un pequeño error). 
+La función `lm()` devuelve los mismos coeficientes, lo que confirma que `qr.solve()` calcula correctamente la solución de mínimos cuadrados. 
+La suma de cuadrados de los residuos es una medida de la calidad del ajuste: cuanto menor sea, mejor se ajusta la recta a los datos.
+
+
+El siguiente bloque representa gráficamente los puntos y la recta ajustada, lo que permite visualizar el ajuste y los residuos.
+
+```{r}
+## Gráfico de dispersión con la recta ajustada
+plot(x, y, pch = 19, col = "darkblue",
+     xlab = "x", ylab = "y",
+     main = "Ajuste por mínimos cuadrados")
+abline(a = a, b = b, col = "darkred", lwd = 2)
+```
+
+El ajuste por mínimos cuadrados no se limita a rectas. Si en lugar de una columna de $x$ y otra de $x^2$ se incluyen en la matriz de diseño, se obtiene el ajuste de una parábola; si se incluyen más potencias, se ajusta un polinomio de grado superior. La misma mecánica se aplica a cualquier modelo lineal en los parámetros, lo que convierte a la descomposición QR en una herramienta central del análisis de datos y de la estadística.
+
+
+<br>
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ ADVERTENCIA</span>**  
+El ejemplo anterior ilustra la <span style="color: #FFD700;">_mecánica algebraica_</span> del ajuste por mínimos cuadrados: cómo plantear un sistema sobredeterminado y cómo resolverlo con la descomposición QR. 
+En ningún caso constituye una explicación de la <span style="color: #FFD700;">_regresión lineal_</span> como modelo estadístico, ni pretende serlo.
+
+La <span style="color: #FFD700;">_regresión lineal_</span> es un modelo estadístico que se apoya en supuestos explícitos sobre los datos y los errores (linealidad, independencia, homocedasticidad, normalidad), y su tratamiento completo incluye la estimación de la incertidumbre de los coeficientes, los intervalos de confianza, los contrastes de hipótesis, las medidas de bondad de ajuste y los diagnósticos de residuos. 
+Nada de eso se cubre en este capítulo, porque excede los alcances de un curso de álgebra lineal.
+
+El objetivo de este ejemplo es exclusivamente mostrar cómo el <span style="color: #FFD700;">_álgebra lineal proporciona la maquinaria que hay por debajo de la regresión_</span>: la matriz de diseño, el sistema sobredeterminado y la solución de mínimos cuadrados. 
+La interpretación estadística de esos resultados, y las condiciones bajo las cuales son válidos, corresponden a cursos especializados de <span style="color: #FFD700;">_Estadística aplicada a cada disciplina_</span> —biometría, psicometría, econometría, ingeniería, ciencias ambientales, entre otras—, y el lector interesado debería consultar la bibliografía específica de su área.
+</div>
+
+---
+
+<!-- <br> -->
+
+## Advertencias y buenas prácticas {#sec:algebra-good}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Advertencias y buenas prácticas										                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El uso de las herramientas de álgebra lineal en R requiere tener presentes algunas precauciones que no siempre son evidentes para quien se inicia en el tema. 
+Estas advertencias no pretenden ser exhaustivas, pero sí señalar los problemas más frecuentes con los que se encuentra quien trabaja con matrices y sistemas de ecuaciones en la práctica.
+
+* **Estabilidad numérica.** El cálculo explícito de la inversa de una matriz puede ser numéricamente inestable cuando la matriz está mal condicionada, es decir, cuando pequeñas perturbaciones en sus elementos producen cambios grandes en su inversa. En esos casos, es preferible resolver el sistema directamente con `solve(A, b)` en lugar de calcular `solve(A)` y luego multiplicar por `b`. La razón es que la resolución directa del sistema requiere menos operaciones y acumula menos error de redondeo. Si se necesita una medida del mal condicionamiento, puede calcularse el número de condición con `kappa()`, que devuelve un valor tanto mayor cuanto más inestable es la matriz.
+
+* **Verificación de resultados.** Siempre conviene verificar que la solución obtenida satisface el sistema original. Para un sistema $\mathbf{A}\mathbf{x} = \mathbf{b}$, basta comprobar que $\mathbf{A}\mathbf{x} - \mathbf{b}$ es cercano a cero. Esta verificación detecta errores de planteamiento, de tipeo o de mal condicionamiento, y es una práctica recomendable incluso cuando se usa una función de confianza como `solve()`. La función `all.equal()` permite comparar dos vectores dentro de una tolerancia, lo que resulta más robusto que una comparación exacta con `==`.
+
+* **Determinante y singularidad.** Antes de invertir una matriz, conviene verificar que su determinante no sea cero. Un determinante exactamente cero indica que la matriz es singular y no tiene inversa. Un determinante muy pequeño en valor absoluto, aunque distinto de cero, puede indicar que la matriz está cerca de ser singular y que la inversa será numéricamente inestable. En esos casos, es preferible reformular el problema o utilizar una inversa generalizada.
+
+* **Autovalores complejos.** En matrices no simétricas, los autovalores pueden ser complejos. La función `eigen()` los devuelve con la notación `a+bi`, donde `i` es la unidad imaginaria. Para interpretarlos, es útil analizar por separado el módulo (valor absoluto) y el argumento (ángulo) de cada autovalor. El módulo indica la magnitud del escalamiento en la dirección del autovector correspondiente, y el argumento indica la rotación asociada. Las funciones `Mod()` y `Arg()` permiten extraer esas dos componentes.
+
+* **Uso de `matlib` para la enseñanza.** El paquete `matlib` es una herramienta valiosa en el aula porque muestra los pasos intermedios de los algoritmos y permite comparar el procedimiento manual con el que R ejecuta internamente. Sin embargo, para producción o análisis de datos a gran escala, las funciones base de R (o paquetes especializados como `Matrix`) son más eficientes y están optimizadas para el rendimiento. La elección entre uno y otro depende del objetivo: la didáctica o la eficiencia.
+
+* **Modelos de insumo-producto.** En el modelo de Leontief, la matriz $(\mathbf{I} - \mathbf{A})$ debe ser invertible para que el modelo tenga solución. En términos económicos, esto se cumple si todos los autovalores de $\mathbf{A}$ tienen módulo menor que 1, lo que a su vez implica que la economía es productiva: ningún sector consume más de lo que produce, ni directa ni indirectamente. Esta condición puede verificarse en R con `eigen(A)$values` y comprobando que todos los módulos son menores que 1. Si la condición no se cumple, el modelo no tiene solución o la solución no es económicamente significativa.
+
+<!-- --- -->
+
+<!-- <br> -->
+
+<!-- # Resumen {#sec:algebra-resumen} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 9                                                               -->
+<!-- Resumen										  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- A lo largo de este capítulo hemos recorrido las principales herramientas que R ofrece para el álgebra lineal, desde las operaciones matriciales elementales hasta las descomposiciones más avanzadas, pasando por la resolución de sistemas, el cálculo de autovalores y autovectores, y un conjunto de aplicaciones concretas. -->
+
+<!-- En cuanto a las operaciones básicas, hemos aprendido a crear matrices con `matrix()`, a realizar sumas, productos elemento a elemento y productos matriciales con `%*%`, y a obtener la transpuesta con `t()`, el determinante con `det()` y la inversa con `solve()`. También hemos visto cómo resolver sistemas de ecuaciones lineales de distinto tamaño con `solve()`, y cómo abordar sistemas sobredeterminados o subdeterminados con `qr.solve()`, que devuelve la solución de mínimos cuadrados. -->
+
+<!-- El cálculo de autovalores y autovectores se ha cubierto con la función `eigen()`, que devuelve los autovalores y autovectores de una matriz cuadrada. Hemos visto cómo verificar la relación $S V = V D$ de forma matricial, cómo interpretar autovalores complejos en matrices no simétricas, y cómo aprovechar los autovalores para analizar propiedades de la matriz. -->
+
+<!-- En cuanto a las descomposiciones matriciales, hemos estudiado tres de las más importantes: la descomposición QR con `qr()`, que se utiliza para resolver sistemas por mínimos cuadrados y para calcular la matriz ortogonal y la triangular superior; la descomposición de Cholesky con `chol()`, que se aplica a matrices simétricas definidas positivas; y la descomposición en valores singulares con `svd()`, que es la más versátil y se utiliza en reducción de dimensionalidad y compresión de datos. La descomposición LU no está implementada en la base de R, pero el paquete `matlib` proporciona la función `LU()` para calcularla. -->
+
+<!-- El paquete `matlib` ha sido una herramienta transversal a lo largo del capítulo, porque ofrece funciones diseñadas específicamente para la enseñanza del álgebra lineal. Hemos utilizado `inv()` para la inversa, `echelon()` para la forma escalonada, `showEqn()` para mostrar ecuaciones, `Solve()` para resolver sistemas con pasos intermedios, `gaussianElimination()` para la eliminación gaussiana paso a paso, `LU()` para la descomposición LU, `showEig()` para ilustrar el cálculo de autovalores, y `Ginv()` para la inversa generalizada. Todas ellas comparten un mismo propósito: mostrar los pasos intermedios de los algoritmos y facilitar la comprensión conceptual. -->
+
+<!-- Finalmente, hemos presentado cuatro aplicaciones que ilustran cómo el álgebra lineal aparece de forma natural en problemas concretos. El equilibrio de un mercado con dos bienes muestra el uso de los sistemas de ecuaciones lineales; el modelo de insumo-producto de Leontief ilustra la inversa de una matriz y el concepto de multiplicador de producción; las cadenas de Markov aprovechan los autovalores y autovectores para calcular la distribución estacionaria de un sistema que evoluciona entre estados; y el ajuste por mínimos cuadrados muestra cómo la descomposición QR resuelve un sistema sobredeterminado para encontrar la recta que mejor se ajusta a un conjunto de datos. Las dos primeras son aplicaciones económicas clásicas; las dos últimas tienen un alcance más general y conectan el álgebra lineal con la teoría de procesos estocásticos y con el análisis de datos. -->
+
+<!-- Estas herramientas constituyen la base para abordar problemas más complejos que requieren modelización matricial, análisis de estabilidad, reducción de dimensionalidad y descomposición de datos. En los capítulos siguientes, continuaremos explorando otras áreas de la matemática aplicada con R, con el mismo enfoque práctico y didáctico que hemos seguido en este capítulo. -->
+
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

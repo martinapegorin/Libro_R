@@ -1,0 +1,78 @@
+project:
+  type: book
+
+book:
+  title: "Manual Introductorio a R 2026"
+  subtitle: "UNCUYO - FCE - ESTADÍSTICA I"
+  author:
+    - M. Pegorin
+    - G. Vicente
+    - G. Vidable
+  date: today
+  chapters:
+    - index.qmd
+
+    - part: "Parte 1"
+      chapters:
+        # Cap. 1: Instalación e introducción a R
+        - capitulos/C1-instalacion_R/C1-instalacion_R.qmd
+        # Cap. 2: Tipos y estructuras de datos
+        - capitulos/C2-datos_en_R/C2-datos_en_R.qmd
+        # Cap. 3: Control de flujo (subcapítulos 3.1 y 3.2)
+        - capitulos/C3-control_flujo/C3-control_flujo.qmd
+        # Cap. 4: Manipulación eficiente (subcapítulos 4.1, 4.2 y 4.3)
+        - capitulos/C4-manipulacion-eficiente/C4-manipulacion-eficiente.qmd
+        # Cap. 5: Álgebra
+        - capitulos/CX-algebra/CX-algebra.qmd
+        # Cap. 6: Cálculo (subcapítulos 6.1, 6.2 y 6.3)
+        - capitulos/CX-calculo/CX-calculo.qmd
+        # Cap. 7: Gráficos (subcapítulos 7.1 y 7.2)
+        - capitulos/C5-grafico/C5-grafico.qmd
+        # Cap. 8: Probabilidad y estadística
+        - capitulos/C6-probabilidad_estadistica/C6_probabilidad_estadistica.qmd
+
+    # Parte 2: descomentar cuando existan los archivos
+    - part: "Parte 2"
+      chapters:
+        - capitulos/CX-ecuaciones_diferenciales/CX-ecuaciones_diferenciales.qmd
+        - capitulos/CX-series_temporales/CX-series_temporales.qmd
+        - capitulos/CX-financiera/CX-financiera.qmd
+
+bibliography: references.bib
+lang: es
+execute:
+  echo: true
+  warning: false
+  message: false
+  freeze: auto
+
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    code-fold: show
+    code-summary: "Código R"
+    code-copy: true
+    code-tools: false
+    code-overflow: scroll
+    code-block-bg: "#202a36"
+    syntax-highlighting: arrow-dark
+    toc: true
+    number-sections: true
+  pdf:
+    documentclass: book
+    classoption: [openany]
+    papersize: a4
+    geometry:
+      - inner=25mm
+      - outer=20mm
+      - top=25mm
+      - bottom=25mm
+    pdf-engine: xelatex
+    toc: true
+    number-sections: true
+    keep-tex: true
+    include-in-header: preambulo.tex
+    filters:
+      - codigo-pdf.lua

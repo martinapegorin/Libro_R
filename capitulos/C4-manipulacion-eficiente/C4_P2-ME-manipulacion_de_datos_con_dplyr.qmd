@@ -1,0 +1,1325 @@
+## Manipulación de datos con dplyr
+
+```{r setup-C4P2, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+library(tibble)
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:eficiente-intro2}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción            								                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+**dplyr** es el paquete del tidyverse dedicado a la manipulación de data frames. Su filosofía se basa en un conjunto de **verbos**, cada uno de los cuales realiza una operación concreta: filtrar filas, seleccionar columnas, crear columnas, ordenar, agrupar, resumir. Los verbos están diseñados para combinarse de forma natural mediante el operador pipe.
+
+La estructura general de una operación con dplyr es:
+
+`datos %>% verbo1(...) %>% verbo2(...) %>% ...`
+
+Cada verbo toma una tibble como primer argumento y devuelve una tibble, lo que permite encadenarlos sin variables intermedias.
+
+---
+
+### Los verbos principales {#sec:eficiente-verbos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Los verbos principales            								     			             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`dplyr` organiza sus operaciones en torno al concepto de **verbo**: cada verbo realiza una única transformación sobre una tibble y devuelve otra tibble como resultado. 
+Esta uniformidad es la que permite encadenar varios verbos mediante el operador pipe, ya que la salida de uno puede ser directamente la entrada del siguiente. 
+Los verbos que se presentan a continuación cubren las operaciones más frecuentes en el análisis de datos: seleccionar filas, seleccionar columnas, renombrar columnas, crear columnas nuevas, ordenar filas, eliminar duplicados, extraer una columna como vector y seleccionar filas por posición. 
+Todos ellos comparten la misma estructura de primer argumento: la tibble sobre la que se opera.
+
+Para ilustrar los ejemplos a lo largo de esta sección, trabajaremos con una tibble llamada `ventas` que simula los registros de ventas de una empresa durante los años 2022 y 2023 en tres regiones (Norte, Sur y Centro) y cuatro productos (A, B, C y D). 
+La tibble contiene cinco columnas: `producto` (Character), `region` (Character), `anio` (Numeric), `unidades` (Numeric) y `precio` (Numeric). Se han incluido deliberadamente algunos valores faltantes en la columna `precio` para poder mostrar más adelante cómo se manejan los valores `NA`.
+
+
+```{r}
+ventas <- tibble(
+  producto = c("A", "B", "C", "A", "B", "C", "A", "B", "C", "A", "B", "C", "D", "A", "B"),
+  region   = c("Norte", "Norte", "Norte", "Sur", "Sur", "Sur",
+               "Centro", "Centro", "Centro", "Norte", "Norte",
+               "Sur", "Sur", "Centro", "Centro"),
+  anio     = c(2022, 2022, 2022, 2022, 2022, 2022,
+               2022, 2022, 2022, 2023, 2023,
+               2023, 2023, 2023, 2023),
+  unidades = c(100, 150, 200, 120, 180, 90,
+               220, 170, 130, 250, 195,
+               160, 140, 210, 110),
+  precio   = c(10, 20, 30, 15, 25, NA,
+               10, 20, 30, 12, 22,
+               18, 28, 14, 24)
+)
+
+ventas
+```
+
+
+
+#### `filter()` {#subsec:eficiente-verbos-filter}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.1                                         -->
+<!-- `filter()`	              						                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`filter()` selecciona las filas que cumplen una o varias condiciones. Su sintaxis es:
+
+`filter(.data, ...)`
+
+donde `.data` es la tibble de entrada y `...` son una o más condiciones lógicas. Las condiciones se combinan con `&` (y), `|` (o) y `!` (no), o se separan por comas (lo que equivale a `&`).
+
+Veamos algunos ejemplos con la tibble `ventas`. Para conservar solo las filas de un año determinado, o combinando varias condiciones:
+
+```{r}
+## Filas del año 2023
+ventas %>% 
+  filter(anio == 2023)
+
+## Filas del año 2023 en la región Norte
+ventas %>% 
+  filter(anio == 2023, region == "Norte")
+
+## Filas con unidades mayores a 150
+ventas %>% 
+  filter(unidades > 150)
+
+## Combinación de condiciones con operadores lógicos
+ventas %>% 
+  filter(anio == 2023 | unidades > 150)
+```
+
+Para filtrar valores faltantes, se usa `is.na()`, que devuelve `TRUE` cuando el valor es `NA`.
+
+```{r}
+## Filas con precio faltante
+ventas %>% 
+  filter(is.na(precio))
+```
+
+
+---
+
+#### `select()` {#subsec:eficiente-verbos-select}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.2                                         -->
+<!-- `select()`	              						                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`select()` selecciona las columnas que se quieren conservar. Su sintaxis es:
+
+`select(.data, ...)`
+
+donde `...` son los nombres de las columnas, o expresiones que las seleccionan mediante **helpers** como `starts_with()`, `ends_with()`, `contains()`, `matches()`, `everything()` y `where()`.
+
+Los siguientes ejemplos muestran la selección por nombre, la exclusión de columnas y el uso de helpers para seleccionar por patrón o por tipo:
+
+```{r}
+## Seleccionar dos columnas por nombre
+ventas %>% 
+  select(producto, unidades)
+
+## Seleccionar todas las columnas excepto una
+ventas %>% 
+  select(-precio)
+
+## Seleccionar columnas que empiezan con una letra
+ventas %>% 
+  select(starts_with("p"))
+
+## Seleccionar columnas de tipo numérico
+ventas %>% 
+  select(where(is.numeric))
+```
+
+---
+
+#### `rename()` {#subsec:eficiente-verbos-rename}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.3                                         -->
+<!-- `rename()`	              						                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`rename()` cambia el nombre de una o varias columnas. Su sintaxis es:
+
+`rename(.data, nuevo_nombre = nombre_actual, ...)`
+
+En el primer ejemplo se renombra una sola columna y en el segundo varias a la vez:
+
+```{r}
+## Renombrar una columna
+ventas %>% 
+  rename(cantidad = unidades)
+
+## Renombrar varias columnas
+ventas %>% 
+  rename(cantidad = unidades, precio_unitario = precio)
+```
+
+---
+
+#### `mutate()` {#subsec:eficiente-verbos-mutate}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.4                                         -->
+<!-- `mutate()`	              						                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`mutate()` crea columnas nuevas o modifica las existentes, a partir de expresiones que pueden involucrar otras columnas. Su sintaxis es:
+
+`mutate(.data, ...)`
+
+El siguiente ejemplo crea una columna con el ingreso total a partir del producto entre unidades y precio, y luego una segunda columna derivada de la primera:
+
+```{r}
+## Crear una columna con el ingreso total
+ventas %>% 
+  mutate(ingreso = unidades * precio)
+
+## Crear varias columnas a la vez
+ventas %>% mutate(
+  ingreso = unidades * precio,
+  ingreso_miles = ingreso / 1000
+)
+```
+
+
+<br>
+
+Las columnas creadas en una misma llamada a `mutate()` pueden referirse a las anteriores, porque se evalúan en orden. Para conservar solo las columnas nuevas, se usa `transmute()`, que actúa como `mutate()` pero descarta las demás.
+
+```{r}
+## Solo la columna nueva
+ventas %>% 
+  transmute(ingreso = unidades * precio)
+```
+
+
+---
+
+#### `arrange()` {#subsec:eficiente-verbos-arrange}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.5                                         -->
+<!-- `arrange()`	              						               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`arrange()` ordena las filas según una o varias columnas. Su sintaxis es:
+
+`arrange(.data, ...)`
+
+Por defecto ordena de menor a mayor. Para ordenar de mayor a menor, se envuelve la columna en `desc()`. Los ejemplos siguientes muestran ambos casos y la combinación de varias columnas:
+
+```{r}
+## Ordenar por unidades de menor a mayor
+ventas %>% 
+  arrange(unidades)
+
+## Ordenar por unidades de mayor a menor
+ventas %>% 
+  arrange(desc(unidades))
+
+## Ordenar por varias columnas
+ventas %>% 
+  arrange(anio, desc(unidades))
+```
+
+---
+
+#### `distinct()` {#subsec:eficiente-verbos-distinct}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.6                                         -->
+<!-- `distinct()`	              						               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`distinct()` elimina filas duplicadas de una tibble. Su sintaxis es:
+
+`distinct(.data, ..., .keep_all = FALSE)`
+
+Cuando no se especifica ninguna columna, la función considera todas las columnas y conserva solo aquellas filas que son únicas en su combinación completa. Cuando se especifican una o varias columnas, la operación se aplica sobre esas columnas y devuelve una fila por cada combinación distinta, sin importar los valores de las demás. El argumento `.keep_all` controla si, al quedarse con las combinaciones únicas de un subconjunto de columnas, se conservan también las restantes, usando los valores de la primera aparición de cada combinación.
+
+En la tibble `ventas` no hay filas completamente duplicadas, por lo que `distinct()` no tendría nada que eliminar. Para ilustrar su comportamiento construimos `ventas_duplicadas`, que reproduce las filas de `ventas` y añade al final dos filas repetidas: la primera y la séptima de la tabla original.
+
+```{r}
+ventas_duplicadas <- 
+  bind_rows(ventas,
+            ventas %>% slice(c(1, 7)
+                             )
+)
+
+ventas_duplicadas
+```
+
+
+El primero de los siguientes ejemplos elimina las filas idénticas en todas las columnas. 
+El segundo conserva una fila por cada combinación única de `producto` y `region`, descartando las demás columnas. 
+El tercero hace lo mismo, pero conservando todas las columnas de la primera aparición de cada combinación.
+
+
+```{r}
+## Filas únicas considerando todas las columnas
+ventas_duplicadas %>% distinct()
+
+## Combinaciones únicas de producto y región
+ventas_duplicadas %>% distinct(producto, region)
+
+## Conservar todas las columnas al quedarse con las combinaciones únicas
+ventas_duplicadas %>% distinct(producto, region, .keep_all = TRUE)
+```
+
+
+---
+
+#### `pull()` {#subsec:eficiente-verbos-pull}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.7                                         -->
+<!-- `pull()`	              						                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`pull()` extrae una columna como vector. Es útil cuando se necesita pasar el resultado a una función que no acepta tibbles (por ejemplo, `mean()`, `plot()`, `lm()`).
+
+`pull(.data, var = -1, name = NULL)`
+
+En el primer ejemplo se extrae la columna como vector y en el segundo se encadena con `mean()` para calcular su media:
+
+```{r}
+## Extraer la columna unidades como vector
+ventas %>% 
+  pull(unidades)
+
+## Extraer y calcular la media
+ventas %>% 
+    pull(unidades) %>% 
+  mean()
+```
+
+---
+
+#### `slice_*()` {#subsec:eficiente-verbos-slice}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.8                                         -->
+<!-- `slice_*()`	              						               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La familia `slice_*()` selecciona filas por posición o por criterio. Las funciones más útiles son:
+
+- `slice_head(n)`: primeras `n` filas.
+- `slice_tail(n)`: últimas `n` filas.
+- `slice_max(order_by, n)`: las `n` filas con mayor valor de una columna.
+- `slice_min(order_by, n)`: las `n` filas con menor valor.
+- `slice_sample(n)`: `n` filas aleatorias.
+
+Los siguientes ejemplos muestran cada una de estas variantes:
+
+```{r}
+## Las tres primeras filas
+ventas %>% 
+  slice_head(n = 3)
+
+## Las dos filas con mayores unidades
+ventas %>% 
+  slice_max(unidades, n = 2)
+
+## Las dos filas con menores unidades
+ventas %>% 
+  slice_min(unidades, n = 2)
+
+## Dos filas aleatorias
+ventas %>% 
+  slice_sample(n = 2)
+```
+
+---
+
+### Operaciones de agrupación y resumen {#sec:eficiente-agrupacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Operaciones de agrupación y resumen					                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Hasta ahora hemos trabajado con verbos que actúan fila por fila o columna por columna: `filter()`, `select()`, `mutate()`, `arrange()`. Sin embargo, la mayoría de los análisis económicos requieren **agrupar** las observaciones según una o varias variables categóricas y calcular **resúmenes** para cada grupo: el ingreso total por región, el promedio de ventas por producto, la cantidad de observaciones por año. Las dos funciones que realizan esta tarea en dplyr son `group_by()` y `summarise()`, y constituyen, en conjunto, la operación más importante del paquete. A ellas se suman `across()`, que permite aplicar la misma operación a varias columnas a la vez, y `ungroup()`, que cierra el bloque de agrupación.
+
+
+#### `group_by()` y `summarise()` {#subsec:eficiente-verbos-groupby}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.1                                         -->
+<!-- `group_by()` y `summarise()`	              			     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`group_by()` divide la tibble en grupos según los valores de una o varias columnas. A partir de ese momento, todos los verbos que se apliquen sobre la tibble actuarán **por grupo** en lugar de sobre el conjunto completo. `summarise()` calcula uno o varios resúmenes para cada grupo y devuelve una tibble con una fila por grupo. La sintaxis de ambas funciones es:
+
+`group_by(.data, ..., .add = FALSE)`
+`summarise(.data, ..., .groups = NULL)`
+
+donde `.data` es la tibble de entrada, `...` son las columnas por las que agrupar (en `group_by()`) o las expresiones de resumen (en `summarise()`), y `.add` y `.groups` controlan el comportamiento de la agrupación (los veremos más adelante).
+
+Apliquemos estas funciones a la tibble `ventas`. Para calcular el ingreso total por región, primero agrupamos por `region` y luego resumimos con `sum(unidades * precio)`:
+
+```{r}
+## Ingreso total por región
+ventas %>%
+  group_by(region) %>%
+  summarise(ingreso_total = sum(unidades * precio))
+```
+
+El resultado es una tibble con una fila por región y una columna `ingreso_total` con la suma de los ingresos de cada grupo. Obsérvese que el cálculo se realiza **dentro** de cada grupo: la multiplicación `unidades * precio` se evalúa fila por fila, pero la suma se aplica solo a las filas del grupo correspondiente.
+
+Es posible calcular varios resúmenes en una misma llamada a `summarise()`, separándolos por comas. Cada uno se convierte en una columna del resultado:
+
+```{r}
+## Varios resúmenes a la vez
+ventas %>%
+  group_by(region) %>%
+  summarise(
+    unidades_totales = sum(unidades),
+    unidades_promedio = mean(unidades),
+    n_obs = n()
+  )
+```
+
+También es posible agrupar por más de una variable. En ese caso, el resultado tiene una fila por cada combinación de los niveles de las variables de agrupación. El siguiente ejemplo calcula el ingreso total por región y año:
+
+```{r}
+## Agrupar por varias variables
+ventas %>%
+  group_by(region, anio) %>%
+  summarise(ingreso_total = sum(unidades * precio), .groups = "drop")
+```
+
+El argumento `.groups` controla el estado de la agrupación después del resumen. Sus valores posibles son `"drop_last"` (elimina el último nivel de agrupación, comportamiento por defecto), `"drop"` (elimina toda la agrupación) y `"keep"` (conserva la agrupación original). El valor `"drop"` es el más habitual cuando se encadenan varios bloques de resumen, porque evita que la agrupación residual interfiera con operaciones posteriores.
+
+---
+
+#### Funciones de resumen {#subsec:eficiente-verbos-fcresumen}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.2                                         -->
+<!-- Funciones de resumen	              			  			     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las expresiones que se pasan a `summarise()` suelen involucrar funciones de resumen, que toman un vector y devuelven un único valor. Las más habituales en el análisis económico son:
+
+- `mean(x)`: media aritmética.
+- `sd(x)`: desviación estándar.
+- `min(x)`, `max(x)`: mínimo y máximo.
+- `median(x)`: mediana.
+- `quantile(x, probs)`: cuantiles, donde `probs` es un vector de probabilidades.
+- `n()`: número de observaciones del grupo.
+- `n_distinct(x)`: número de valores distintos de `x`.
+- `first(x)`, `last(x)`, `nth(x, n)`: primer, último o n-ésimo elemento del grupo.
+
+El siguiente ejemplo combina varias de estas funciones para obtener un resumen completo de las unidades vendidas por región:
+
+```{r}
+## Resumen completo por región
+ventas %>%
+  group_by(region) %>%
+  summarise(
+    unidades_media = mean(unidades),
+    unidades_sd = sd(unidades),
+    unidades_min = min(unidades),
+    unidades_max = max(unidades),
+    mediana = quantile(unidades, 0.5),
+    n_productos = n_distinct(producto),
+    n_obs = n()
+  )
+```
+
+Cada columna del resultado corresponde a una función de resumen aplicada al subconjunto de filas de la región correspondiente. La columna `n_obs` usa `n()`, que no toma argumentos: simplemente cuenta cuántas filas hay en el grupo. Esta función es especialmente útil porque no existe una función base equivalente que se comporte correctamente dentro de `summarise()`.
+
+---
+
+#### `across()` {#subsec:eficiente-verbos-across}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.3                                         -->
+<!-- `across()`	              			  			               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando se quiere aplicar la misma función a varias columnas a la vez, repetir la expresión para cada columna resulta tedioso y propenso a errores. La función `across()` resuelve este problema: permite seleccionar un conjunto de columnas y aplicarles una o varias funciones en una sola expresión, tanto dentro de `summarise()` como dentro de `mutate()`. Su sintaxis es:
+
+`across(.cols, .fns, ..., .names = NULL)`
+
+donde `.cols` selecciona las columnas (con nombres o con helpers como `where()`, `starts_with()`, etc.), `.fns` es la función o lista de funciones a aplicar, y `.names` permite controlar los nombres de las columnas resultantes.
+
+El siguiente ejemplo resume todas las columnas numéricas de `ventas` calculando su media por región:
+
+```{r}
+## Resumir todas las columnas numéricas por región
+ventas %>%
+  group_by(region) %>%
+  summarise(across(where(is.numeric), mean))
+```
+
+En este caso, `across(where(is.numeric), mean)` selecciona todas las columnas numéricas (`anio`, `unidades`, `precio`) y les aplica `mean()`. El resultado es una tibble con una fila por región y una columna por cada variable numérica resumida.
+
+También es posible aplicar varias funciones a la vez, pasando una lista con nombre. El nombre de cada función se usa como sufijo de las columnas resultantes:
+
+```{r}
+## Aplicar varias funciones a varias columnas
+ventas %>%
+  group_by(region) %>%
+  summarise(across(c(unidades, precio), list(media = mean, sd = sd)))
+```
+
+Dentro de `mutate()`, `across()` sirve para transformar varias columnas simultáneamente. Por ejemplo, para convertir todas las columnas numéricas de unidades a miles:
+
+```{r}
+## Multiplicar por 1000 todas las columnas numéricas
+ventas %>%
+  mutate(across(where(is.numeric), ~ .x * 1000))
+```
+
+La sintaxis `~ .x * 1000` es una **función anónima** en notación de fórmula: el símbolo `.x` representa cada columna seleccionada. Esta notación es específica de `across()` y resulta muy cómoda para transformaciones simples.
+
+
+---
+
+#### `ungroup()` {#subsec:eficiente-verbos-ungroup}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.4                                         -->
+<!-- `ungroup()`	              			  			             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Después de aplicar `group_by()`, la tibble conserva la información sobre las variables que definen los grupos. 
+Esta información se mantiene hasta que la agrupación se modifica o se elimina explícitamente.
+
+La agrupación es importante porque determina cómo se comportan muchos de los verbos de `dplyr` aplicados posteriormente: las operaciones se realizan dentro de cada grupo en lugar de considerar la tibble completa. 
+Por ello, cuando ya no necesitamos trabajar por grupos, podemos utilizar ungroup() para eliminar la agrupación.
+Su sintaxis es:
+
+`ungroup(x, ...)`
+
+La función `ungroup()` no elimina filas ni columnas ni modifica los valores de la tibble. Simplemente elimina la estructura de agrupación, de modo que las operaciones posteriores se realizan sobre el conjunto completo de datos.
+
+La utilidad de `ungroup()` se aprecia especialmente cuando una tabla agrupada se utiliza en operaciones posteriores. Consideremos primero una agrupación por `region` y `anio`:
+
+
+```{r}
+## Agrupar por dos variables y resumir
+resultado <- 
+  ventas %>% 
+  group_by(region, anio) %>% 
+  summarise( unidades_totales = sum(unidades), .groups = "keep" )
+resultado
+```
+
+
+Al utilizar `.groups = "keep"`, `summarise()` conserva la agrupación. 
+Podemos comprobar qué variables continúan definiendo los grupos mediante `group_vars()`
+```{r}
+group_vars(resultado)
+```
+
+Por lo tanto, resultado contiene las mismas columnas y filas independientemente de que esté agrupada o no, pero conserva internamente la información de que sus filas están agrupadas por `region` y `anio`.
+
+
+Ahora supongamos que queremos calcular, mediante `mutate()`, el total de unidades vendidas. 
+Como resultado continúa agrupada, sum() se calcula dentro de cada grupo. En este caso, después de `summarise()` cada combinación de `region` y `anio` constituye un grupo, por lo que el total calculado coincide con `unidades_totales` en cada fila:
+
+```{r}
+resultado %>%
+  mutate(
+    total_general = sum(unidades_totales)
+  )
+```
+
+
+Si, en cambio, queremos calcular el total de unidades sobre toda la tabla, primero debemos eliminar la agrupación:
+
+```{r}
+resultado %>%
+  ungroup() %>%
+  mutate(
+    total_general = sum(unidades_totales)
+  )
+```
+
+Ahora `sum()` ya no se ejecuta dentro de cada grupo, sino sobre todas las filas.
+El valor 2025 corresponde al total de unidades de todas las combinaciones de región y año (520 + 320 + 350 + 445 + 390).
+
+Este ejemplo muestra que la diferencia entre una tibble agrupada y una no agrupada puede no ser visible al observar sus filas y columnas. 
+La diferencia se manifiesta en el comportamiento de las operaciones que se aplican posteriormente.
+
+
+<br>
+
+Por esta razón, cuando una agrupación deja de ser necesaria, es conveniente eliminarla explícitamente. Por ejemplo:
+```{r}
+resultado <- ventas %>%
+  group_by(region, anio) %>%
+  summarise(
+    unidades_totales = sum(unidades),
+    .groups = "keep"
+  ) %>%
+  ungroup()
+```
+
+En este caso, resultado conserva las cinco filas y las tres variables obtenidas mediante `summarise()`, pero ya no está agrupada:
+
+```{r}
+group_vars(resultado)
+```
+
+Así, cualquier operación posterior se aplicará a la tibble completa, salvo que se establezca una nueva agrupación mediante group_by().
+
+En síntesis: group_by() establece la estructura de agrupación de una tibble, mientras que ungroup() la elimina. La importancia de ungroup() no está en modificar los datos, sino en determinar cómo se comportarán las operaciones que se realicen posteriormente.
+
+
+<br>
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 Nota</span>**  
+Cuando se utiliza `summarise()`, la agrupación resultante puede controlarse mediante el argumento `.groups`. En particular, `.groups = "drop"` elimina la agrupación después de realizar el resumen. 
+
+Por lo tanto, en este caso, `summarise(..., .groups = "drop")` produce una tibble sin agrupación, al igual que aplicar `ungroup()` después de `summarise()`. La diferencia es que `ungroup()` permite eliminar explícitamente la agrupación en cualquier momento de una cadena de operaciones, mientras que `.groups` controla específicamente la agrupación resultante de `summarise()`.
+</div>
+
+---
+
+### Condicionales vectorizados en el tidyverse {#sec:eficiente-condicionalesvec}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Condicionales vectorizados en el tidyverse			                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En el capítulo anterior vimos `ifelse()`, la versión vectorizada del condicional de R base, y discutimos algunas de sus limitaciones: no exige que las ramas tengan el mismo tipo ni la misma longitud, y recicla silenciosamente los vectores cuando sus longitudes no coinciden. 
+El tidyverse ofrece dos alternativas más estrictas para cubrir los mismos casos: `if_else()`, para condicionales de dos ramas, y `case_when()`, para condicionales con múltiples alternativas. 
+Ambas forman parte de dplyr y se usan típicamente dentro de `mutate()` para crear o modificar columnas.
+
+
+#### `if_else()` {#subsec:eficiente-condicionalesvec-ifelse}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- `if_else()`	              			  			             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`if_else()` es la versión de dplyr de `ifelse()`. Su sintaxis es:
+
+`if_else(condition, true, false, missing = NULL, ...)`
+
+donde `condition` es un vector lógico, `true` y `false` son los valores que se devuelven según el resultado de la condición, y `missing` permite especificar un valor específico para las posiciones donde la condición es `NA`. A diferencia de `ifelse()`, esta función exige que `true` y `false` tengan el mismo tipo y la misma longitud, y produce un error si no es así.
+
+Consideremos una clasificación simple de las ventas según si superan o no las 150 unidades. Para ello, usamos `mutate()` junto con `if_else()`:
+
+```{r}
+## Clasificar unidades como altas o bajas
+ventas %>% 
+  mutate(tipo = if_else(unidades > 150, "alta", "baja"))
+```
+
+
+<br>
+
+El argumento `missing` es útil cuando la condición puede dar `NA`, como ocurre cuando la variable comparada contiene valores faltantes. En el siguiente ejemplo, las filas con `unidades` faltante (si las hubiera) se clasifican como `"sin dato"`:
+
+```{r, eval=FALSE}
+## Clasificar, distinguiendo los valores faltantes
+ventas %>% 
+  mutate(tipo = if_else(unidades > 150, "alta", "baja", missing = "sin dato"))
+```
+
+En la tibble `ventas` no hay valores faltantes en la columna `unidades`, por lo que en este caso el resultado es idéntico al del ejemplo anterior. 
+Si los hubiera, la fila correspondiente se clasificaría como `"sin dato"` en lugar de quedar como `NA`, que es precisamente el propósito del argumento.
+
+---
+
+#### `case_when()` {#subsec:eficiente-condicionalesvec-casewhen}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- `case_when()`	              			  			           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando el número de alternativas es mayor que dos, encadenar varios `if_else()` resulta engorroso y difícil de leer. `case_when()` permite expresar todas las alternativas en una sola llamada, evaluando las condiciones **en orden** y devolviendo el valor de la primera que se cumple. Su sintaxis es:
+
+`case_when(..., .default = NULL)`
+
+donde cada argumento se escribe con la forma `condición ~ valor`, y `.default` permite indicar un valor por defecto para los casos que no cumplen ninguna condición.
+
+El siguiente ejemplo clasifica las ventas en tres categorías según el número de unidades: bajas, medias o altas.
+
+```{r}
+## Clasificar unidades en tres categorías
+ventas %>%
+  mutate(tamano = case_when(
+    unidades < 120 ~ "bajo",
+    unidades < 180 ~ "medio",
+    TRUE ~ "alto"
+  ))
+```
+
+El orden de evaluación es importante: la primera condición que se cumple determina el valor asignado, y las siguientes no se evalúan. Por eso, `unidades < 120` debe escribirse antes que `unidades < 180`, ya que cualquier valor menor a 120 también es menor a 180. El último caso, `TRUE ~ "alto"`, actúa como caso por defecto: al ser siempre verdadero, captura todas las filas que no cumplieron ninguna de las condiciones anteriores. Sin él, esas filas quedarían como `NA`. Alternativamente, se puede usar el argumento `.default` para el mismo propósito:
+
+```{r}
+## Equivalente usando .default
+ventas %>%
+  mutate(tamano = case_when(
+    unidades < 120 ~ "bajo",
+    unidades < 180 ~ "medio",
+    .default = "alto"
+  ))
+```
+
+---
+
+#### `between()` y `near()` {#subsec:eficiente-condicionalesvec-between}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.3                                         -->
+<!-- `between()` y `near()`          			  			         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Dos predicados auxiliares que complementan a `if_else()` y `case_when()` son `between()` y `near()`. Ambos devuelven vectores lógicos, por lo que pueden usarse dentro de `filter()`, `if_else()` o `case_when()`.
+
+###### **`between()`** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- ``between()` -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función `between(x, left, right)` devuelve `TRUE` cuando `x` está dentro del intervalo cerrado `[left, right]`, es decir, incluyendo ambos extremos. Es más concisa y menos propensa a errores que escribir `x >= left & x <= right`. El siguiente ejemplo filtra las ventas cuyas unidades están entre 120 y 180:
+
+```{r}
+## Filas con unidades entre 120 y 180
+ventas %>% 
+  filter(between(unidades, 120, 180))
+```
+
+
+<br>
+
+###### **`near()`** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- ``near()`      -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función `near(x, y, tol)` compara dos números con una tolerancia, lo que resulta útil cuando se trabaja con aritmética de punto flotante, donde dos cantidades que deberían ser iguales pueden diferir en un error de redondeo minúsculo. Sin el argumento `tol`, la función usa una tolerancia por defecto basada en la precisión de máquina. Un ejemplo clásico de este problema es la comparación de `0.1 + 0.2` con `0.3`:
+
+```{r}
+## Comparación directa: FALSE por error de redondeo
+0.1 + 0.2 == 0.3
+
+## Comparación con tolerancia: TRUE
+near(0.1 + 0.2, 0.3)
+```
+
+La primera comparación devuelve `FALSE` porque la suma de `0.1` y `0.2` no es exactamente `0.3` en aritmética de punto flotante, sino un valor extremadamente cercano. `near()` resuelve este problema comparando dentro de una tolerancia, y es la forma recomendada de comprobar igualdades entre números reales en R.
+
+---
+
+
+### Tablas de contingencia con `count()` {#sec:eficiente-contingencia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Tablas de contingencia con `count()`			                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En el análisis de datos es frecuente necesitar tablas de frecuencias: cuántas observaciones hay en cada categoría de una variable, o cuántas hay en cada combinación de dos o más variables categóricas. 
+Estas tablas, llamadas **tablas de contingencia**, son la base de muchos análisis descriptivos y permiten detectar patrones de distribución antes de pasar a modelos más complejos. 
+`dplyr` proporciona la función `count()`, que calcula estas tablas de forma directa y devuelve el resultado como una tibble, lista para seguir operando con otros verbos. 
+Su sintaxis es:
+
+`count(x, ..., wt = NULL, sort = FALSE, name = NULL)`
+
+donde:
+- `x` : la tibble de entrada.
+- `...` : las variables por las que se quiere agrupar y contar. Puede ser una o varias.
+- `wt` : una columna opcional de pesos. Si se especifica, en lugar de contar filas se suma el valor de esa columna en cada grupo.
+- `sort` : si es `TRUE`, ordena el resultado de mayor a menor frecuencia.
+- `name` : el nombre de la columna que contendrá el recuento. Por defecto es `"n"`.
+
+`count()` equivale a una combinación de `group_by()` y `summarise(n = n())`, pero escrita de forma más compacta. Por ejemplo, contar el número de ventas por región es equivalente a agrupar por `region` y contar las filas de cada grupo.
+
+Veamos primero el caso más simple: contar cuántas observaciones hay en cada región.
+
+```{r}
+## Contar filas por región
+ventas %>% 
+  count(region)
+```
+
+El resultado es una tibble con una fila por región y una columna `n` con el número de observaciones de cada una. Cuando se especifican dos variables, `count()` devuelve una fila por cada combinación de sus niveles, lo que permite construir tablas de contingencia bidimensionales:
+
+```{r}
+## Contar por dos variables
+ventas %>% 
+  count(region, anio)
+```
+
+Con el argumento `sort = TRUE`, el resultado se ordena de mayor a menor frecuencia, lo que facilita identificar las categorías más comunes:
+
+```{r}
+## Ordenar por frecuencia descendente
+ventas %>% 
+  count(producto, sort = TRUE)
+```
+
+El argumento `wt` cambia el comportamiento de `count()`: en lugar de contar el número de filas de cada grupo, suma los valores de una columna numérica. Esto es útil cuando cada fila representa una observación con un peso o una magnitud asociada, y lo que interesa no es cuántas observaciones hay, sino cuánto suman. Por ejemplo, para obtener el total de unidades vendidas por región:
+
+```{r}
+## Suma de unidades por región
+ventas %>% 
+  count(region, wt = unidades)
+```
+
+En este caso, la columna `n` del resultado contiene la suma de las unidades vendidas en cada región, no el número de filas. Nótese que el nombre de la columna sigue siendo `n`, aunque ya no represente un recuento. Si se quiere un nombre más descriptivo, se puede usar el argumento `name`:
+
+```{r}
+## Suma de unidades por región, con nombre personalizado
+ventas %>% 
+  count(region, wt = unidades, name = "unidades_totales")
+```
+
+`count()` también acepta expresiones dentro de `...`, no solo nombres de columnas. Por ejemplo, para contar cuántas ventas superan las 150 unidades en cada región:
+
+```{r}
+## Contar ventas con más de 150 unidades por región
+ventas %>% 
+  count(region, unidades > 150)
+```
+
+La función devuelve una columna adicional con el resultado de la expresión lógica (`TRUE` o `FALSE`) y cuenta las filas de cada combinación. Esta flexibilidad hace de `count()` una herramienta versátil para construir tablas de frecuencias a partir de condiciones derivadas.
+
+---
+
+### Combinación de verbos mediante pipe {#sec:eficiente-combinacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Combinación de verbos mediante pipe			                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La verdadera potencia de dplyr no reside en cada verbo por separado, sino en la posibilidad de **encadenarlos** mediante el operador pipe. 
+Un análisis típico en economía rara vez se resuelve con una sola operación: normalmente hay que filtrar las observaciones de interés, agruparlas según una o varias variables categóricas, calcular un resumen, ordenar el resultado y quedarse con las filas más relevantes. 
+El pipe permite expresar toda esa secuencia como una única expresión, escrita de arriba a abajo en el mismo orden en que se ejecutan las operaciones.
+
+Consideremos un ejemplo concreto: obtener el ingreso total por región durante el año 2023, ordenado de mayor a menor. La secuencia de operaciones es la siguiente:
+
+1. Filtrar las filas correspondientes al año 2023.
+2. Agrupar por región.
+3. Calcular el ingreso total de cada región como la suma de `unidades * precio`.
+4. Ordenar el resultado de mayor a menor ingreso.
+
+Con el pipe, esta secuencia se escribe como:
+
+```{r}
+## Ingreso total por región en 2023, ordenado de mayor a menor
+ventas %>%
+  filter(anio == 2023) %>%
+  group_by(region) %>%
+  summarise(ingreso = sum(unidades * precio)) %>%
+  arrange(desc(ingreso))
+```
+
+Cada línea del pipe toma como entrada el resultado de la línea anterior y le aplica una transformación. La primera línea, `ventas`, es la tibble de partida. La segunda, `filter(anio == 2023)`, descarta las filas que no corresponden al año 2023. La tercera, `group_by(region)`, divide la tibble en grupos según la región. La cuarta, `summarise(ingreso = sum(unidades * precio))`, calcula el ingreso total de cada grupo. La quinta, `arrange(desc(ingreso))`, ordena las filas de mayor a menor según el ingreso calculado. El resultado final es una tibble con una fila por región y dos columnas: `region` e `ingreso`.
+
+
+La ventaja de esta forma de escribir es la **legibilidad**. El código se lee de arriba a abajo, en el mismo orden en que se ejecutan las operaciones, sin necesidad de reconstruir mentalmente una jerarquía de llamadas. Sin el pipe, la misma operación tendría que escribirse con llamadas anidadas, que se leen de dentro hacia fuera:
+
+
+```{r}
+## Equivalente sin pipe: llamadas anidadas
+arrange(
+  summarise(
+    group_by(
+      filter(ventas, anio == 2023),
+      region
+    ),
+    ingreso = sum(unidades * precio)
+  ),
+  desc(ingreso)
+)
+```
+
+La versión anidada produce el mismo resultado, pero es considerablemente más difícil de leer: hay que empezar por la operación más interna (`filter`) y avanzar hacia fuera, invirtiendo el orden natural de la secuencia. 
+Además, cada nueva operación obliga a envolver todo lo anterior en una nueva llamada, lo que hace que el código crezca hacia la izquierda y se vuelva rápidamente ilegible.
+
+El pipe también facilita la **modificación incremental**. Si se quiere añadir un paso adicional al análisis (por ejemplo, quedarse solo con las regiones cuyo ingreso supera cierto umbral), basta con añadir una línea al final:
+
+```{r}
+## Añadir un filtro final al análisis
+ventas %>%
+  filter(anio == 2023) %>%
+  group_by(region) %>%
+  summarise(ingreso = sum(unidades * precio)) %>%
+  arrange(desc(ingreso)) %>%
+  filter(ingreso > 5000)
+```
+
+En la versión anidada, en cambio, añadir un paso implicaría reescribir toda la expresión. Esta facilidad para construir análisis paso a paso es una de las razones por las que el tidyverse se ha convertido en el estándar de facto para la manipulación de datos en R.
+
+Otra ventaja del pipe es que evita la creación de **variables intermedias** que solo sirven para pasar el resultado de una operación a la siguiente. Sin el pipe, un analista podría escribir algo como:
+
+```{r}
+## Con variables intermedias (no recomendado)
+ventas_2023 <- filter(ventas, anio == 2023)
+ventas_agrupadas <- group_by(ventas_2023, region)
+resumen <- summarise(ventas_agrupadas, ingreso = sum(unidades * precio))
+resultado <- arrange(resumen, desc(ingreso))
+resultado
+```
+
+Este estilo llena el entorno de trabajo de objetos que no tienen ningún interés por sí mismos y que oscurecen el flujo real del análisis. Con el pipe, todos esos pasos intermedios desaparecen y el código expresa directamente la secuencia de transformaciones.
+
+En resumen, el pipe es la herramienta que da cohesión a los verbos de dplyr. Cada verbo es simple por separado, pero es su combinación mediante el pipe la que permite construir análisis complejos de forma clara, legible y fácil de modificar.
+
+
+---
+
+### Manejo de valores faltantes {#sec:eficiente-faltantes}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Manejo de valores faltantes			                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los valores faltantes, representados en R por el símbolo `NA`, son una constante en el análisis de datos reales. Pueden aparecer por múltiples razones: una encuesta que no fue respondida, un registro que se perdió, una variable que no aplica a ciertas observaciones, o un error en la carga de datos. Ignorarlos o tratarlos de forma incorrecta puede sesgar los resultados de un análisis, por lo que disponer de herramientas para identificarlos, eliminarlos o reemplazarlos es fundamental. dplyr ofrece tres funciones principales para este propósito: `drop_na()`, `replace_na()` y `fill()`, complementadas por `is.na()`, que ya hemos visto, para detectar su presencia.
+
+
+#### `drop_na()` {#subsec:eficiente-faltantes-dropna}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.1                                         -->
+<!-- `drop_na()`          			  			                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`drop_na()` elimina las filas que contienen valores faltantes. Su sintaxis es:
+
+`drop_na(data, ...)`
+
+donde `...` son las columnas que se inspeccionan para detectar los `NA`. Si no se especifica ninguna columna, se inspeccionan todas las columnas de la tibble, y se elimina cualquier fila que tenga al menos un `NA` en cualquiera de ellas. Si se especifican columnas, solo se consideran esas, y las filas con `NA` en otras columnas se conservan.
+
+En la tibble `ventas` hay un valor faltante en la columna `precio` (la fila correspondiente al producto C de la región Sur en 2022). El siguiente ejemplo elimina todas las filas que contienen al menos un `NA` en cualquier columna:
+
+```{r}
+## Eliminar filas con cualquier NA
+ventas %>% 
+  drop_na()
+```
+
+El resultado es una tibble con una fila menos que la original: la que contenía el `NA` en `precio`. Si en cambio se quiere eliminar únicamente las filas con `NA` en columnas específicas, se pasan esas columnas como argumentos:
+
+```{r}
+## Eliminar filas con NA en columnas específicas
+ventas %>% 
+  drop_na(precio, unidades)
+```
+
+En este caso, el resultado es el mismo que el anterior, porque el único `NA` presente en la tibble está en `precio`. Si hubiera `NA` en otras columnas no especificadas, esas filas se conservarían.
+
+---
+
+#### `replace_na()` {#subsec:eficiente-faltantes-replacena}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.2                                         -->
+<!-- `replace_na()`          			  			                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`replace_na()` sustituye los valores faltantes por un valor especificado. Su sintaxis es:
+
+`replace_na(data, replace = list())`
+
+donde `replace` es una lista con nombre, en la que cada nombre corresponde a una columna de la tibble y cada valor indica qué debe sustituir a los `NA` en esa columna. Este diseño permite especificar un valor distinto para cada columna, lo cual es necesario porque el valor de reemplazo debe ser coherente con el tipo de la columna: no tendría sentido reemplazar un `NA` numérico por una cadena de texto.
+
+Para reemplazar el `NA` de la columna `precio` por cero:
+
+```{r}
+## Reemplazar los NA de la columna precio por 0
+ventas %>% 
+  replace_na(list(precio = 0))
+```
+
+El resultado conserva todas las filas de la tibble original, pero el valor faltante en `precio` se ha sustituido por `0`. La elección del valor de reemplazo es una decisión analítica que depende del contexto: en algunos casos, cero es una opción razonable (por ejemplo, si la ausencia de un valor significa que no hubo transacción); en otros, es preferible usar la media, la mediana u otro valor estimado. `replace_na()` no decide por nosotros: solo ejecuta el reemplazo que le indiquemos.
+
+
+---
+
+#### `fill()` {#subsec:eficiente-faltantes-fill}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.3                                         -->
+<!-- `fill()`          			  			                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`fill()` rellena los valores faltantes con el último valor no faltante (o el siguiente, según la dirección especificada). Es útil cuando los datos tienen una estructura en la que ciertos valores se escriben una sola vez y se sobreentiende que se repiten hasta que aparezca un nuevo valor. Este patrón es habitual en registros administrativos, planillas de seguimiento o datos exportados de sistemas jerárquicos, donde una categoría que no cambia no se repite en cada fila.
+
+Su sintaxis es:
+
+`fill(data, ..., .direction = c("down", "up", "downup", "updown"))`
+
+donde `...` son las columnas a rellenar y `.direction` controla la dirección del relleno:
+
+- `"down"` (por defecto): rellena hacia abajo, con el último valor no faltante anterior.
+- `"up"`: rellena hacia arriba, con el siguiente valor no faltante.
+- `"downup"`: rellena primero hacia abajo y luego hacia arriba.
+- `"updown"`: rellena primero hacia arriba y luego hacia abajo.
+
+Para ilustrar el uso de `fill()`, construimos una tibble con valores faltantes en la columna `region`, que simula un registro donde la región solo se escribe la primera vez y se sobreentiende que las filas siguientes pertenecen a la misma región hasta que aparezca una nueva:
+
+```{r}
+## Tibble con valores faltantes en region
+ventas_incompletas <- tibble(
+  region = c("Norte", NA, NA, "Sur", NA, NA),
+  producto = c("A", "B", "C", "A", "B", "C"),
+  unidades = c(100, 150, 200, 120, 180, 90)
+)
+
+ventas_incompletas
+
+## Rellenar la columna region hacia abajo
+ventas_incompletas %>% 
+  fill(region, .direction = "down")
+```
+
+El resultado muestra que los `NA` de la columna `region` se han sustituido por el último valor no faltante: las filas 2 y 3 se rellenan con `"Norte"`, y las filas 5 y 6 con `"Sur"`. La dirección `"down"` es la más habitual, porque refleja la forma en que suelen registrarse los datos jerárquicos. La dirección `"up"` es útil cuando el valor que se repite aparece al final del grupo en lugar de al principio, y las direcciones combinadas (`"downup"` y `"updown"`) se usan cuando hay `NA` tanto al principio como al final de un bloque de filas.
+
+---
+
+### Funciones acumulativas y de desplazamiento {#sec:eficiente-fcacumulativas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Funciones acumulativas y de desplazamiento			                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En el análisis de datos ordenados, y en particular en el análisis de series temporales, aparecen con frecuencia dos tipos de operaciones que no encajan en los verbos vistos hasta ahora. 
+Por un lado, las **funciones acumulativas**, que resumen la información de todas las observaciones anteriores hasta una posición dada. Por otro, las **funciones de desplazamiento**, que permiten acceder al valor de una observación anterior o posterior, para calcular diferencias o variaciones entre períodos consecutivos. 
+`dplyr` incorpora ambas familias de funciones y las integra de forma natural dentro de `mutate()`.
+
+---
+
+#### Funciones acumulativas {#subsec:eficiente-fcacumulativas-acumulativas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.1                                         -->
+<!-- Funciones acumulativas          			  			         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las funciones acumulativas toman un vector y devuelven otro de la misma longitud, en el que cada elemento es el resultado de aplicar una operación a todos los elementos anteriores hasta esa posición. Las más habituales son las siguientes:
+
+- `cumsum(x)`: suma acumulativa.
+- `cumprod(x)`: producto acumulativo.
+- `cummean(x)`: media acumulativa.
+- `cummax(x)`: máximo acumulativo.
+- `cummin(x)`: mínimo acumulativo.
+
+Estas funciones se aplican típicamente dentro de `mutate()` para crear una nueva columna que acumule los valores de otra. Para que el resultado tenga sentido, los datos deben estar ordenados según la variable que define la secuencia de acumulación. En el siguiente ejemplo, se calcula la suma acumulativa de las unidades vendidas a lo largo de la tibble `ventas`:
+
+```{r}
+## Suma acumulativa de unidades
+ventas %>% 
+  mutate(acum = cumsum(unidades))
+```
+
+La columna `acum` contiene, en cada fila, la suma de las unidades de esa fila y todas las anteriores. La primera fila coincide con el valor original de `unidades`; la segunda es la suma de las dos primeras; la tercera, la suma de las tres primeras; y así sucesivamente hasta la última fila, donde `acum` es la suma total de todas las unidades.
+
+Si los datos deben acumularse dentro de grupos, se combina `group_by()` con la función acumulativa. Por ejemplo, para calcular la suma acumulativa de unidades dentro de cada región:
+
+```{r}
+## Suma acumulativa dentro de cada región
+ventas %>%
+  group_by(region) %>%
+  mutate(acum = cumsum(unidades)) %>%
+  ungroup()
+```
+
+En este caso, la acumulación se reinicia al comienzo de cada grupo, porque `mutate()` se aplica de forma independiente a las filas de cada región.
+
+---
+
+#### `lag()` y `lead()` {#subsec:eficiente-fcacumulativas-lag}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.2                                         -->
+<!-- `lag()` y `lead()`          			  			              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las funciones de desplazamiento acceden al valor de una observación anterior (`lag()`) o posterior (`lead()`) dentro de una secuencia ordenada. Son la herramienta básica para calcular diferencias entre períodos consecutivos, tasas de variación, o para comparar el valor actual con el valor de referencia del período anterior.
+
+Su sintaxis es:
+
+`lag(x, n = 1L, default = NA)`
+`lead(x, n = 1L, default = NA)`
+
+donde:
+- `x` : el vector sobre el que se desplaza.
+- `n` : el número de posiciones a desplazar (por defecto 1).
+- `default` : el valor que se asigna a las posiciones que quedan vacías como consecuencia del desplazamiento (por defecto `NA`).
+
+`lag(x)` devuelve un vector en el que cada elemento es el valor anterior de `x`: el primer elemento queda como `NA` porque no tiene predecesor, el segundo toma el valor del primero, el tercero el del segundo, y así sucesivamente. `lead(x)` hace lo simétrico: cada elemento es el valor siguiente, y el último queda como `NA` por no tener sucesor.
+
+Para que el desplazamiento tenga sentido temporal, los datos deben estar ordenados según la variable que define la secuencia. En el siguiente ejemplo, se calcula la diferencia de unidades entre cada fila y la anterior:
+
+```{r}
+## Diferencia respecto al período anterior
+ventas %>%
+  arrange(anio) %>%
+  mutate(unidades_previas = lag(unidades),
+         diferencia = unidades - unidades_previas)
+```
+
+La columna `unidades_previas` contiene el valor de `unidades` en la fila anterior; la columna `diferencia` calcula la resta entre el valor actual y el anterior. La primera fila presenta `NA` en ambas columnas, porque no tiene predecesor. El desplazamiento también puede aplicarse dentro de grupos, combinándolo con `group_by()`. Por ejemplo, para calcular la variación de unidades dentro de cada región:
+
+```{r}
+## Diferencia dentro de cada región
+ventas %>%
+  arrange(region, anio) %>%
+  group_by(region) %>%
+  mutate(unidades_previas = lag(unidades),
+         diferencia = unidades - unidades_previas) %>%
+  ungroup()
+```
+
+En este caso, el desplazamiento se reinicia al comienzo de cada región: la primera fila de cada grupo queda con `NA` en `unidades_previas`, porque no tiene observación anterior dentro de ese grupo. El argumento `default` permite sustituir ese `NA` por un valor concreto, lo cual es útil cuando se quiere evitar valores faltantes en el resultado:
+
+```{r}
+## Diferencia con valor por defecto para la primera observación de cada grupo
+ventas %>%
+  arrange(region, anio) %>%
+  group_by(region) %>%
+  mutate(unidades_previas = lag(unidades, default = 0),
+         diferencia = unidades - unidades_previas) %>%
+  ungroup()
+```
+
+---
+
+
+### Uniones y combinación de tablas {#sec:eficiente-uniones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 9                                                               -->
+<!-- Uniones y combinación de tablas						                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Hasta ahora hemos trabajado con una única tibble, aplicando sobre ella los distintos verbos de dplyr. En la práctica, sin embargo, los datos rara vez se encuentran concentrados en una sola tabla. Por el contrario, suelen estar distribuidos en varias tablas relacionadas entre sí, cada una de las cuales describe una entidad distinta: una tabla de ventas con el identificador del producto vendido, una tabla de productos con su categoría y su precio unitario, una tabla de clientes con su región y su antigüedad, una tabla de regiones con datos geográficos o demográficos. Esta organización, heredada de los sistemas de bases de datos relacionales, evita la duplicación innecesaria de información y mantiene la coherencia de los datos.
+
+Para responder preguntas que involucran información de varias tablas, es necesario **combinarlas** a partir de una o más columnas comunes, llamadas **claves**. Por ejemplo, si queremos calcular el ingreso total por categoría de producto, necesitamos cruzar la tabla de ventas (que tiene unidades y precios) con la tabla de productos (que tiene la categoría). Las operaciones que realizan esta combinación se denominan **uniones** (*joins*), y dplyr proporciona un conjunto de funciones que cubren los distintos casos posibles. A ellas se suman `bind_rows()` y `bind_cols()`, que apilan o pegan tablas sin necesidad de una clave común. En esta parte estudiaremos ambas familias de operaciones.
+
+---
+
+#### Joins {#subsec:eficiente-uniones-joins}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.1                                         -->
+<!-- `Joins()`          			  			  				           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las **uniones** (*joins*) son operaciones que combinan dos tablas a partir de una o varias columnas comunes, llamadas **claves**. El resultado es una nueva tabla que contiene columnas de ambas, emparejando las filas que comparten el mismo valor en las claves. dplyr implementa un conjunto de funciones inspiradas en SQL que cubren todos los casos posibles según qué filas se conservan cuando no hay coincidencia.
+
+Las uniones se clasifican, en primer lugar, según qué filas aparecen en el resultado:
+
+- **`inner_join(x, y)`**: conserva solo las filas que tienen coincidencia en ambas tablas. Es la unión más restrictiva y la más utilizada cuando se quiere trabajar únicamente con las observaciones presentes en las dos fuentes.
+- **`left_join(x, y)`**: conserva todas las filas de `x` y añade las columnas de `y` donde haya coincidencia. Cuando no la hay, las columnas provenientes de `y` se rellenan con `NA`. Es la unión más habitual cuando `x` es la tabla principal del análisis y `y` es una tabla auxiliar de la que se quiere incorporar información.
+- **`right_join(x, y)`**: conserva todas las filas de `y` y añade las columnas de `x`. Es simétrica a `left_join()`, pero con los roles invertidos.
+- **`full_join(x, y)`**: conserva todas las filas de ambas tablas, rellenando con `NA` las columnas que no tienen correspondencia en la otra. Es útil cuando se quiere detectar discrepancias entre dos fuentes de datos.
+
+Además, existen dos uniones de filtrado, que no añaden columnas sino que se limitan a seleccionar filas de `x` según su presencia en `y`:
+
+- **`semi_join(x, y)`**: devuelve las filas de `x` que tienen coincidencia en `y`, conservando únicamente las columnas de `x`.
+- **`anti_join(x, y)`**: devuelve las filas de `x` que **no** tienen coincidencia en `y`. Es especialmente útil para detectar registros huérfanos o errores de integridad referencial.
+
+La sintaxis básica de todas ellas es:
+
+`nombre_join(x, y, by = "columna")`
+
+donde `x` e `y` son las tablas a combinar y `by` indica la columna o columnas comunes que se utilizan como clave de emparejamiento.
+
+Para ilustrar el comportamiento de cada tipo de unión, consideremos dos tibbles sencillas. La primera, `productos`, contiene el catálogo de productos con su categoría. La segunda, `ventas`, contiene los registros de ventas con el identificador de producto y las unidades vendidas. Ambas comparten la columna `producto`, que actúa como clave. Nótese que `ventas` contiene un producto `"E"` que no está en `productos`, y `productos` contiene un producto `"D"` que no aparece en `ventas`: esta asimetría es la que permite apreciar las diferencias entre los tipos de unión.
+
+```{r}
+## Tabla de productos
+productos <- tibble(
+  producto = c("A", "B", "C", "D"),
+  categoria = c("Alimentos", "Bebidas", "Limpieza", "Alimentos")
+)
+
+## Tabla de ventas
+ventas <- tibble(
+  producto = c("A", "B", "C", "A", "E"),
+  unidades = c(100, 150, 200, 120, 50)
+)
+```
+
+La unión interna conserva únicamente las filas cuyo producto aparece en ambas tablas. Como `"E"` solo está en `ventas` y `"D"` solo está en `productos`, ambas quedan fuera del resultado:
+
+```{r}
+## Unión interna: solo productos presentes en ambas tablas
+inner_join(ventas, productos, by = "producto")
+```
+
+La unión por la izquierda conserva todas las filas de `ventas` y añade la categoría cuando el producto existe en `productos`. El producto `"E"`, que no tiene correspondencia, aparece con `NA` en la columna `categoria`:
+
+```{r}
+## Unión por la izquierda: todas las ventas, con la categoría si existe
+left_join(ventas, productos, by = "producto")
+```
+
+La unión completa conserva todas las filas de ambas tablas. Las filas sin correspondencia en la otra tabla aparecen con `NA` en las columnas que faltan. En este caso, el resultado incluye el producto `"D"` (que solo está en `productos`) y el producto `"E"` (que solo está en `ventas`):
+
+```{r}
+## Unión completa: todas las filas de ambas tablas
+full_join(ventas, productos, by = "producto")
+```
+
+Las uniones de filtrado no añaden columnas nuevas, sino que seleccionan filas de `ventas` según su presencia en `productos`. `semi_join()` conserva las ventas cuyo producto está en el catálogo:
+
+```{r}
+## Filas de ventas cuyo producto está en la tabla de productos
+semi_join(ventas, productos, by = "producto")
+```
+
+`anti_join()` hace lo contrario: conserva las ventas cuyo producto **no** está en el catálogo, lo que permite detectar registros que no tienen correspondencia en la tabla maestra. En este caso, la única venta huérfana es la del producto `"E"`:
+
+```{r}
+## Filas de ventas cuyo producto NO está en la tabla de productos
+anti_join(ventas, productos, by = "producto")
+```
+
+En todos los ejemplos anteriores, las dos tablas comparten una columna con el mismo nombre (`producto`), por lo que basta con especificar `by = "producto"`. Cuando los nombres de las claves difieren entre las dos tablas, se utiliza un vector con nombre para indicar la correspondencia, con el nombre de la columna en `x` a la izquierda y el de `y` a la derecha:
+
+```{r}
+## Ejemplo con nombres de clave distintos
+productos2 <- tibble(
+  cod_producto = c("A", "B", "C", "D"),
+  categoria = c("Alimentos", "Bebidas", "Limpieza", "Alimentos")
+)
+
+left_join(ventas, productos2, by = c("producto" = "cod_producto"))
+```
+
+Cuando la unión debe realizarse por más de una columna, se pasa un vector con los nombres de todas las claves:
+
+```{r}
+## Ejemplo con dos columnas de unión
+precios <- tibble(
+  producto = c("A", "B", "C", "A", "B"),
+  anio = c(2022, 2022, 2022, 2023, 2023),
+  precio = c(10, 20, 30, 12, 22)
+)
+
+ventas_con_anio <- tibble(
+  producto = c("A", "B", "C", "A"),
+  anio = c(2022, 2022, 2022, 2023),
+  unidades = c(100, 150, 200, 120)
+)
+
+left_join(ventas_con_anio, precios, by = c("producto", "anio"))
+```
+
+La elección del tipo de unión depende de la pregunta que se quiera responder. Si solo interesan las observaciones presentes en ambas fuentes, `inner_join()`. Si se quiere conservar la tabla principal y enriquecerla con información auxiliar, `left_join()`. Si se quiere comparar dos fuentes y detectar discrepancias, `full_join()` o las uniones de filtrado. En todos los casos, es recomendable verificar cuántas filas tiene el resultado antes y después de la unión, para detectar posibles duplicaciones o pérdidas inesperadas de observaciones.
+
+
+---
+
+#### `bind_rows()` y `bind_cols()` {#subsec:eficiente-uniones-bind}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.2                                         -->
+<!-- `bind_rows()` y `bind_cols()`      			  			  	 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las uniones estudiadas en la sección anterior combinan dos tablas a partir de una o varias columnas clave. Sin embargo, no siempre se dispone de una clave común: en ocasiones, varias tablas comparten exactamente la misma estructura y lo que se necesita es simplemente **apilarlas** para obtener una tabla más grande; en otras, se tienen dos tablas con el mismo número de filas que describen las mismas observaciones desde perspectivas distintas y lo que se necesita es **pegarlas** en una sola. dplyr proporciona dos funciones para estos casos: `bind_rows()` y `bind_cols()`.
+
+
+##### `bind_rows()` {#subsubsec:eficiente-uniones-bind-bindrows}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 9.2.1             -->
+<!-- `bind_rows()`                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`bind_rows()` apila varias tablas una debajo de otra, generando una tabla más larga. Su sintaxis es:
+
+`bind_rows(..., .id = NULL)`
+
+donde `...` son las tablas a apilar y `.id` permite añadir una columna que identifique la tabla de origen de cada fila. Las columnas se emparejan **por nombre**, no por posición: si una tabla tiene columnas que no están en las otras, esas columnas se rellenan con `NA` en las filas de las tablas donde no aparecen.
+
+Un caso típico de uso es la combinación de registros que provienen de distintos períodos o de distintas fuentes con la misma estructura. Por ejemplo, supongamos que se tienen las ventas de 2022 y las de 2023 en dos tibbles separadas, y se quiere construir una única tabla con ambas:
+
+```{r}
+## Dos tablas con la misma estructura
+ventas_2022 <- tibble(producto = c("A", "B"), unidades = c(100, 150))
+ventas_2023 <- tibble(producto = c("C", "D"), unidades = c(200, 250))
+
+## Apilar las dos tablas por filas
+bind_rows(ventas_2022, ventas_2023)
+```
+
+El resultado es una tibble con cuatro filas y las mismas dos columnas. Si se quiere conservar la procedencia de cada fila, se puede usar el argumento `.id`, que añade una columna con el nombre de cada tabla de origen:
+
+```{r}
+# Apilar conservando la procedencia
+bind_rows(ventas_2022, ventas_2023, .id = "periodo")
+```
+
+La utilidad de `bind_rows()` aparece sobre todo cuando se combinan muchos archivos con la misma estructura, por ejemplo, datos mensuales que se descargan por separado, o registros exportados de distintos sistemas. En lugar de procesar cada archivo por separado, se cargan todos en una lista y se apilan con una sola llamada a `bind_rows()`.
+
+Cuando las tablas no tienen exactamente las mismas columnas, `bind_rows()` rellena con `NA` las que faltan en cada una. Esto permite apilar tablas con estructura parcialmente distinta sin que se produzca un error, aunque conviene revisar el resultado para asegurarse de que las columnas están correctamente alineadas.
+
+```{r}
+## Tablas con columnas parcialmente distintas
+ventas_2022 <- tibble(producto = c("A", "B"), unidades = c(100, 150))
+ventas_2023 <- tibble(producto = c("C", "D"), unidades = c(200, 250),
+                      precio = c(10, 20))
+
+bind_rows(ventas_2022, ventas_2023)
+```
+
+En este caso, la columna `precio` solo existe en `ventas_2023`; en las filas provenientes de `ventas_2022` aparece como `NA`
+
+
+<br>
+
+##### `bind_cols()` {#subsubsec:eficiente-uniones-bind-bindcols}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 9.2.2             -->
+<!-- `bind_cols()`                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`bind_cols()` pega varias tablas una al lado de otra, generando una tabla más ancha. Su sintaxis es:
+
+`bind_cols(..., .name_repair = "unique")`
+
+donde `...` son las tablas a pegar y `.name_repair` controla qué hacer si hay nombres de columna repetidos. A diferencia de `bind_rows()`, que empareja por nombre, `bind_cols()` empareja **por posición**: la primera fila de la primera tabla se combina con la primera fila de la segunda, la segunda con la segunda, y así sucesivamente.
+
+Esto implica que las tablas deben tener el mismo número de filas y que el orden de las filas debe ser coherente entre ellas. Si las filas no están alineadas, el resultado será incorrecto, porque se estarán combinando observaciones que no corresponden entre sí.
+
+Un uso legítimo de `bind_cols()` es añadir columnas de metadatos a una tabla existente, siempre que se tenga la certeza de que el orden es el correcto. Por ejemplo:
+
+```{r}
+## Añadir una columna de categorías a una tabla de productos
+productos <- tibble(producto = c("A", "B"), unidades = c(100, 150))
+info <- tibble(categoria = c("Alimentos", "Bebidas"))
+
+bind_cols(productos, info)
+```
+
+El resultado combina las dos columnas de `productos` con la columna `categoria` de `info`, respetando el orden de las filas.
+
+Sin embargo, `bind_cols()` debe usarse con **precaución**. Como no verifica que las filas estén alineadas, es fácil obtener un resultado incorrecto sin que se produzca ningún error. En la mayoría de los casos, es preferible realizar una unión por clave (`left_join()`) siempre que exista una columna común que permita emparejar las filas de forma segura. `bind_cols()` queda reservado para situaciones en las que el orden de las filas está garantizado de antemano, por ejemplo, cuando se acaba de crear una tabla a partir de la otra y se sabe que el orden es idéntico.
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

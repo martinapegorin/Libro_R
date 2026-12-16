@@ -1,0 +1,2649 @@
+## Cálculo diferencial con R
+
+```{r setup-CXP2, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:derivacion-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La derivada es uno de los conceptos centrales del cálculo y una de las herramientas más utilizadas en la modelización matemática. Mide la razón de cambio instantánea de una función, permite encontrar los puntos donde una función alcanza sus valores máximos o mínimos, y es la base de la aproximación lineal y del polinomio de Taylor. Aparece en disciplinas tan diversas como la física, la economía, la biología, la ingeniería o la psicología, y es el punto de partida de la integración.
+
+En esta segunda parte del capítulo exploraremos cómo R puede utilizarse para el cálculo diferencial. Veremos primero la **derivación simbólica**, que devuelve expresiones exactas para las derivadas; luego la **derivación numérica**, que aproxima el valor de la derivada cuando no se dispone de una expresión simbólica; después la **aproximación lineal y el polinomio de Taylor**, que muestran cómo la derivada permite aproximar funciones; a continuación las **raíces de funciones y los puntos críticos**, que conectan la derivación con la resolución de ecuaciones; y finalmente la **optimización de funciones de una y varias variables**, que es una de las aplicaciones más importantes de la derivada en la práctica.
+
+A diferencia de lo que ocurrió en la primera parte del capítulo, dedicada a los límites, en esta parte sí podremos trabajar directamente con funciones de R. Esto es posible porque existen paquetes que aceptan objetos de tipo `function(x) ...` sin necesidad de convertirlos a `expression()` ni a objetos simbólicos. El paquete **`Deriv`** es la herramienta principal para la derivación simbólica, y los paquetes **`numDeriv`**, **`pracma`** y **`calculus`** cubren la derivación numérica. Para la optimización utilizaremos las funciones base `optimize()` y `optim()`, y para la búsqueda de raíces los paquetes `rootSolve` y las funciones base `uniroot()` y `polyroot()`.
+
+
+#### Una advertencia sobre los paquetes de derivación simbólica {#subsec:derivacion-intro-advertencia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1.1                                           -->
+<!-- Una advertencia sobre los paquetes de derivación simbólica -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de comenzar, conviene aclarar una diferencia importante entre los paquetes de derivación y los de integración, por un lado, y los de límites, por otro. Mientras que en la primera parte del capítulo tuvimos que aceptar la creación de objetos simbólicos como paso necesario para calcular límites, en esta parte sí podremos trabajar directamente con funciones de R. El paquete `Deriv` acepta funciones definidas con `function(x) ...` y devuelve como resultado otra función de R, lo que lo hace mucho más natural para quienes ya programan en R. Del mismo modo, los paquetes de derivación numérica `numDeriv`, `pracma` y `calculus` aceptan funciones de R sin necesidad de conversión.
+
+Esta diferencia es una excepción dentro del libro, y conviene tenerla presente. En la parte dedicada a la integración, veremos que la situación es mixta: algunos paquetes aceptan funciones de R (como `mosaicCalc`) y otros requieren `expression()` (como `calculus`). En cada caso, indicaremos con claridad qué tipo de objeto espera cada paquete y cuál es la estrategia que seguiremos.
+
+---
+
+### Derivación simbólica con el paquete `Deriv` {#sec:derivacion-simbolica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Derivación simbólica con el paquete `Deriv`                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La derivación simbólica consiste en obtener la expresión exacta de la derivada de una función, en lugar de una aproximación numérica. El paquete **`Deriv`** es la herramienta de referencia en R para esta tarea porque trabaja directamente con objetos de tipo `function`. A diferencia de las funciones base `D()` y `deriv()`, que requieren que la función se ingrese como una `expression`, `Deriv` acepta la función en la sintaxis habitual de R y devuelve como resultado otra función que puede evaluarse, graficarse o derivarse nuevamente. Esta característica lo hace especialmente intuitivo para quienes ya están familiarizados con la programación en R.
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+Si aún no tiene instalado el paquete, puede hacerlo desde CRAN, y una vez instalado, se carga en la sesión con `library()`: 
+
+```{r, eval=FALSE}
+install.packages("Deriv")
+library(Deriv)
+```
+
+```{r, echo=FALSE}
+library(Deriv)
+```
+
+---
+
+#### La función `Deriv()` y sus argumentos principales {#subsec:derivacion-simbolica-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1                                           -->
+<!-- La función `Deriv()` y sus argumentos principales      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `Deriv()` tiene la siguiente estructura básica:
+
+`Deriv(f, x, nderiv = 1L)`
+
+donde:
+
+- `f` : la función que se quiere derivar (debe estar definida previamente como un objeto `function`).
+- `x` : un vector de caracteres con el nombre o los nombres de las variables respecto a las cuales se deriva. Por ejemplo, `x = "x"` para derivar respecto a $x$, o `x = c("x", "y")` para obtener el gradiente respecto a ambas variables.
+- `nderiv` : un número entero positivo que indica el orden de la derivada (por defecto es `1`). Por ejemplo, `nderiv = 2` calcula la segunda derivada.
+
+En la práctica, y para simplificar el código, se puede omitir el nombre del argumento `x` y escribir directamente `Deriv(f, "x")` en lugar de `Deriv(f, x = "x")`. A lo largo de esta sección usaremos ambas notaciones de forma indistinta.
+
+---
+
+<!-- <br> -->
+
+
+#### Derivadas de funciones de una variable {#subsec:derivacion-simbolica-unavariable}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2                                           -->
+<!-- Derivadas de funciones de una variable                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La sintaxis básica es `Deriv(f, "x")`, equivalente a `Deriv(f, x = "x")`, donde `f` es una función definida previamente y `"x"` es el nombre de la variable de derivación. El resultado es una nueva función que contiene la derivada simbólica.
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Derivada de un polinomio** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Derivada de un polinomio -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos el polinomio $f(x) = x^3 - 2x^2 + 5x - 1$. Su derivada es $f'(x) = 3x^2 - 4x + 5$, que es otra función polinómica. El siguiente bloque define la función, calcula su derivada y muestra el resultado:
+
+```{r}
+f <- function(x) x^3 - 2*x^2 + 5*x - 1
+f_prima <- Deriv(f, "x")
+f_prima
+```
+
+La función `f_prima` puede evaluarse en cualquier punto como cualquier otra función de R:
+
+```{r}
+## Evaluamos la derivada en x = 2
+f_prima(2)
+```
+
+<br>
+
+###### **Derivada de una función con exponencial y seno** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Derivada de una función con exponencial y seno -->
+<!-- %%%%%%%%%%%%%% -->
+
+`Deriv` reconoce automáticamente las funciones matemáticas habituales, como `exp()`, `log()`, `sin()`, `cos()`, `tan()`, entre otras. El siguiente bloque deriva la función $g(x) = e^{-x^2} \sin(x)$, que combina una exponencial y un seno:
+
+```{r}
+g <- function(x) exp(-x^2) * sin(x)
+g_prima <- Deriv(g, "x")
+g_prima
+```
+
+
+R reconoce automáticamente las funciones matemáticas habituales como `exp()`, `log()`, `sin()`, `cos()`, etc.:
+
+```{r}
+g <- function(x) exp(-x^2) * sin(x)
+g_prima <- Deriv(g, "x")
+g_prima
+```
+
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 IMPORTANTE</span>**  
+`Deriv` aplica reglas de derivación simbólica exactas, por lo que el resultado es preciso y no una aproximación numérica.
+La función devuelta puede usarse en cálculos posteriores, graficarse con `curve()` o `plot()`, o incluirse en otros procesos.
+</div>
+
+---
+
+<!-- <br> -->
+
+#### Derivadas de orden superior {#subsec:deriv-orden-superior}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.3                                           -->
+<!-- Derivadas de orden superior                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para calcular derivadas de orden superior se utiliza el argumento `nderiv`. El siguiente bloque calcula la segunda y la tercera derivada del polinomio anterior, y evalúa la segunda en un punto concreto:
+
+```{r}
+## Derivada segunda
+f_segunda <- Deriv(f, "x", nderiv = 2)
+f_segunda
+
+## Derivada tercera
+f_tercera <- Deriv(f, "x", nderiv = 3)
+f_tercera
+
+## Evaluamos la segunda derivada en x = 1
+f_segunda(1)
+```
+
+
+---
+
+#### Derivadas parciales y gradiente {#subsec:derivacion-simbolica-parciales}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.4                                           -->
+<!-- Derivadas parciales y gradiente                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para funciones de varias variables, `Deriv` calcula derivadas parciales indicando la variable respecto a la cual se deriva. Consideremos la función de dos variables $h(x,y) = x^2 y + y^3 - xy$. El siguiente bloque calcula las derivadas parciales respecto a $x$ y respecto a $y$ por separado:
+
+```{r}
+## Función de dos variables
+h <- function(x, y) x^2*y + y^3 - x*y
+
+## Derivada parcial respecto a x
+h_x <- Deriv(h, "x")
+h_x
+
+## Derivada parcial respecto a y
+h_y <- Deriv(h, "y")
+h_y
+```
+
+Para obtener el **gradiente** completo, es decir, el vector de derivadas parciales primeras, se usa `Deriv(h, c("x", "y"))`. La función devuelta, al ser evaluada en un punto, devuelve un vector con las dos derivadas parciales:
+
+```{r}
+## Gradiente como función vectorial
+grad_h <- Deriv(h, c("x", "y"))
+grad_h
+
+## Evaluamos el gradiente en (1, 2)
+grad_h(1, 2)
+```
+
+El resultado de `grad_h(1, 2)` es un vector con nombres: la primera componente es la derivada respecto a $x$ y la segunda respecto a $y$. Esta es una forma compacta de obtener el gradiente sin necesidad de construir una lista de funciones.
+
+---
+
+#### Derivadas cruzadas y matriz Hessiana {#subsec:derivacion-simbolica-hessiana}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.5                                           -->
+<!-- Derivadas cruzadas y matriz Hessiana                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`Deriv` no calcula directamente una derivada cruzada con una sola llamada a `Deriv(h, c("x", "y"))`, porque esa forma interpreta el vector de variables como el orden de un gradiente. Para obtener la derivada mixta $\partial^2 h / \partial x \, \partial y$ es necesario anidar dos llamadas a `Deriv`:
+
+```{r}
+## Derivada mixta: primero respecto a x, luego respecto a y
+h_xy <- Deriv(Deriv(h, "x"), "y")
+h_xy
+
+## En orden inverso: primero y, luego x
+h_yx <- Deriv(Deriv(h, "y"), "x")
+h_yx
+```
+
+La matriz Hessiana es la matriz de derivadas segundas. Con `Deriv` se calcula componente a componente, usando `nderiv` para las derivadas segundas puras y llamadas anidadas para las derivadas cruzadas. El siguiente bloque calcula las cuatro componentes y las evalúa en el punto $(1, 2)$:
+
+```{r}
+## Componentes de la Hessiana
+h_xx <- Deriv(h, "x", nderiv = 2)
+h_xy <- Deriv(Deriv(h, "x"), "y")
+h_yx <- Deriv(Deriv(h, "y"), "x")
+h_yy <- Deriv(h, "y", nderiv = 2)
+
+## Evaluamos la Hessiana en (1, 2) usando rbind()
+hessiana <- rbind(
+  c(h_xx(1, 2), h_xy(1, 2)),
+  c(h_yx(1, 2), h_yy(1, 2))
+)
+rownames(hessiana) <- colnames(hessiana) <- c("x", "y")
+hessiana
+```
+
+Para evaluar la Hessiana en un punto, podemos hacerlo de forma manual o usando `sapply` para aplicar cada función al punto y luego reordenar en una matriz 2x2.
+
+```{r}
+# Evaluación en (1, 2) usando una lista de funciones
+hess_list <- list(h_xx, h_xy, h_yx, h_yy)
+valores <- sapply(hess_list, function(f) f(1, 2))
+
+# Reordenamos en matriz 2x2 (filas: x, y; columnas: x, y)
+hessiana <- matrix(valores, nrow = 2, byrow = TRUE)
+rownames(hessiana) <- colnames(hessiana) <- c("x", "y")
+hessiana
+```
+
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 Consejo práctico</span>**  
+Para funciones muy complejas, `Deriv` puede fallar si encuentra operaciones que no reconoce, como algunas funciones definidas por el usuario. En esos casos conviene simplificar la función o recurrir a la derivación numérica, que se estudia en la sección siguiente. Sin embargo, para la mayoría de las funciones que aparecen en un curso de cálculo universitario, `Deriv` funciona sin problemas.
+</div>
+
+---
+
+#### Aplicaciones de la derivación simbólica {#subsec:derivacion-simbolica-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.6                                           -->
+<!-- Aplicaciones de la derivación simbólica                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+##### Elasticidad precio de la demanda {#subsubsec:derivacion-simbolica-aplicaciones-elasticidad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.6.1                  -->
+<!-- Elasticidad precio de la demanda -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La elasticidad precio de la demanda es una medida de la sensibilidad de la cantidad demandada ante cambios en el precio. Se define como:
+
+\begin{eqnarray*}
+  \epsilon = \frac{dQ}{dP} \cdot \frac{P}{Q},
+\end{eqnarray*}
+
+donde $Q(P)$ es la cantidad demandada en función del precio $P$. El siguiente bloque calcula la elasticidad para una función de demanda lineal $Q(P) = 100 - 2P$:
+
+```{r}
+## Función de demanda lineal: Q = 100 - 2P
+Q <- function(P) 100 - 2*P
+
+## Derivada de Q respecto a P
+dQ <- Deriv(Q, "P")
+
+## Definimos la función elasticidad
+elasticidad <- function(P) {
+  dQ(P) * P / Q(P)
+}
+
+## Calculamos la elasticidad en P = 20
+elasticidad(20)
+
+## En P = 40
+elasticidad(40)
+```
+
+>**Interpretación**: si la elasticidad es -1, la demanda tiene elasticidad unitaria; si es menor que -1 (más negativa), la demanda es elástica; si está entre -1 y 0, es inelástica.
+
+---
+
+##### Recta tangente a una curva {#subsubsec:derivacion-simbolica-aplicaciones-tangente}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.6.2                  -->
+<!-- Recta tangente a una curva     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La derivada en un punto $x_0$ da la pendiente de la recta tangente a la curva en ese punto. La ecuación de la recta tangente es:
+$$
+  y = f(x_0) + f'(x_0) \cdot (x - x_0) = y_0 + m \cdot (x - x_0)
+$$
+
+El siguiente bloque calcula la recta tangente a la función $f(x) = x^3 - 3x$ en $x_0 = 1.5$ y la grafica junto con la función:
+
+```{r}
+## Función y su derivada
+f <- function(x) x^3 - 3*x
+f_prima <- Deriv(f, "x")
+
+## Punto de tangencia
+x0 <- 1.5
+y0 <- f(x0)
+y0
+m <- f_prima(x0)
+m
+```
+
+Con los valores calculados, la ecuación de la recta tangente es:
+
+$$
+  y = -1.125 + 3.75 \, (x - 1.5) = 3.75x - 6.75.
+$$
+
+```{r, echo=FALSE}
+## Gráfico de la función
+curve(f, from = -2.5, to = 2.5, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "y", main = "Función y recta tangente")
+
+## Recta tangente
+abline(a = y0 - m*x0, b = m, col = "darkred", lwd = 2)
+
+## Punto de tangencia
+points(x0, y0, col = "darkgreen", pch = 19, cex = 1.5)
+
+## Leyenda
+legend("topleft", legend = c("f(x) = x^3 - 3x", "Recta tangente", "Punto de tangencia"),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = c(2, 2, NA), pch = c(NA, NA, 19),
+       bty = "n")
+```
+
+
+---
+
+### Derivación numérica {#sec:derivacion-numerica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Derivación numérica                                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En la sección anterior aprendimos a calcular derivadas de forma simbólica, obteniendo expresiones exactas. Sin embargo, en la práctica existen situaciones donde la derivación simbólica no es viable:
+
+1. **Funciones sin expresión analítica**: cuando la función está definida por un procedimiento complejo (una simulación, un modelo econométrico o un algoritmo iterativo) del cual no se tiene una fórmula cerrada.
+2. **Funciones muy complejas**: incluso si se tiene la expresión, derivarla simbólicamente puede producir expresiones enormes e inmanejables, o el paquete de derivación simbólica puede fallar.
+3. **Evaluación en puntos específicos**: a veces solo se necesita el valor de la derivada en un punto concreto y no la expresión completa.
+
+En estos casos se recurre a la **derivación numérica**, que aproxima el valor de la derivada mediante diferencias finitas. La idea fundamental es aproximar la derivada de una función $f$ en un punto $x$ mediante el cociente incremental:
+
+\begin{eqnarray*}
+  f'(x) \approx \frac{f(x+h) - f(x)}{h}
+\end{eqnarray*}
+
+o, con mayor precisión, mediante diferencias centrales:
+
+\begin{eqnarray*}
+  f'(x) \approx \frac{f(x+h) - f(x-h)}{2h}
+\end{eqnarray*}
+
+para un valor de $h$ suficientemente pequeño. Existen métodos más sofisticados, como la extrapolación de Richardson, que mejoran la precisión combinando aproximaciones con distintos tamaños de paso.
+
+En esta sección exploraremos tres paquetes de R que implementan estos métodos: **`numDeriv`**, **`pracma`** y **`calculus`**. Los tres aceptan funciones de R, lo que mantiene la coherencia con la estrategia general de esta parte del capítulo.
+
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+Si aún no los tienes instalados, puede hacerlo desde CRAN, y una vez instalado, se carga en la sesión con `library()`: 
+
+Si aún no los tienes instalados, ejecuta:
+
+```{r, eval=FALSE, include=FALSE}
+install.packages(c("pracma", "numDeriv", "calculus"))
+library(pracma)
+library(numDeriv)
+library(calculus)
+```
+
+
+```{r, echo=FALSE}
+lapply(c("pracma", "numDeriv", "calculus"), library, character.only = TRUE)
+```
+
+
+#### Una diferencia importante entre paquetes {#subsec:derivacion-numerica-diferencia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.1                                           -->
+<!-- Una diferencia importante entre paquetes              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de comenzar con los ejemplos, conviene tener presente una diferencia clave entre los paquetes:
+
+- **`numDeriv`** y **`pracma`** requieren que la función acepte **un único vector de argumentos**, es decir, `function(x)` donde `x[1]` es la primera variable, `x[2]` la segunda, y así sucesivamente.
+- **`calculus`** permite tanto la forma vectorial como la de argumentos separados, siempre que se especifique el punto de evaluación mediante un vector con nombre.
+
+Para mantener la compatibilidad entre los tres paquetes, en esta sección trabajaremos principalmente con funciones vectoriales, y mostraremos al final cómo usar argumentos separados con `calculus`.
+
+---
+
+#### Derivación numérica con el paquete `numDeriv` {#subsec:derivacion-numerica-numderiv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2                                           -->
+<!-- Derivación numérica con el paquete `numDeriv`         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`numDeriv`** está especializado en derivación numérica y ofrece métodos avanzados y precisos. Sus funciones principales son `grad()` y `hessian()`, y a diferencia de `pracma`, permiten elegir entre varios métodos de aproximación.
+
+
+##### `numDeriv::grad()` – Gradiente numérico {#subsubsec:derivacion-numerica-numderiv-grad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2.1                  -->
+<!-- numDeriv::grad()               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `grad()` calcula el gradiente de una función escalar en un punto. Su sintaxis es:
+
+`grad(func, x, method = "Richardson", ...)`
+
+donde `func` es la función a derivar (debe aceptar un único argumento vectorial), `x` es el punto de evaluación, y `method` puede ser `"Richardson"` (extrapolación de Richardson, el valor por defecto y el más preciso), `"simple"` (diferencias finitas simples) o `"complex"` (paso complejo, muy preciso pero solo para funciones analíticas).
+
+El siguiente bloque calcula el gradiente de la función $f_1(x) = x^3 - 2x^2 + 5x - 1$ en $x = 2$ y de la función $h(x,y) = x^2 y + y^3 - xy$ en $(1, 2)$:
+
+```{r}
+## Función de una variable (forma vectorial)
+f1 <- function(x) x^3 - 2*x^2 + 5*x - 1
+
+## Derivada en x = 2
+numDeriv::grad(f1, 2)
+
+## Función de dos variables en forma vectorial
+h_vec <- function(x) x[1]^2 * x[2] + x[2]^3 - x[1]*x[2]
+
+## Gradiente en (1, 2)
+numDeriv::grad(h_vec, c(1, 2))
+```
+
+
+<br>
+
+##### `numDeriv::hessian()` – Matriz Hessiana {#subsubsec:derivacion-numerica-numderiv-hess}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2.2                  -->
+<!-- numDeriv::hessian()            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `hessian()` calcula la matriz Hessiana. Su sintaxis es análoga a la de `grad()`:
+
+`hessian(func, x, method = "Richardson", ...)`
+
+El siguiente bloque calcula la Hessiana de la función `h_vec` en $(1, 2)$:
+
+```{r}
+## Hessiana en (1, 2)
+numDeriv::hessian(h_vec, c(1, 2))
+```
+
+>**Ventajas de `numDeriv`**: es el paquete de referencia para derivación numérica en R. Ofrece métodos muy precisos (especialmente el de Richardson y el de paso complejo) y es ampliamente utilizado por otros paquetes, como `optimx` o `maxLik`, para calcular gradientes y Hessianas numéricas.
+
+
+<br>
+
+##### Comparación de métodos en `numDeriv` {#subsubsec:derivacion-numerica-numderiv-metodos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2.3                  -->
+<!-- Comparación de métodos         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+- **`method = "Richardson"`**: método por defecto. Utiliza extrapolación de Richardson para mejorar la precisión. Es adecuado para la mayoría de los casos.
+- **`method = "simple"`**: usa una diferencia finita simple. Es más rápido pero menos preciso.
+- **`method = "complex"`**: utiliza diferenciación en el plano complejo. Es extremadamente preciso (error de máquina) pero solo funciona si la función puede evaluarse con argumentos complejos.
+
+---
+
+#### Derivación numérica con el paquete `pracma` {#subsec:derivacion-numerica-pracma}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.3                                           -->
+<!-- Derivación numérica con el paquete `pracma`           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`pracma`** (*Practical Numerical Math Functions*) proporciona una amplia colección de funciones para matemáticas numéricas. Para derivación numérica, sus funciones principales son `grad()` y `hessian()`.
+
+
+##### `pracma::grad()` – Gradiente numérico {#subsubsec:derivacion-numerica-pracma-grad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.3.1                  -->
+<!-- pracma::grad()                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `grad()` calcula el gradiente de una función escalar de varias variables. Su sintaxis básica es:
+
+`grad(f, x0, ...)`
+
+donde `f` es la función a derivar (debe aceptar un único argumento vectorial), `x0` es el vector con el punto de evaluación, y `...` permite pasar argumentos adicionales a `f`.
+
+El siguiente bloque calcula la derivada de `f1` en $x = 2$ y el gradiente de `h_vec` en $(1, 2)$:
+
+```{r}
+## Derivada de f1 en x = 2
+pracma::grad(f1, 2)
+
+## Gradiente de h_vec en (1, 2)
+pracma::grad(h_vec, c(1, 2))
+```
+
+<br>
+
+##### `pracma::hessian()` – Matriz Hessiana {#subsubsec:derivacion-numerica-pracma-hess}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.3.2                  -->
+<!-- pracma::hessian()              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+La función `hessian()` calcula la matriz de derivadas segundas en un punto. Su sintaxis es:
+
+`hessian(f, x0, h = .Machine$double.eps^(1/4), ...)`
+
+donde `f` es la función (debe recibir un vector), `x0` es el punto de evaluación y `h` es el tamaño del paso (opcional). El siguiente bloque calcula la Hessiana de `h_vec` en $(1, 2)$:
+
+```{r}
+## Hessiana en (1, 2)
+pracma::hessian(h_vec, c(1, 2))
+```
+
+>**Ventajas de `pracma`**: es un paquete muy completo para métodos numéricos, con funciones adicionales de integración, optimización y álgebra lineal. Su enfoque es práctico y su sintaxis es sencilla.
+>
+>**Limitación**: la función `grad()` no ofrece tanta flexibilidad en los métodos de aproximación como otros paquetes. Para un control más fino, conviene recurrir a `numDeriv`.
+
+---
+
+#### Derivación numérica con el paquete `calculus` {#subsec:derivacion-numerica-calculus}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.4                                           -->
+<!-- Derivación numérica con el paquete `calculus`         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`calculus`** ofrece una interfaz unificada para derivación numérica y simbólica. Para derivación numérica, dispone de dos funciones principales: `derivative()` para derivadas de cualquier orden y `hessian()` para la matriz Hessiana.
+
+##### `calculus::derivative()` para derivadas de primer orden {#subsubsec:derivacion-numerica-calculus-grad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.4.1                  -->
+<!-- calculus::derivative()         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `derivative()` calcula derivadas de primer orden de forma numérica cuando se le pasa una función de R y un punto de evaluación. Su sintaxis es:
+
+`derivative(f, var, order = 1, ...)`
+
+donde `f` es la función (puede tener argumentos separados o vectoriales), `var` es un vector con nombre que indica el punto de evaluación, y `order` es el orden de derivación (por defecto `1`).
+
+El siguiente bloque calcula la derivada de una función de una variable con argumento separado:
+
+```{r}
+## Función con argumento separado
+f1_sep <- function(x) x^3 - 2*x^2 + 5*x - 1
+
+## Derivada primera en x = 2
+calculus::derivative(f1_sep, var = c(x = 2))
+```
+
+Para una función de dos variables con argumentos separados:
+
+```{r}
+## Función con argumentos separados
+h2 <- function(x, y) x^2 * y + y^3 - x*y
+
+## Gradiente en (1, 2)
+calculus::derivative(h2, var = c(x = 1, y = 2))
+```
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ IMPORTANTE</span>**  
+`calculus::derivative()` con `order = 2` <span style="color: #FFD700;">_no devuelve la matriz Hessiana_</span>, sino un vector con las derivadas de segundo orden puras (la diagonal de la Hessiana). Para obtener la Hessiana completa, se debe usar la función `hessian()`.
+</div>
+
+<br>
+
+##### `calculus::hessian()` – Matriz Hessiana {#subsubsec:derivacion-numerica-calculus-hess}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.4.2                  -->
+<!-- calculus::hessian()            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `hessian()` calcula la matriz Hessiana numérica o simbólica. Su sintaxis es:
+
+`hessian(f, var, params = list(), accuracy = 4, stepsize = NULL, drop = TRUE)`
+
+donde `f` es la función, `var` es un vector con nombre que indica el punto de evaluación, y `drop = TRUE` devuelve la Hessiana como matriz (comportamiento por defecto).
+
+El siguiente bloque calcula la Hessiana de `h2` en $(1, 2)$ usando argumentos separados y de `h_vec` usando forma vectorial:
+
+```{r}
+## Hessiana en (1, 2) con argumentos separados
+calculus::hessian(h2, var = c(x = 1, y = 2))
+
+## Hessiana en (1, 2) con función vectorial
+calculus::hessian(h_vec, var = c(1, 2))
+```
+
+>**Ventajas de `calculus`**:
+>
+>- **Unificación**: ofrece funciones para derivación numérica y simbólica con una sintaxis coherente.
+>- **Flexibilidad**: acepta tanto funciones con argumentos separados como vectoriales.
+>- **Función `hessian()` específica**: calcula la matriz Hessiana completa de forma directa.
+>
+>**Limitación**: para derivación simbólica requiere que la función se pase como `expression` o `character`, pero para derivación numérica acepta funciones de R sin problemas.
+
+---
+
+#### Comparación de resultados entre los tres paquetes {#subsec:derivacion-numerica-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.6                                           -->
+<!-- Comparación de resultados entre los tres paquetes     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los tres paquetes ofrecen enfoques distintos para la derivación numérica. A continuación se presenta una comparación práctica con una misma función evaluada en el mismo punto.
+
+Para la comparación, utilizamos la función $f(x,y) = x^2 \sin(y) + y^2 \cos(x)$, evaluada en el punto $(1,2)$. Dado que `numDeriv` y `pracma` requieren que la función acepte un único argumento vectorial, definimos la función en forma vectorial como `f_test_vec <- function(u) u[1]^2 * sin(u[2]) + u[2]^2 * cos(u[1])`. Para `calculus`, que admite argumentos separados, definimos la misma función como `f_test_sep <- function(x, y) x^2 * sin(y) + y^2 * cos(x)`. El punto de evaluación es `punto <- c(1, 2)`.
+
+La siguiente tabla muestra el gradiente calculado con cada paquete:
+
+```{r, echo=FALSE}
+## Función de prueba en forma vectorial (para numDeriv y pracma)
+f_test_vec <- function(u) u[1]^2 * sin(u[2]) + u[2]^2 * cos(u[1])
+
+## Función de prueba en forma separada (para calculus)
+f_test_sep <- function(x, y) x^2 * sin(y) + y^2 * cos(x)
+
+## Punto de evaluación
+punto <- c(1, 2)
+
+## ---------- Gradientes ----------
+grad_numDeriv <- numDeriv::grad(f_test_vec, punto)
+grad_pracma <- pracma::grad(f_test_vec, punto)
+grad_calculus <- calculus::derivative(f_test_sep, var = c(x = 1, y = 2))
+
+tabla.grad <- rbind(
+  numDeriv = as.numeric(grad_numDeriv),
+  pracma = as.numeric(grad_pracma),
+  calculus = as.numeric(grad_calculus)
+)
+
+knitr::kable(
+  tabla.grad,
+  col.names = c("∂f/∂x", "∂f/∂y"),
+  digits = 6,
+  align = "c"
+) |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  column_spec(1, width = "8em") |>
+  column_spec(2, width = "6em") |>
+  column_spec(3, width = "6em")
+```
+
+
+La siguiente tabla muestra la matriz Hessiana calculada con cada paquete:
+
+```{r, echo=FALSE}
+## ---------- Hessianas ----------
+hess_numDeriv <- numDeriv::hessian(f_test_vec, punto)
+hess_pracma <- pracma::hessian(f_test_vec, punto)
+hess_calculus <- calculus::hessian(f_test_sep, var = c(x = 1, y = 2))
+
+tabla.hess <- rbind(
+  numDeriv = as.vector(hess_numDeriv),
+  pracma = as.vector(hess_pracma),
+  calculus = as.vector(hess_calculus)
+)
+
+knitr::kable(
+  tabla.hess,
+  col.names = c("∂²f/∂x²","∂²f/∂x∂y", "∂²f/∂y∂x", "∂²f/∂y²"),
+  digits = 6,
+  align = "c",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  column_spec(1, width = if (knitr::is_latex_output()) "7.1em" else "8em") |>
+  column_spec(2, width = if (knitr::is_latex_output()) "6.2em" else "7em") |>
+  column_spec(3, width = if (knitr::is_latex_output()) "6.2em" else "7em") |>
+  column_spec(4, width = if (knitr::is_latex_output()) "6.2em" else "7em") |>
+  column_spec(5, width = if (knitr::is_latex_output()) "6.2em" else "7em")
+```
+
+
+La tabla muestra los gradientes y las Hessianas calculadas con cada paquete. Los tres producen resultados prácticamente idénticos, con diferencias del orden de $10^{-10}$ o menores, atribuibles a los distintos métodos de aproximación y tamaños de paso.
+
+<br>
+
+##### Tabla comparativa resumida {#subsubsec:derivacion-numerica-tabla}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.6.1                  -->
+<!-- Tabla comparativa resumida     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+```{r, echo=FALSE}
+tabla.paquetes <- data.frame(
+  Paquete = c("`pracma`", "`numDeriv`", "`calculus`"),
+  `Sintaxis para gradiente` = c(
+    "`grad(f, x0)`",
+    "`grad(f, x)`",
+    "`derivative(f, var)`"
+  ),
+  `Sintaxis para Hessiana` = c(
+    "`hessian(f, x0)`",
+    "`hessian(f, x)`",
+    "`hessian(f, var)`"
+  ),
+  `Requiere función vectorial` = c(
+    "Sí (un solo vector)",
+    "Sí (un solo vector)",
+    "No (admite separados)"
+  ),
+  `Métodos disponibles` = c(
+    "Diferencias finitas",
+    "Richardson, simple, complejo",
+    "Diferencias finitas"
+  ),
+  `Ventaja principal` = c(
+    "Integración con otros métodos numéricos",
+    "Precisión y control (estándar de facto)",
+    "Sintaxis más natural y flexible"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla.paquetes,
+  col.names = c(
+    "Paquete",
+    "Sintaxis para gradiente",
+    "Sintaxis para Hessiana",
+    "Requiere función vectorial",
+    "Métodos disponibles",
+    "Ventaja principal"
+  ),
+  align = "l",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "3.5em" else "7em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "5em" else "10em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "5em" else "10em") |>
+  kableExtra::column_spec(4, width = if (knitr::is_latex_output()) "5.5em" else "11em") |>
+  kableExtra::column_spec(5, width = if (knitr::is_latex_output()) "5.5em" else "11em") |>
+  kableExtra::column_spec(6, width = if (knitr::is_latex_output()) "6.5em" else "13em")
+```
+
+---
+
+### Aproximación lineal y polinomio de Taylor {#sec:derivacion-taylor}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Aproximación lineal y polinomio de Taylor                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una de las aplicaciones más importantes de la derivada es la **aproximación de funciones**. La idea es reemplazar una función complicada por otra más sencilla (un polinomio) que se comporta de manera similar en las proximidades de un punto. La aproximación lineal, que utiliza la recta tangente, es el caso más simple; el polinomio de Taylor generaliza la idea incluyendo derivadas de orden superior.
+
+#### Aproximación lineal {#subsec:derivacion-taylor-lineal}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.1                                           -->
+<!-- Aproximación lineal                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La aproximación lineal de una función $f$ en un punto $x_0$ es la recta tangente a la curva en ese punto:
+
+$$
+f(x) \approx f(x_0) + f'(x_0) \cdot (x - x_0)
+$$
+
+Esta aproximación es buena cuando $x$ está cerca de $x_0$. A medida que $x$ se aleja, el error aumenta.
+
+
+###### Ejemplo: aproximación lineal de $\sin(x)$ cerca de cero {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ejemplo: aproximación lineal de sin(x) cerca de cero -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = \sin(x)$. Su derivada es $f'(x) = \cos(x)$, y en $x_0 = 0$ se tiene $f(0) = 0$ y $f'(0) = 1$. La aproximación lineal es, por tanto, $f(x) \approx x$. El siguiente bloque compara la función con su aproximación lineal en las proximidades de cero:
+
+```{r}
+## Función y su derivada
+f <- function(x) sin(x)
+f_prima <- Deriv(f, "x")
+
+## Aproximación lineal en x0 = 0
+x0 <- 0
+aprox_lineal <- function(x) f(x0) + f_prima(x0) * (x - x0)
+aprox_lineal
+```
+
+La siguiente gráfica compara la función $f(x) = \sin(x)$ con su aproximación lineal $y = x$ en el intervalo $[-1, 1]$. En las proximidades de cero, las dos curvas son casi indistinguibles. A medida que $x$ se aleja del punto de tangencia, la diferencia entre la función y su aproximación lineal se hace visible.
+
+```{r, echo=FALSE}
+## Gráfico comparativo
+curve(f, from = -1, to = 1, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "y", main = "Aproximación lineal de sin(x) en x = 0")
+curve(aprox_lineal, from = -1, to = 1, col = "darkred", lwd = 2, lty = 2, add = TRUE)
+
+## Leyenda
+legend("topleft", legend = c("f(x) = sin(x)", "Aproximación lineal: y = x"),
+       col = c("darkblue", "darkred"), lwd = 2, lty = c(1, 2), bty = "n")
+```
+
+En las proximidades de cero, las dos curvas son casi indistinguibles. A medida que $x$ se aleja del punto de tangencia, la diferencia entre la función y su aproximación lineal se hace visible.
+
+---
+
+#### Polinomio de Taylor {#subsec:derivacion-taylor-polinomio}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.2                                           -->
+<!-- Polinomio de Taylor                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El polinomio de Taylor de orden $n$ de una función $f$ en un punto $x_0$ es:
+
+$$
+P_n(x) = f(x_0) + f'(x_0)(x - x_0) + \frac{f''(x_0)}{2!}(x - x_0)^2 + \cdots + \frac{f^{(n)}(x_0)}{n!}(x - x_0)^n
+$$
+
+Cuanto mayor sea el orden $n$, mejor será la aproximación en un entorno más amplio de $x_0$. La aproximación lineal es el caso $n = 1$.
+
+###### Ejemplo: polinomios de Taylor de $\sin(x)$ {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ejemplo: polinomios de Taylor de sin(x) -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos de nuevo la función $f(x) = \sin(x)$ y construyamos sus polinomios de Taylor de órdenes 1, 3 y 5 en $x_0 = 0$. El siguiente bloque calcula las derivadas sucesivas con `Deriv`, construye los polinomios y los grafica junto con la función:
+
+```{r}
+## Función y derivadas sucesivas
+f <- function(x) sin(x)
+f1 <- Deriv(f, "x")
+f2 <- Deriv(f, "x", nderiv = 2)
+f3 <- Deriv(f, "x", nderiv = 3)
+f4 <- Deriv(f, "x", nderiv = 4)
+f5 <- Deriv(f, "x", nderiv = 5)
+
+## Punto de expansión
+x0 <- 0
+
+## Polinomios de Taylor
+taylor1 <- function(x) f(x0) + f1(x0) * (x - x0)
+taylor3 <- function(x) taylor1(x) + f2(x0)/factorial(2) * (x - x0)^2 +
+  f3(x0)/factorial(3) * (x - x0)^3
+taylor5 <- function(x) taylor3(x) + f4(x0)/factorial(4) * (x - x0)^4 +
+  f5(x0)/factorial(5) * (x - x0)^5
+```
+
+La gráfica muestra que el polinomio de orden 1 aproxima bien solo en las proximidades de cero, mientras que los polinomios de orden 3 y 5 amplían considerablemente el intervalo en el que la aproximación es buena.
+
+```{r, echo=FALSE}
+## Gráfico comparativo
+curve(f, from = -pi, to = pi, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "y", main = "Polinomios de Taylor de sin(x) en x = 0")
+curve(taylor1, from = -pi, to = pi, col = "darkred", lwd = 2, lty = 2, add = TRUE)
+curve(taylor3, from = -pi, to = pi, col = "darkgreen", lwd = 2, lty = 3, add = TRUE)
+curve(taylor5, from = -pi, to = pi, col = "darkorange", lwd = 2, lty = 4, add = TRUE)
+
+## Leyenda
+legend("topleft", legend = c("f(x) = sin(x)", "Taylor orden 1", "Taylor orden 3", "Taylor orden 5"),
+       col = c("darkblue", "darkred", "darkgreen", "darkorange"),
+       lwd = 2, lty = c(1, 2, 3, 4), bty = "n")
+```
+
+---
+
+### Raíces de funciones y puntos críticos {#sec:derivacion-raices}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Raíces de funciones y puntos críticos                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En las secciones anteriores aprendimos a derivar funciones, tanto de forma simbólica como numérica. Una de las aplicaciones más importantes de la derivación es la búsqueda de **puntos críticos** de una función: aquellos puntos donde la derivada se anula (o no existe) y que pueden corresponder a máximos, mínimos o puntos de inflexión. Encontrar estos puntos equivale a resolver la ecuación $f'(x) = 0$, es decir, a encontrar las **raíces** (o ceros) de la función derivada.
+
+En esta sección exploraremos las herramientas que R ofrece para encontrar raíces de funciones, tanto para una sola ecuación como para sistemas de ecuaciones no lineales. Comenzaremos con la función base `uniroot()`, que resuelve una ecuación en una variable. Luego, para sistemas de ecuaciones, utilizaremos la función `multiroot()` del paquete **rootSolve**. También veremos cómo encontrar todas las raíces de un polinomio con `polyroot()`. Finalmente, aplicaremos estas herramientas para encontrar puntos críticos de funciones, cerrando el círculo entre derivación y optimización.
+
+
+<br>
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+Para esta sección se necesita el paquete **rootSolve**. Si aún no está instalado, se instala y carga con:
+
+```{r, eval=FALSE}
+install.packages("rootSolve")
+library(rootSolve)
+```
+
+```{r, echo=FALSE}
+library(rootSolve)
+library(Deriv)
+```
+
+
+#### Raíces de funciones de una variable con `uniroot()` {#subsec:derivacion-raices-uniroot}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.1                                           -->
+<!-- Raíces de funciones de una variable con uniroot()     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `uniroot()` forma parte del paquete base **stats** de R y es la herramienta estándar para encontrar una raíz de una función de una variable en un intervalo dado. Su sintaxis básica es:
+
+`uniroot(f, interval, ...)`
+
+donde `f` es la función para la cual se busca la raíz, `interval` es un vector de dos elementos que define el intervalo `[lower, upper]`, y `...` permite pasar argumentos adicionales a `f`.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ Requisito fundamental</span>**  
+La función debe tomar valores de signo opuesto en los extremos del intervalo, es decir, $f(\text{lower}) \cdot f(\text{upper}) < 0$. Esto garantiza, por el teorema del valor intermedio, que existe al menos una raíz en el intervalo.
+</div>
+
+##### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplo                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Raíz de un polinomio** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Raíz de un polinomio  -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = x^3 - 2x^2 - 5x + 6$ y busquemos una de sus raíces en el intervalo $[0, 3]$. El siguiente bloque define la función y busca la raíz en el subintervalo $[0, 2]$, donde la función cambia de signo ($f(0) = 6$ y $f(2) = -4$):
+
+```{r}
+## Definimos la función
+f <- function(x) x^3 - 2*x^2 - 5*x + 6
+
+## Buscamos la raíz en [0, 2]
+uniroot(f, interval = c(0, 2))
+```
+
+La función devuelve una lista con varios elementos:
+
+- `$root`: el valor aproximado de la raíz.
+- `$f.root`: el valor de la función en la raíz, que debe ser cercano a cero.
+- `$iter`: el número de iteraciones realizadas.
+- `$estim.prec`: una estimación de la precisión alcanzada.
+
+También pueden especificarse los extremos del intervalo con los argumentos `lower` y `upper`:
+
+```{r, echo=FALSE}
+uniroot(f, lower = 0, upper = 2)
+```
+
+<br>
+
+##### El argumento `extendInt`: búsqueda automática del intervalo {#subsubsec:derivacion-raices-extendint}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.1.2                  -->
+<!-- El argumento extendInt         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A veces no se conoce un intervalo donde la función cambie de signo. En esos casos, el argumento `extendInt` permite que `uniroot()` extienda automáticamente el intervalo en busca de un cambio de signo. El siguiente bloque parte de un intervalo sin cambio de signo y deja que la función lo extienda:
+
+```{r, echo=FALSE}
+# Intentamos con un intervalo donde no hay cambio de signo
+uniroot(f, interval = c(4, 5), extendInt = "yes")
+```
+
+Los valores posibles de `extendInt` son:
+
+- `"no"` (por defecto): produce un error si no hay cambio de signo.
+- `"yes"`: extiende el intervalo en ambas direcciones hasta encontrar un cambio de signo.
+- `"downX"`: para raíces donde la función es decreciente (cruza de positivo a negativo).
+- `"upX"`: para raíces donde la función es creciente (cruza de negativo a positivo).
+
+
+<br>
+
+##### Precisión y tolerancia {#subsubsec:derivacion-raices-tol}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.1.2                  -->
+<!-- Precisión y tolerancia         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La precisión de la solución se controla con el argumento `tol` (tolerancia). El valor por defecto es `tol = .Machine$double.eps^0.25`, aproximadamente $1.22 \times 10^{-4}$. Para una mayor precisión, puede reducirse:
+
+```{r, echo=FALSE}
+uniroot(f, interval = c(0, 2), tol = 1e-10)
+```
+
+<br>
+
+##### Funciones con parámetros adicionales {#subsubsec:derivacion-raices-parametros}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.1.3                  -->
+<!-- Funciones con parámetros adicionales -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Si la función tiene parámetros adicionales, pueden pasarse a través de `...`. El siguiente bloque busca la raíz de $x^2 - a$ para $a = 4$:
+
+```{r}
+## Función con un parámetro 'a'
+f_params <- function(x, a) x^2 - a
+
+## Buscamos la raíz para a = 4 (raíz en x = 2)
+uniroot(f_params, interval = c(0, 5), a = 4)$root
+```
+
+---
+
+#### Encontrar múltiples raíces con `uniroot.all()` {#subsec:derivacion-raices-unirootall}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.2                                           -->
+<!-- Encontrar múltiples raíces con uniroot.all()          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`uniroot()` encuentra una sola raíz en el intervalo. Si la función tiene varias raíces, es necesario aplicar `uniroot()` en subintervalos donde haya cambio de signo. El paquete **rootSolve** proporciona la función `uniroot.all()`, que busca todas las raíces de una función en un intervalo.
+
+Su sintaxis básica es:
+
+```text
+uniroot.all(f, interval, lower = min(interval), upper = max(interval),
+            tol = .Machine$double.eps^0.25, maxiter = 1000, n = 100, ...)
+```
+
+donde:
+
+- `f` es la función de la cual se buscan las raíces.
+- `interval` o `lower`/`upper` definen el intervalo de búsqueda.
+- `tol` es la tolerancia que se pasa a `uniroot()` para cada subintervalo.
+- `maxiter` es el número máximo de iteraciones para cada llamada a `uniroot()`.
+- `n` es el número de subintervalos en los que se divide el intervalo principal para buscar cambios de signo. Un valor más alto aumenta la probabilidad de encontrar raíces muy cercanas, pero también el tiempo de cómputo.
+- `...` permite pasar argumentos adicionales a `f`.
+
+El siguiente bloque busca todas las raíces del polinomio $g(x) = x^3 - 6x^2 + 11x - 6$, cuyas raíces son $x = 1, 2, 3$, en el intervalo $[0, 4]$:
+
+```{r}
+## Función con múltiples raíces
+g <- function(x) x^3 - 6*x^2 + 11*x - 6
+
+## Encontramos todas las raíces en [0, 4]
+rootSolve::uniroot.all(g, interval = c(0, 4))
+```
+
+```{r, echo=FALSE}
+library(rootSolve)
+```
+
+
+<br>
+
+> **Nota:** `uniroot.all()` funciona dividiendo el intervalo en `n` subintervalos y aplicando `uniroot()` en aquellos donde hay cambio de signo. Es importante que la función sea continua y que las raíces no estén demasiado cercanas entre sí; si dos raíces están más cerca que la longitud de un subintervalo, podrían no ser detectadas. Aumentar `n` ayuda a resolver este problema.
+
+---
+
+#### Sistemas de ecuaciones no lineales con `multiroot()` {#subsec:derivacion-raices-multiroot}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.3                                           -->
+<!-- Sistemas de ecuaciones no lineales con multiroot()    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando se tiene un sistema de $n$ ecuaciones con $n$ incógnitas,
+
+\begin{eqnarray*}
+  \begin{cases}
+    f_1(x_1, x_2, \ldots, x_n) = 0 \\
+    f_2(x_1, x_2, \ldots, x_n) = 0 \\
+    \vdots \\
+    f_n(x_1, x_2, \ldots, x_n) = 0
+  \end{cases}
+\end{eqnarray*}
+
+se necesita una herramienta que resuelva el sistema simultáneamente. El paquete **rootSolve** proporciona la función `multiroot()`, que implementa el método de Newton-Raphson para sistemas de ecuaciones no lineales.
+
+
+##### Sintaxis de `multiroot()` {#subsubsec:derivacion-raices-multiroot-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.3.1                  -->
+<!-- Sintaxis de multiroot()        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La sintaxis básica de `multiroot()` es:
+
+`multiroot(f, start, maxiter = 100, rtol = 1e-6, atol = 1e-8, ctol = 1e-8, ...)`
+
+donde:
+
+- `f` es una función que toma un vector de variables y devuelve un vector de la misma longitud con los valores de las ecuaciones. El sistema debe estar escrito en la forma $f(x) = 0$.
+- `start` es un vector con las estimaciones iniciales para las incógnitas.
+- `maxiter` es el número máximo de iteraciones permitidas.
+- `rtol` y `atol` son tolerancias relativas y absolutas para el error.
+- `ctol` es una tolerancia adicional: si el cambio máximo en las variables entre iteraciones es menor que `ctol`, se asume que se ha encontrado la raíz.
+
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Sistema de dos ecuaciones** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Sistema de dos ecuaciones -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos el sistema:
+\begin{eqnarray*}
+  \begin{cases}
+    x^2 + y^2 - 25 = 0 \\
+    x - y - 1 = 0
+  \end{cases}
+\end{eqnarray*}
+que corresponde a la intersección de una circunferencia de radio 5 con la recta $y = x - 1$. Este sistema tiene dos soluciones. El siguiente bloque define el sistema, elige una estimación inicial y resuelve:
+
+```{r}
+## Definimos la función que devuelve el vector de ecuaciones
+sistema <- function(x) {
+  c(x[1]^2 + x[2]^2 - 25,
+    x[1] - x[2] - 1)
+}
+
+## Estimación inicial para una de las soluciones
+inicio <- c(x = 2, y = 2)
+
+## Resolvemos
+sol <- rootSolve::multiroot(sistema, start = inicio)
+sol
+```
+
+
+La salida que devuelve `multiroot()` es una lista con cuatro elementos:
+
+- `$root`: el vector con los valores de las incógnitas en la solución encontrada. En este caso, `x` e `y` toman los valores de la solución.
+- `$f.root`: el valor de cada ecuación en la solución. Si la solución es correcta, sus componentes deben ser prácticamente cero (o muy cercanas a cero).
+- `$iter`: el número de iteraciones que necesitó el algoritmo para converger. Un número bajo indica que la convergencia fue rápida.
+- `$estim.precis`: una estimación de la precisión alcanzada en la solución.
+
+Entonces, para leer la solución del sistema basta con mirar `$root`:
+
+```{r}
+## Solución encontrada
+sol$root
+
+## Verificación: las ecuaciones deben dar aproximadamente cero
+sol$f.root
+```
+
+En este caso, la solución encontrada es $x = 4$, $y = 3$, que satisface ambas ecuaciones. La verificación confirma que `$f.root` es prácticamente cero, lo que indica que la solución es válida.
+
+La estimación inicial es crucial: diferentes puntos de partida pueden llevar a diferentes soluciones. Para encontrar la otra solución, puede probarse con otra estimación:
+
+```{r}
+inicio2 <- c(x = -2, y = -2)
+sol2 <- rootSolve::multiroot(sistema, start = inicio2)
+sol2$root
+```
+
+En este caso, la solución encontrada es $x = -3$, $y = -4$. Los dos resultados distintos se deben a que el sistema tiene **dos soluciones** (la circunferencia y la recta se cortan en dos puntos), y el método de Newton-Raphson, que es el que implementa `multiroot()`, converge a la solución **más cercana al punto de partida**. 
+Cuando partimos de $(2, 2)$, el algoritmo se dirige hacia la solución del primer cuadrante, $(4, 3)$; cuando partimos de $(-2, -2)$, se dirige hacia la solución del tercer cuadrante, $(-3, -4)$. 
+Este comportamiento es característico de los métodos iterativos locales: encuentran una solución válida, pero no necesariamente todas. Para encontrar todas las soluciones de un sistema no lineal, es necesario probar con diferentes puntos de partida distribuidos en la región de interés, o utilizar métodos de búsqueda global.
+
+
+<br>
+
+###### **Sistema de oferta y demanda** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Sistema de oferta y demanda -->
+<!-- %%%%%%%%%%%%%% -->
+
+En economía, uno de los usos más frecuentes de los sistemas de ecuaciones no lineales es la determinación del **equilibrio de mercado**. Consideremos un modelo sencillo en el que la cantidad demandada $Q_d$ depende negativamente del precio $P$ y positivamente del ingreso $Y$, mientras que la cantidad ofrecida $Q_s$ depende positivamente del precio. Las ecuaciones son:
+
+\begin{eqnarray*}
+  \begin{cases}
+    Q_d = 100 - 2P + 0.5Y & \text{(demanda)} \\
+    Q_s = -20 + 3P & \text{(oferta)} \\
+    Q_d = Q_s & \text{(equilibrio)}
+  \end{cases}
+\end{eqnarray*}
+
+El equilibrio se alcanza cuando la cantidad demandada iguala a la cantidad ofrecida. Para encontrar ese punto, el sistema puede reescribirse como dos ecuaciones en las variables $P$ y $Q$:
+
+\begin{eqnarray*}
+  \begin{cases}
+    Q - (100 - 2P + 0.5Y) = 0 \\
+    Q - (-20 + 3P) = 0
+  \end{cases}
+\end{eqnarray*}
+
+donde la primera ecuación expresa que la cantidad $Q$ debe igualar a la demanda, y la segunda que debe igualar a la oferta. Fijando el ingreso en $Y = 50$, el siguiente bloque define el sistema y lo resuelve con `multiroot()` a partir de una estimación inicial de $P = 30$ y $Q = 70$:
+
+```{r}
+## Definimos el sistema
+equilibrio <- function(z) {
+  P <- z[1]
+  Q <- z[2]
+  Y <- 50  # fijamos el ingreso
+  c(Q - (100 - 2*P + 0.5*Y),
+    Q - (-20 + 3*P))
+}
+
+## Estimación inicial
+inicio <- c(P = 30, Q = 70)
+
+## Resolvemos
+sol <- rootSolve::multiroot(equilibrio, start = inicio)
+sol$root
+```
+
+En este caso, la solución encontrada es $P = 29$, $Q = 67$. La verificación confirma que `$f.root` es prácticamente cero, lo que indica que la solución es válida: con un ingreso de 50 unidades, el precio de equilibrio del mercado es 29 y la cantidad transada es 67 unidades. Cualquier precio distinto generaría un exceso de oferta o de demanda, y el mercado tendería a ajustarse hacia ese punto.
+
+---
+
+#### Raíces de polinomios con `polyroot()` {#subsec:derivacion-raices-polyroot}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.4                                           -->
+<!-- Raíces de polinomios con polyroot()                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+R dispone de una función específica y muy eficiente para encontrar las raíces de **polinomios**: `polyroot()`. Esta función forma parte del paquete base y está diseñada para encontrar todas las raíces, tanto reales como complejas, de un polinomio de cualquier grado. A diferencia de `uniroot()` y `multiroot()`, que trabajan con funciones generales, `polyroot()` está especializada en polinomios y aprovecha su estructura algebraica para devolver el conjunto completo de raíces en una sola llamada.
+
+
+##### ¿Cuándo usar `polyroot()`? {#subsubsec:derivacion-raices-polyroot-cuando}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.4.1                  -->
+<!-- ¿Cuándo usar polyroot()?       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+- Cuando la función es exactamente un polinomio (o puede expresarse como tal).
+- Cuando se necesitan encontrar todas las raíces, no solo una.
+- Cuando las raíces pueden ser complejas (por ejemplo, en polinomios de grado superior a 1 con coeficientes reales, las raíces complejas aparecen por pares conjugados).
+
+<br>
+
+##### Sintaxis y argumentos {#subsubsec:derivacion-raices-polyroot-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.4.2                  -->
+<!-- Sintaxis y argumentos de polyroot() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La sintaxis de `polyroot()` es muy sencilla:
+
+`polyroot(z)`
+
+donde `z` es un vector numérico o complejo que contiene los coeficientes del polinomio en orden creciente, es decir, desde el término independiente hasta el coeficiente de mayor grado.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ IMPORTANTE</span>**  
+`polyroot()` espera que el vector `z` contenga los <span style="color: #FFD700;">coeficientes del polinomio en orden creciente</span>, es decir, desde el término independiente hasta el coeficiente de mayor grado. En otras palabras, si el polinomio es:
+\begin{eqnarray*}
+p(x) = z_1 + z_2 x + z_3 x^2 + \cdots + z_n x^{n-1}
+\end{eqnarray*}
+entonces el vector debe construirse como `c(z_1, z_2, z_3, ..., z_n)`, donde `z[1]` es el término independiente, `z[2]` es el coeficiente de $x$, `z[3]` es el coeficiente de $x^2$, y así sucesivamente. Este orden es un requisito de la función, no una convención opcional: si se ingresan los coeficientes en orden decreciente (de mayor a menor grado), los resultados serán incorrectos.
+</div>
+
+<br>
+
+##### Valor devuelto por `polyroot()` {#subsubsec:derivacion-raices-polyroot-valor}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.4.3                  -->
+<!-- Valor devuelto por polyroot() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`polyroot()` devuelve siempre un **vector complejo**, aunque todas las raíces del polinomio sean reales. La longitud del vector es igual al grado del polinomio, es decir, al número de raíces que se espera encontrar según el teorema fundamental del álgebra.
+
+Para entender la longitud del resultado, conviene precisar qué se entiende por grado en este contexto. Si el vector de coeficientes `z` tiene `k` elementos, entonces el polinomio tiene grado `k - 1` y, por tanto, `polyroot()` devolverá `k - 1` raíces. Por ejemplo, si `z` tiene tres elementos (`c(1, 2, 1)`), el polinomio es de grado 2 y la función devuelve dos raíces. Si `z` tiene cuatro elementos (`c(-6, 11, -6, 1)`), el polinomio es de grado 3 y devuelve tres raíces.
+
+Los coeficientes nulos al final del vector se ignoran automáticamente. Por ejemplo, `polyroot(c(1, 2, 1, 0, 0))` devuelve el mismo resultado que `polyroot(c(1, 2, 1))`, porque los ceros finales no alteran el grado del polinomio.
+
+En cuanto a la interpretación de los resultados, cada elemento del vector devuelto es una raíz del polinomio, expresada como número complejo. Cuando todas las raíces son reales, la parte imaginaria es cero y aparece en la salida como `+0i`. Por ejemplo, las raíces del polinomio $x^3 - 6x^2 + 11x - 6$ son 1, 2 y 3, pero `polyroot()` las devuelve como `1+0i`, `2+0i` y `3+0i`. Para recuperar los valores reales, se puede extraer la parte real con `Re()`, o filtrar aquellas raíces cuya parte imaginaria sea prácticamente cero con `abs(Im(raiz)) < 1e-10`.
+
+<br>
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Polinomio cuadrático $x^2 + 2x + 1 = 0$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Polinomio cuadrático $x^2 + 2x + 1 = 0$  -->
+<!-- %%%%%%%%%%%%%% -->
+
+Las raíces de este polinomio son $x = -1$ (raíz doble). Los coeficientes en orden creciente son: `1` (término independiente), `2` (coeficiente de $x$) y `1` (coeficiente de $x^2$). El siguiente bloque calcula las raíces:
+
+```{r}
+## Polinomio: x^2 + 2x + 1
+polyroot(c(1, 2, 1))
+
+zapsmall(polyroot(c(1, 2, 1)))
+```
+
+El resultado es un vector complejo. La raíz aparece como `-1+0i`, que es la representación compleja del número real $-1$.
+
+
+<br>
+
+###### **Polinomio cúbico con raíces reales** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Polinomio cúbico con raíces reales  -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos el polinomio $x^3 - 6x^2 + 11x - 6 = 0$, cuyas raíces son $x = 1, 2, 3$. Los coeficientes en orden creciente son: `-6`, `11`, `-6`, `1`. El siguiente bloque calcula las raíces:
+
+```{r}
+## Polinomio: x^3 - 6x^2 + 11x - 6
+polyroot(c(-6, 11, -6, 1))
+
+zapsmall(polyroot(c(-6, 11, -6, 1)))
+```
+
+
+<br>
+
+###### **Polinomio con raíces complejas** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Polinomio con raíces complejas  -->
+<!-- %%%%%%%%%%%%%% -->
+
+El polinomio $x^2 + 1 = 0$ tiene raíces $x = \pm i$. Los coeficientes son `c(1, 0, 1)`. El siguiente bloque calcula las raíces:
+
+```{r}
+## Polinomio: x^2 + 1
+polyroot(c(1, 0, 1))
+```
+
+`polyroot()` devuelve las raíces complejas `0+1i` y `0-1i`.
+
+
+<br>
+
+##### Ventajas de `polyroot()` frente a `uniroot()` {#subsubsec:derivacion-raices-polyroot-ventajas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.4.4                  -->
+<!-- Ventajas de polyroot() frente a uniroot() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+```{r, echo=FALSE}
+tabla.raices <- data.frame(
+  Característica = c(
+    "Tipo de función",
+    "Número de raíces",
+    "Necesidad de intervalo",
+    "Raíces complejas",
+    "Algoritmo"
+  ),
+  `polyroot()` = c(
+    "Solo polinomios",
+    "Devuelve todas las raíces (reales y complejas)",
+    "No requiere intervalo",
+    "Las calcula directamente",
+    "Jenkins-Traub (muy estable)"
+  ),
+  `uniroot()` = c(
+    "Cualquier función continua",
+    "Encuentra una raíz en un intervalo",
+    "Requiere un intervalo con cambio de signo",
+    "No puede encontrar raíces complejas",
+    "Bisección / Brent"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla.raices,
+  col.names = c(
+    "Característica",
+    "polyroot()",
+    "uniroot()"
+  ),
+  align = "l",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "7.8em" else "10em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "13.3em" else "17em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "13.3em" else "17em")
+```
+
+
+<br>
+
+##### Limitaciones y advertencias {#subsubsec:derivacion-raices-polyroot-limitaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.4.5                  -->
+<!-- Limitaciones de polyroot()     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+**Estabilidad numérica.** Aunque `polyroot()` puede manejar polinomios de cualquier grado, la estabilidad numérica puede ser un problema para polinomios de grado alto (por ejemplo, mayor que 50). En esos casos, los resultados pueden tener errores de redondeo significativos.
+
+**Raíces múltiples.** Si el polinomio tiene raíces múltiples (como en el primer ejemplo), `polyroot()` las devuelve repetidas, pero pueden aparecer ligeras diferencias numéricas debido al redondeo.
+
+**Coeficientes complejos.** `polyroot()` también acepta coeficientes complejos, lo cual es útil para polinomios con coeficientes complejos o para aplicaciones en ingeniería y física.
+
+**Interpretación de resultados.** Dado que el resultado es siempre complejo, para obtener solo las raíces reales hay que filtrar aquellas cuya parte imaginaria es prácticamente cero, por ejemplo con `abs(Im(raiz)) < 1e-10`.
+
+
+<br>
+
+##### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplo                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Filtrar raíces reales** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Filtrar raíces reales  -->
+<!-- %%%%%%%%%%%%%% -->
+
+El siguiente bloque calcula las raíces del polinomio $x^3 - 6x^2 + 11x - 6$ y filtra las que son reales:
+
+```{r}
+## Polinomio: x^3 - 6x^2 + 11x - 6
+raices <- polyroot(c(-6, 11, -6, 1))
+raices
+
+## Filtramos las raíces reales (parte imaginaria cercana a cero)
+raices_reales <- raices[abs(Im(raices)) < 1e-10]
+Re(raices_reales)  # Extraemos la parte real
+```
+
+---
+
+#### Relación entre raíces y puntos críticos {#subsec:derivacion-raices-puntoscriticos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.5                                           -->
+<!-- Relación entre raíces y puntos críticos               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las herramientas de búsqueda de raíces que hemos estudiado en esta sección se aplican de forma directa a la localización de puntos críticos de una función. Los puntos críticos de una función $f(x)$ son aquellos donde $f'(x) = 0$ (o donde la derivada no existe, aunque en este capítulo nos centramos en los casos donde se anula). Con `Deriv` podemos obtener la derivada simbólica y luego usar `uniroot()` o `uniroot.all()` para encontrar las raíces de la derivada.
+
+<br>
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+###### **Función polinómica con múltiples puntos críticos** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Función polinómica con múltiples puntos críticos  -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = x^3 - 6x^2 + 9x + 2$. Su derivada es $f'(x) = 3x^2 - 12x + 9$, cuyas raíces pueden calcularse resolviendo la ecuación cuadrática y son $x = 1$ y $x = 3$. Estos dos valores son los **puntos críticos** de la función: los únicos puntos donde la derivada se anula. El siguiente bloque calcula la derivada simbólica con `Deriv`, busca sus raíces con `uniroot.all()` y evalúa la función en esos puntos:
+
+```{r}
+## Definimos la función
+f_crit <- function(x) x^3 - 6*x^2 + 9*x + 2
+
+## Derivada simbólica
+f_crit_prima <- Deriv(f_crit, "x")
+f_crit_prima
+
+## Buscamos las raíces de la derivada en un intervalo amplio
+raices <- uniroot.all(f_crit_prima, interval = c(0, 4))
+raices
+
+## Evaluamos la función en esos puntos para ver si son máximos o mínimos
+f_crit(raices)
+```
+
+Los resultados muestran que las raíces de la derivada son $x = 1$ y $x = 3$. Al evaluar la función en esos puntos, se obtiene $f(1) = 6$ y $f(3) = 2$. Es decir, en $x = 1$ la función vale 6, y en $x = 3$ vale 2. Estos son los valores que la función alcanza en sus puntos críticos, pero para saber si son máximos o mínimos hace falta analizar la segunda derivada.
+
+Para clasificar los puntos críticos, se evalúa la segunda derivada en las raíces. Si la segunda derivada es positiva, se trata de un mínimo; si es negativa, de un máximo.
+
+```{r}
+## Segunda derivada
+f_crit_segunda <- Deriv(f_crit, "x", nderiv = 2)
+f_crit_segunda
+
+## Evaluamos la segunda derivada en las raíces
+f_crit_segunda(raices)
+```
+
+La segunda derivada es $f''(x) = 6x - 12$. Al evaluarla en los puntos críticos se obtiene $f''(1) = -6$ y $f''(3) = 6$. El signo negativo en $x = 1$ indica que se trata de un **máximo local**, con valor $f(1) = 6$. El signo positivo en $x = 3$ indica que se trata de un **mínimo local**, con valor $f(3) = 2$. La interpretación geométrica es que la función crece hasta $x = 1$, alcanza un máximo, decrece hasta $x = 3$, alcanza un mínimo, y luego vuelve a crecer, lo cual es coherente con el comportamiento de una función cúbica con coeficiente principal positivo.
+
+
+<br>
+
+###### **Función de producción con dos insumos** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Función de producción con dos insumos -->
+<!-- %%%%%%%%%%%%%% -->
+
+Para funciones de varias variables, los puntos críticos se encuentran resolviendo el sistema de ecuaciones que iguala el gradiente a cero: $\nabla f(x,y) = (0, 0)$. Consideremos la función de producción $f(x,y) = 50x^{0.5} y^{0.3}$, donde $x$ e $y$ son insumos. Sus derivadas parciales son:
+
+\begin{eqnarray*}
+\frac{\partial f}{\partial x} = 25 x^{-0.5} y^{0.3}, \qquad \frac{\partial f}{\partial y} = 15 x^{0.5} y^{-0.7}
+\end{eqnarray*}
+
+El siguiente bloque define la función, calcula sus derivadas parciales simbólicas con `Deriv` y construye el sistema que iguala el gradiente a cero:
+
+```{r}
+## Función de producción (en forma separada para derivar)
+prod_sep <- function(x, y) 50 * x^0.5 * y^0.3
+
+## Derivadas parciales simbólicas con Deriv
+fx <- Deriv(prod_sep, "x")
+fy <- Deriv(prod_sep, "y")
+
+## Definimos el sistema para multiroot (gradiente = 0)
+grad_zero <- function(z) {
+  x <- z[1]
+  y <- z[2]
+  c(fx(x, y), fy(x, y))
+}
+
+## Intentamos resolver el sistema
+sol <- multiroot(grad_zero, start = c(1, 1))
+sol
+```
+
+La salida de `multiroot()` devuelve una lista con los mismos componentes que en los ejemplos anteriores: `$root`, `$f.root`, `$iter` y `$estim.precis`. En este caso, `$root` contiene valores muy grandes para $x$ e $y$ (del orden de $1.6 \times 10^6$), y `$f.root` contiene valores distintos de cero (aproximadamente $1.42$ y $0.85$). El número de iteraciones es bajo, y `$estim.precis` es pequeño, lo que indica que el algoritmo se detuvo porque el cambio en las variables era mínimo.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ ¡Cuidado con las soluciones espurias!</span>**  
+La función de producción es estrictamente creciente en ambos insumos para valores positivos, por lo que **no existe un punto crítico interior**. Sin embargo, `multiroot()` devuelve una solución aparente con `$f.root` distinto de cero. Esto se debe a que el algoritmo de Newton-Raphson puede converger a un punto donde el cambio en las variables es muy pequeño (menor que `ctol`), pero las ecuaciones no se satisfacen. Es lo que se conoce como **falsa convergencia** o **solución espuria**.
+
+**<span style="color: #FFD700;">Lección fundamental:</span>**  
+Siempre conviene verificar el valor de `$f.root`. Si sus componentes no son cercanos a cero (por ejemplo, menores que `1e-6` en valor absoluto), la solución no es válida. En este ejemplo, `f.root` es aproximadamente `1.42` y `0.85`, lo que indica que no se ha encontrado una raíz verdadera. Para evitar este problema, se puede escalar la función, probar con diferentes estimaciones iniciales, o utilizar directamente los métodos de optimización que veremos en la sección siguiente.
+</div>
+
+
+<br>
+
+###### **Punto crítico de una función cuadrática** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Punto crítico de una función cuadrática -->
+<!-- %%%%%%%%%%%%%% -->
+
+Para contrastar con el ejemplo anterior, consideremos ahora un caso donde `multiroot()` sí encuentra correctamente el punto crítico. La función es:
+
+$$
+f(x,y) = -(x-2)^2 - (y-3)^2 + 10
+$$
+
+Se trata de un paraboloide invertido con vértice en el punto $(2, 3)$, donde la función alcanza su valor máximo global, $f(2,3) = 10$. Sus derivadas parciales son:
+
+\begin{eqnarray*}
+\frac{\partial f}{\partial x} = -2(x-2), \qquad \frac{\partial f}{\partial y} = -2(y-3)
+\end{eqnarray*}
+
+Ambas se anulan simultáneamente en $x = 2$ e $y = 3$, que es el único punto crítico de la función. El siguiente bloque define la función, calcula sus derivadas parciales simbólicas con `Deriv` y resuelve el sistema que iguala el gradiente a cero:
+
+```{r}
+## Definimos la función
+f_cuad <- function(x, y) -(x-2)^2 - (y-3)^2 + 10
+
+## Derivadas parciales simbólicas con Deriv
+fx_cuad <- Deriv(f_cuad, "x")
+fy_cuad <- Deriv(f_cuad, "y")
+
+## Definimos el sistema para multiroot (gradiente = 0)
+grad_zero_cuad <- function(z) {
+  x <- z[1]
+  y <- z[2]
+  c(fx_cuad(x, y), fy_cuad(x, y))
+}
+
+## Resolvemos con una estimación inicial cercana
+sol_cuad <- multiroot(grad_zero_cuad, start = c(0, 0))
+sol_cuad
+```
+
+La salida de `multiroot()` contiene los cuatro componentes habituales:
+
+- `$root`: el vector con los valores de las incógnitas en la solución. En este caso, `x = 2` e `y = 3`, que son exactamente las coordenadas del vértice del paraboloide.
+- `$f.root`: el valor de cada ecuación en la solución. Ambos componentes son prácticamente cero (del orden de $10^{-15}$), lo que confirma que el gradiente se anula en ese punto.
+- `$iter`: el número de iteraciones que necesitó el algoritmo. En este caso es bajo (3 iteraciones), porque la estimación inicial `(0, 0)` está relativamente cerca de la solución y la función es suave.
+- `$estim.precis`: una estimación de la precisión alcanzada, que también es muy pequeña.
+
+La verificación de la solución se realiza en tres pasos: comprobar que el residuo es prácticamente cero, evaluar la función en el punto crítico y comparar con puntos vecinos para confirmar que se trata de un máximo:
+
+```{r}
+## 1. Comprobamos que el residuo es prácticamente cero
+sol_cuad$f.root
+
+## 2. Evaluamos la función en el punto crítico
+f_cuad(sol_cuad$root[1], sol_cuad$root[2])
+
+## 3. Comparamos con puntos vecinos para confirmar que es un máximo
+f_cuad(1, 2)
+f_cuad(3, 4)
+```
+
+El primer paso confirma que `$f.root` es prácticamente cero, lo que indica que las ecuaciones se satisfacen con alta precisión. El segundo paso devuelve $f(2,3) = 10$, que es el valor máximo de la función. El tercer paso compara con dos puntos vecinos: $f(1,2) = 9$ y $f(3,4) = 9$, ambos menores que 10, lo que confirma que el punto encontrado es efectivamente un máximo.
+
+El contraste entre este ejemplo y el de la función de producción es revelador. En el caso de la función de producción, `multiroot()` devolvía una solución aparente con `$f.root` distinto de cero, lo que indicaba una falsa convergencia. En el caso de la función cuadrática, en cambio, `multiroot()` encuentra la solución correcta con `$f.root` prácticamente cero. La diferencia radica en que la función cuadrática tiene un punto crítico interior, mientras que la función de producción no lo tiene. Esto muestra la importancia de tres prácticas: verificar siempre `$f.root`, elegir una estimación inicial razonable y conocer la naturaleza de la función para interpretar correctamente los resultados.
+
+<br>
+
+######  **Optimización con restricciones (utilizando el multiplicador de Lagrange)** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Optimización con restricciones (utilizando el multiplicador de Lagrange) -->
+<!-- %%%%%%%%%%%%%% -->
+
+Los ejemplos anteriores de puntos críticos corresponden a funciones sin restricciones, donde el único requisito era que el gradiente se anulara. Sin embargo, en muchas aplicaciones económicas la optimización está sujeta a **restricciones**: maximizar la producción con un presupuesto limitado, minimizar el costo con una cantidad de producción fija, o maximizar la utilidad con una restricción de ingreso. El **método de los multiplicadores de Lagrange** permite resolver estos problemas transformándolos en un sistema de ecuaciones sin restricciones, que puede resolverse con las herramientas de búsqueda de raíces que ya conocemos.
+
+El método consiste en construir una función auxiliar, llamada **lagrangiano**, que combina la función objetivo $f(x,y)$ con la restricción $g(x,y) = 0$ mediante un nuevo parámetro $\lambda$, llamado **multiplicador de Lagrange**:
+
+$$
+\mathcal{L}(x, y, \lambda) = f(x, y) + \lambda \cdot g(x, y)
+$$
+
+Las condiciones de primer orden del lagrangiano son:
+
+$$
+\frac{\partial \mathcal{L}}{\partial x} = 0, \qquad \frac{\partial \mathcal{L}}{\partial y} = 0, \qquad \frac{\partial \mathcal{L}}{\partial \lambda} = 0
+$$
+
+La tercera ecuación reproduce la restricción original, y las dos primeras incorporan el efecto de la restricción sobre el óptimo. Resolver este sistema de tres ecuaciones con tres incógnitas da los valores de $x$, $y$ y $\lambda$ en el óptimo restringido.
+
+Consideremos un ejemplo clásico: maximizar $f(x, y) = xy$ sujeto a la restricción $x + y = 10$. El lagrangiano es:
+
+$$
+\mathcal{L}(x, y, \lambda) = xy + \lambda(10 - x - y)
+$$
+
+y las condiciones de primer orden son:
+
+$$
+\begin{cases}
+y - \lambda = 0 \\
+x - \lambda = 0 \\
+x + y - 10 = 0
+\end{cases}
+$$
+
+El siguiente bloque define el sistema y lo resuelve con `multiroot()`:
+
+```{r}
+## Definimos el sistema de Lagrange
+lagrange <- function(z) {
+  x <- z[1]
+  y <- z[2]
+  lambda <- z[3]
+  c(y - lambda,        # ∂L/∂x = 0
+    x - lambda,        # ∂L/∂y = 0
+    x + y - 10)        # ∂L/∂λ = 0 (restricción)
+}
+
+## Resolvemos con una estimación inicial
+multiroot(lagrange, start = c(5, 5, 5))
+```
+
+La solución encontrada es $x = 5$, $y = 5$ y $\lambda = 5$. Los valores de $x$ e $y$ son el óptimo restringido: la función $f(x,y) = xy$ alcanza su máximo en 25 cuando $x = y = 5$ y la suma es 10. El valor de $\lambda$ tiene una interpretación económica importante: representa la **tasa de cambio del valor óptimo** ante un cambio marginal en la restricción. En este caso, $\lambda = 5$ significa que si la restricción pasara de $x + y = 10$ a $x + y = 11$, el valor máximo de $f$ aumentaría aproximadamente en 5 unidades. Esta interpretación es la razón por la que $\lambda$ se conoce como **precio sombra** de la restricción.
+
+Este ejemplo muestra cómo el método de los multiplicadores de Lagrange reduce un problema de optimización con restricciones a un sistema de ecuaciones no lineales, que puede resolverse con `multiroot()`. En la sección de optimización veremos que también es posible abordar problemas con restricciones de caja usando `optim()` con el método `"L-BFGS-B"`, pero el método de Lagrange sigue siendo la herramienta principal para restricciones de igualdad.
+
+---
+
+### Optimización de funciones {#sec:derivacion-optimizacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Optimización de funciones                                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En la sección anterior aprendimos a encontrar raíces de funciones, lo que nos permitió localizar puntos críticos resolviendo $f'(x) = 0$. Sin embargo, en la práctica a menudo no interesa simplemente saber dónde se anula la derivada, sino **encontrar el valor que maximiza o minimiza una función objetivo**. R proporciona dos funciones para este propósito: `optimize()`, para problemas de una variable, y `optim()`, para problemas de una o varias variables. Ambas utilizan internamente métodos de búsqueda de raíces y de optimización numérica.
+
+La diferencia principal entre resolver $f'(x) = 0$ y usar directamente `optimize()` o `optim()` es que las funciones de optimización no requieren calcular la derivada simbólicamente. Trabajan directamente sobre la función objetivo, lo que las hace aplicables incluso cuando la derivada no tiene una expresión manejable. En esta sección veremos cómo usarlas, cómo verificar las condiciones de optimalidad con el gradiente y la Hessiana calculados con `Deriv`, y cómo interpretar los resultados.
+
+
+#### Optimización de una variable con `optimize()` {#subsec:derivacion-optimizacion-optimize}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.1                                           -->
+<!-- Optimización de una variable con optimize()           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `optimize()` (del paquete base **stats**) encuentra el mínimo o el máximo de una función de una variable en un intervalo dado, utilizando una combinación de los métodos de búsqueda de sección áurea e interpolación parabólica. Es una herramienta robusta y eficiente para funciones continuas y unimodales, es decir, que tienen un único mínimo o máximo en el intervalo de interés.
+
+##### Sintaxis y argumentos principales {#subsubsec:derivacion-optimizacion-optimize-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.1.1                  -->
+<!-- Sintaxis y argumentos de optimize() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `optimize()` tiene la siguiente estructura básica:
+
+`optimize(f, interval, ..., maximum = FALSE, tol = .Machine$double.eps^0.25)`
+
+donde:
+
+- `f` : la función que se desea optimizar (debe aceptar un argumento numérico y devolver un valor numérico).
+- `interval` : un vector de dos elementos que define el intervalo `[lower, upper]` en el que se buscará el óptimo.
+- `...` : permite pasar argumentos adicionales a la función `f`.
+- `maximum` : un valor lógico. Si es `FALSE` (valor por defecto), se busca el mínimo; si es `TRUE`, se busca el máximo.
+- `tol` : la tolerancia deseada para la precisión del resultado. El valor por defecto es `tol = .Machine$double.eps^0.25`, aproximadamente $1.22 \times 10^{-4}$.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ Requisito fundamental</span>**  
+La función debe ser **unimodal** en el intervalo especificado, es decir, debe tener un único mínimo (o máximo) en ese intervalo.
+
+Si la función tiene múltiples óptimos, `optimize()` puede encontrar uno de ellos, pero no necesariamente el óptimo global. En esos casos, conviene restringir el intervalo a una región donde la función sea unimodal o utilizar `optim()` con múltiples puntos de partida.
+</div>
+
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Minimización de una función cuadrática** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Minimización de una función cuadrática -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función $f(x) = (x-2)^2 + 1$ tiene un mínimo global en $x = 2$, donde $f(2) = 1$. El siguiente bloque busca ese mínimo con `optimize()`:
+
+```{r}
+## Definimos la función
+f <- function(x) (x-2)^2 + 1
+
+## Buscamos el mínimo en el intervalo [0, 4]
+opt <- optimize(f, interval = c(0, 4))
+opt
+```
+
+El resultado es una lista con dos elementos:
+
+- `$minimum` (o `$maximum` si se busca el máximo): el valor de $x$ donde se alcanza el óptimo.
+- `$objective`: el valor de la función en ese punto.
+
+Observamos que `$minimum` es `2`, y `$objective` es `1`, que son los valores esperados.
+
+
+<br>
+
+###### **Maximización de una función** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Maximización de una función -->
+<!-- %%%%%%%%%%%%%% -->
+
+Para maximizar una función, se cambia el argumento `maximum = TRUE`. La función $g(x) = -(x-2)^2 + 5$ tiene un máximo en $x = 2$, donde $g(2) = 5$. El siguiente bloque busca ese máximo:
+
+```{r}
+## Definimos la función
+g <- function(x) -(x-2)^2 + 5
+
+## Buscamos el máximo en el intervalo [0, 4]
+opt_max <- optimize(g, interval = c(0, 4), maximum = TRUE)
+opt_max
+```
+
+Ahora `$maximum` es `2` y `$objective` es `5`.
+
+
+<br>
+
+###### **Maximización de beneficios** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Maximización de una beneficios -->
+<!-- %%%%%%%%%%%%%% -->
+
+Supongamos que una empresa tiene una función de beneficios $\Pi(Q) = -2Q^2 + 100Q - 200$, donde $Q$ es la cantidad producida. Se quiere encontrar la cantidad que maximiza el beneficio y el beneficio máximo.
+
+El siguiente bloque define la función, encuentra el máximo en el intervalo `[0, 50]` y muestra los resultados:
+
+```{r}
+## Función de beneficio
+Pi <- function(Q) -2*Q^2 + 100*Q - 200
+
+## Maximizamos el beneficio
+opt_beneficio <- optimize(Pi, interval = c(0, 50), maximum = TRUE)
+opt_beneficio
+```
+
+El resultado `$maximum = 25` indica que la cantidad que maximiza el beneficio es $Q = 25$ unidades, y `$objective = 1050` indica que el beneficio máximo es $1050$ unidades monetarias.
+
+La siguiente gráfica muestra la función de beneficios y el punto óptimo:
+
+```{r, echo=FALSE}
+## Gráfico de la función de beneficios
+curve(Pi, from = 0, to = 50, col = "darkblue", lwd = 2,
+      xlab = "Cantidad producida (Q)", ylab = "Beneficio")
+
+## Añadimos el punto óptimo
+points(opt_beneficio$maximum, opt_beneficio$objective,
+       col = "darkred", pch = 19, cex = 1.5)
+abline(v = opt_beneficio$maximum, col = "darkred", lty = 2, lwd = 2)
+
+## Añadimos una leyenda
+legend("topright", legend = c("Beneficio", "Máximo"),
+       col = c("darkblue", "darkred"), lwd = c(2, NA), pch = c(NA, 19), bty = "n")
+```
+
+El resultado puede verificarse analíticamente. La derivada de $\Pi(Q)$ es $\Pi'(Q) = -4Q + 100$. Igualando a cero: $-4Q + 100 = 0 \Rightarrow Q = 25$. El beneficio máximo es $\Pi(25) = 1050$, que coincide con el resultado numérico.
+
+<br>
+
+##### Funciones con parámetros adicionales {#subsubsec:derivacion-optimizacion-optimize-parametros}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.1.2                  -->
+<!-- Funciones con parámetros adicionales -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En muchas aplicaciones, la función objetivo no depende solo de la variable que se quiere optimizar, sino también de otros **parámetros** que se mantienen fijos durante la optimización. Por ejemplo, en un modelo económico, la función de beneficios puede depender de la cantidad producida $Q$ (la variable de decisión) y de un impuesto $t$ o de un precio $p$ (parámetros que se fijan de antemano). `optimize()` permite pasar estos parámetros adicionales a la función a través del argumento `...`, sin necesidad de redefinir la función para cada valor de los parámetros.
+
+Consideremos la función $f(x, a) = (x - a)^2 + 1$, donde $x$ es la variable que se quiere optimizar y $a$ es un parámetro. Para distintos valores de $a$, el mínimo de la función se desplaza: el mínimo está en $x = a$ para cualquier valor de $a$. El siguiente bloque define la función con dos argumentos y la minimiza para $a = 3$ en el intervalo $[0, 5]$, pasando el parámetro `a` a través de `...`:
+
+```{r}
+## Función con un parámetro 'a'
+f_params <- function(x, a) (x - a)^2 + 1
+
+## Minimizamos para a = 3 en el intervalo [0, 5]
+optimize(f_params, interval = c(0, 5), a = 3)
+```
+
+El resultado devuelve `$minimum = 3` y `$objective = 1`, que son los valores esperados: el mínimo se alcanza en $x = 3$, y el valor mínimo de la función es 1. Si se cambiara el valor de `a` a 4, el mínimo se desplazaría a $x = 4$, manteniendo el mismo valor mínimo de 1.
+
+Esta técnica es especialmente útil cuando se quiere estudiar cómo cambia el óptimo al variar un parámetro. Por ejemplo, se puede calcular el óptimo para varios valores de `a` y comparar los resultados:
+
+```{r}
+## Óptimo para distintos valores del parámetro a
+valores_a <- c(1, 2, 3, 4, 5)
+
+resultados <- sapply(valores_a, function(a) {
+  optimize(f_params, interval = c(0, 5), a = a)$minimum
+})
+
+data.frame(a = valores_a, x_optimo = resultados)
+```
+
+La tabla muestra que el óptimo se desplaza linealmente con el parámetro: cuando `a = 1`, el mínimo está en `x = 1`; cuando `a = 5`, el mínimo está en `x = 5`. Este tipo de análisis es útil para estudiar la sensibilidad del óptimo a cambios en los parámetros del modelo.
+
+
+<br>
+
+##### Optimización con restricciones {#subsubsec:derivacion-optimizacion-optimize-restricciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.1.3                  -->
+<!-- Optimización con restricciones -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En muchos problemas de optimización, la variable de decisión no puede tomar cualquier valor, sino que está sujeta a **restricciones**. Por ejemplo, la producción de una empresa no puede ser negativa, o puede haber un límite máximo de capacidad. La función `optimize()` no tiene argumentos específicos para restricciones, pero permite incorporarlas de forma natural **restringiendo el intervalo de búsqueda**. Si el óptimo sin restricciones cae dentro del intervalo, la solución es la misma; si cae fuera, el óptimo restringido se alcanza en uno de los extremos del intervalo.
+
+Retomemos la función de beneficios $\Pi(Q) = -2Q^2 + 100Q - 200$, cuyo máximo sin restricciones está en $Q = 25$. Supongamos ahora que la empresa solo puede producir entre 10 y 30 unidades. El siguiente bloque busca el máximo en ese intervalo restringido:
+
+```{r}
+## Función de beneficio (ya definida anteriormente)
+Pi <- function(Q) -2*Q^2 + 100*Q - 200
+
+## Maximizamos en el intervalo [10, 30]
+opt_restringido <- optimize(Pi, interval = c(10, 30), maximum = TRUE)
+opt_restringido
+```
+
+El resultado `$maximum = 25` indica que el óptimo sigue estando en $Q = 25$, porque ese valor está dentro del intervalo permitido. La restricción no afecta a la solución.
+
+Consideremos ahora un caso donde el óptimo sin restricciones queda **fuera** del intervalo. Si la empresa solo puede producir entre 0 y 20 unidades, el máximo sin restricciones ($Q = 25$) no es alcanzable. El siguiente bloque busca el máximo en ese nuevo intervalo:
+
+```{r}
+## Maximizamos en el intervalo [0, 20]
+opt_restringido2 <- optimize(Pi, interval = c(0, 20), maximum = TRUE)
+opt_restringido2
+```
+
+En este caso, el resultado `$maximum = 20` indica que el óptimo restringido se alcanza en el extremo superior del intervalo, $Q = 20$. Como la función es creciente en todo el intervalo $[0, 20]$ (su derivada $\Pi'(Q) = -4Q + 100$ es positiva para $Q < 25$), el mayor beneficio se obtiene produciendo lo máximo posible dentro de la restricción.
+
+De forma análoga, si la empresa solo puede producir entre 30 y 50 unidades, el óptimo restringido se alcanzará en el extremo inferior, $Q = 30$, porque la función es decreciente para $Q > 25$. El siguiente bloque lo confirma:
+
+```{r}
+## Maximizamos en el intervalo [30, 50]
+opt_restringido3 <- optimize(Pi, interval = c(30, 50), maximum = TRUE)
+opt_restringido3
+```
+
+La siguiente gráfica ilustra los tres casos. La curva azul es la función de beneficios, y las líneas verticales punteadas marcan los límites de cada intervalo restringido. Los puntos rojos indican el óptimo encontrado en cada caso:
+
+```{r, echo=FALSE}
+## Gráfico de la función de beneficios
+curve(Pi, from = 0, to = 50, col = "darkblue", lwd = 2,
+      xlab = "Cantidad producida (Q)", ylab = "Beneficio",
+      main = "Optimización con restricciones")
+
+## Óptimo sin restricciones
+abline(v = 25, col = "gray", lty = 3, lwd = 1)
+points(25, Pi(25), col = "darkgreen", pch = 19, cex = 1.5)
+
+## Óptimo en [10, 30] (mismo que sin restricciones)
+points(opt_restringido$maximum, opt_restringido$objective,
+       col = "darkred", pch = 19, cex = 1.5)
+
+## Óptimo en [0, 20] (extremo superior)
+points(opt_restringido2$maximum, opt_restringido2$objective,
+       col = "darkorange", pch = 19, cex = 1.5)
+
+## Óptimo en [30, 50] (extremo inferior)
+points(opt_restringido3$maximum, opt_restringido3$objective,
+       col = "purple", pch = 19, cex = 1.5)
+
+## Leyenda
+legend("topright", legend = c("Sin restricciones (Q = 25)",
+                              "Restringido [10, 30] (Q = 25)",
+                              "Restringido [0, 20] (Q = 20)",
+                              "Restringido [30, 50] (Q = 30)"),
+       col = c("darkgreen", "darkred", "darkorange", "purple"),
+       pch = 19, bty = "n")
+```
+
+Este comportamiento es general: cuando el óptimo sin restricciones cae fuera del intervalo permitido, el óptimo restringido se alcanza en el extremo más cercano al óptimo original. En esos casos, la condición de primer orden ($\Pi'(Q) = 0$) no se satisface en la solución, porque el óptimo está en la frontera del conjunto factible. Para restricciones más complejas, como restricciones de igualdad o de desigualdad no lineales, es necesario recurrir a otras herramientas, como los multiplicadores de Lagrange o el método `"L-BFGS-B"` de `optim()`, que permite especificar límites inferiores y superiores para cada variable.
+
+---
+
+#### Optimización general con `optim()` {#subsec:derivacion-optimizacion-optim}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2                                           -->
+<!-- Optimización general con optim()                      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando la función objetivo no es unimodal en el intervalo de interés, o cuando se trabaja con funciones de varias variables, `optimize()` resulta insuficiente. En estos casos, R dispone de la función `optim()`, que es la herramienta de optimización más general del paquete base **stats**.
+
+`optim()` está diseñada para resolver problemas de optimización no lineal y sin restricciones, aunque con el método `"L-BFGS-B"` permite restricciones de caja, es decir, límites inferiores y superiores para las variables. Su principal fortaleza frente a `optimize()` es que permite especificar múltiples puntos de partida a través del argumento `par`, lo que permite explorar la función en diferentes regiones y aumentar las probabilidades de encontrar el óptimo global en lugar de quedar atrapado en un óptimo local.
+
+
+##### Sintaxis y argumentos principales {#subsubsec:derivacion-optimizacion-optim-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2.1                  -->
+<!-- Sintaxis y argumentos de optim() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La sintaxis básica de `optim()` es:
+
+`optim(par, fn, gr = NULL, method = c("Nelder-Mead", "BFGS", "CG", "L-BFGS-B", "SANN", "Brent"), lower = -Inf, upper = Inf, control = list(), ...)`
+
+donde:
+
+- `par` : un vector con los valores iniciales de los parámetros a optimizar.
+- `fn` : la función a minimizar (debe devolver un escalar).
+- `gr` : una función que calcula el gradiente (opcional; si no se proporciona, se usa una aproximación numérica).
+- `method` : el método de optimización. Los más comunes son:
+  - `"Nelder-Mead"` (por defecto): método simplex, no requiere derivadas. Es robusto pero puede ser lento.
+  - `"BFGS"`: método de quasi-Newton, requiere derivadas (o las aproxima numéricamente). Es más rápido para funciones suaves.
+  - `"L-BFGS-B"`: variante de BFGS que permite restricciones de caja.
+  - `"SANN"`: recocido simulado, útil para funciones irregulares y para escapar de óptimos locales.
+  - `"Brent"`: para problemas unidimensionales, similar a `optimize`, pero solo para minimización.
+- `lower` y `upper` : vectores con límites inferiores y superiores para las variables (solo con `method = "L-BFGS-B"`).
+- `control` : una lista con parámetros de control, como `maxit` (número máximo de iteraciones), `fnscale` (para maximizar, se usa `fnscale = -1`), `trace` (para mostrar el progreso), etc.
+- `...` : permite pasar argumentos adicionales a `fn`.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 IMPORTANTE</span>**  
+Como `optim()` solo garantiza encontrar un óptimo local (el más cercano al punto de partida), para buscar el óptimo global conviene ejecutar `optim()` desde varios puntos de partida y quedarse con el mejor resultado, es decir, el que tenga el menor valor de la función (o el mayor en caso de maximización).
+</div>
+
+
+<br>
+
+##### Valor devuelto por `optim()` {#subsubsec:derivacion-optimizacion-optim-valor}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2.2                  -->
+<!-- Valor devuelto por optim() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`optim()` devuelve una lista con los siguientes elementos principales:
+
+- `$par`: los parámetros óptimos (el punto que minimiza la función).
+- `$value`: el valor de la función en `$par`.
+- `$counts`: número de evaluaciones de la función y del gradiente.
+- `$convergence`: código de convergencia. Un valor de `0` indica que se ha alcanzado la convergencia con éxito. Cualquier otro valor (1, 10, etc.) indica problemas, como máximo de iteraciones alcanzado o función no acotada.
+- `$message`: mensaje adicional sobre la convergencia.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ Lección fundamental</span>**  
+Siempre conviene verificar `$convergence == 0` para confiar en el resultado. Si no es así, conviene probar con otros parámetros de control (aumentar `maxit`) o cambiar el método.
+</div>
+
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Minimización de una función de una variable** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Minimización de una función de una variable -->
+<!-- %%%%%%%%%%%%%% -->
+
+Comenzamos con un ejemplo sencillo para ilustrar el uso de `optim()` en su forma más básica: la minimización de una función de una variable. Consideremos la función cuadrática:
+
+$$
+f(x) = (x - 3)^2 + 2
+$$
+
+Esta función tiene un mínimo global en $x = 3$, donde $f(3) = 2$. El siguiente bloque define la función y la minimiza con `optim()` usando el método `"Brent"`, que está diseñado específicamente para problemas unidimensionales y requiere especificar los límites `lower` y `upper`:
+
+```{r}
+## Función a minimizar
+f <- function(x) (x - 3)^2 + 2
+
+## Minimización con el método Brent
+opt <- optim(par = 0, fn = f, method = "Brent", lower = 0, upper = 10)
+opt
+```
+
+La salida devuelve una lista con los componentes que ya conocemos:
+
+- `$par`: el valor de $x$ que minimiza la función. En este caso, `$par = 3`.
+- `$value`: el valor mínimo de la función. En este caso, `$value = 2`.
+- `$convergence`: el código de convergencia. El valor `0` indica que el algoritmo convergió correctamente.
+- `$counts`: el número de evaluaciones de la función.
+- `$message`: un mensaje adicional sobre la convergencia (generalmente `NULL` cuando no hay problemas).
+
+El resultado coincide con el mínimo calculado analíticamente: la derivada de $f$ es $f'(x) = 2(x-3)$, que se anula en $x = 3$, y el valor mínimo es $f(3) = 2$.
+
+La siguiente gráfica muestra la función y el punto mínimo encontrado por `optim()`:
+
+```{r, echo=FALSE}
+## Gráfico de la función
+curve(f, from = 0, to = 10, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "f(x)", main = "Minimización con optim()")
+
+## Punto mínimo
+points(opt$par, opt$value, col = "darkred", pch = 19, cex = 1.5)
+
+## Leyenda
+legend("top", legend = c("f(x) = (x-3)^2 + 2", "Mínimo"),
+       col = c("darkblue", "darkred"), lwd = c(2, NA), pch = c(NA, 19), bty = "n")
+```
+
+Como se observa, el punto encontrado coincide exactamente con el vértice de la parábola. La ventaja de `optim()` sobre `optimize()` es que, aunque en este caso ambos darían el mismo resultado, `optim()` admite también funciones de varias variables y distintos métodos de optimización, como veremos en las subsecciones siguientes.
+
+
+
+<br>
+
+###### **Función con múltiples mínimos locales** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Función con múltiples mínimos locales -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = \sin(x) + 0.1 x^2$ en el intervalo $[-10, 10]$. Esta función tiene múltiples mínimos locales debido al término periódico `sin(x)`. El siguiente bloque compara el resultado de `optimize()`, que se queda en el mínimo del intervalo elegido, con una búsqueda global usando `optim()` con múltiples puntos de partida.
+
+Primero definimos la función y usamos `optimize()`:
+
+```{r}
+## Función con múltiples mínimos
+f_multi <- function(x) sin(x) + 0.1 * x^2
+
+## Optimize encuentra el mínimo en el intervalo, pero puede ser un local.
+opt_local <- optimize(f_multi, interval = c(3, 10))
+opt_local
+```
+
+Luego usamos `optim()` desde varios puntos de partida y nos quedamos con el mejor resultado:
+
+```{r}
+## Generamos una secuencia de puntos iniciales en [-10, 10]
+puntos_iniciales <- seq(-10, 10, length.out = 20)
+
+## Aplicamos optim con el método "Brent" (unidimensional) para cada punto
+resultados <- lapply(puntos_iniciales, function(inicio) {
+  optim(inicio, f_multi, method = "Brent", lower = -10, upper = 10)
+})
+
+## Extraemos los valores de la función en cada óptimo encontrado
+valores <- sapply(resultados, function(res) res$value)
+
+## Encontramos el índice del mínimo global
+idx_global <- which.min(valores)
+
+## Resultado del mejor óptimo
+opt_global <- resultados[[idx_global]]
+opt_global
+```
+
+La siguiente gráfica muestra la función y los dos óptimos encontrados:
+
+```{r, echo=FALSE}
+## Gráfico de la función
+curve(f_multi, from = -10, to = 10, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "f(x)", main = "Múltiples mínimos locales")
+
+## Añadimos el punto del óptimo local encontrado por optimize (en rojo)
+points(opt_local$minimum, opt_local$objective, col = "darkred", pch = 19, cex = 1.5)
+
+## Añadimos el punto del óptimo global encontrado por optim (en verde)
+points(opt_global$par, opt_global$value, col = "darkgreen", pch = 19, cex = 1.5)
+
+## Leyenda
+legend("top", legend = c("Función", "Mínimo local (optimize)", "Mínimo global (optim)"),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = c(2, NA, NA), pch = c(NA, 19, 19),
+       bty = "n")
+```
+
+En la práctica, para funciones de varias variables la estrategia es similar: generar una rejilla de puntos iniciales o usar un muestreo aleatorio, y aplicar `optim()` con el método adecuado.
+
+<br>
+
+##### Maximización con `optim()` {#subsubsec:derivacion-optimizacion-optim--max}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2.3                  -->
+<!-- Maximización con optim()       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `optim()` está diseñada para **minimizar** una función objetivo. Sin embargo, muchas aplicaciones económicas requieren **maximizar** una función, como el beneficio, la utilidad o el ingreso. Existen dos formas de convertir un problema de maximización en uno de minimización equivalente:
+
+1. **Usar el argumento `control` con `fnscale = -1`.** El argumento `fnscale` es un factor de escala que `optim()` aplica internamente a la función objetivo y a su gradiente durante el proceso de optimización. Cuando se especifica `fnscale = -1`, la función internamente minimiza $-f(x)$, lo que equivale a maximizar $f(x)$. El valor que devuelve `optim()` en `$value` es el valor de la función original en el óptimo, no el valor escalado.
+
+2. **Definir la función objetivo con signo negativo.** En lugar de maximizar $f(x)$, se define una nueva función $g(x) = -f(x)$ y se minimiza $g(x)$. El óptimo encontrado para $g$ es el mismo que el de $f$, pero el valor devuelto será $-f(x^*)$, por lo que hay que cambiar el signo manualmente para interpretarlo.
+
+En la práctica, la primera opción es más cómoda porque no requiere redefinir la función, y el valor devuelto ya está en la escala original. Veamos un ejemplo con la función de beneficios $\Pi(Q) = -2Q^2 + 100Q - 200$, que ya usamos en la sección anterior. El máximo se alcanza en $Q = 25$, con un beneficio máximo de 1050.
+
+El siguiente bloque maximiza la función usando `optim()` con `fnscale = -1`, partiendo de una estimación inicial de $Q = 10$:
+
+```{r}
+## Función a maximizar (ejemplo: beneficio)
+Pi <- function(Q) -2*Q^2 + 100*Q - 200
+
+## Maximizamos usando fnscale = -1
+opt_max_optim <- optim(par = 10, fn = Pi, method = "Brent",
+                       lower = 0, upper = 50, control = list(fnscale = -1))
+opt_max_optim
+```
+
+La salida de `optim()` es una lista con varios componentes. Los más relevantes para interpretar el resultado son:
+
+- `$par`: el valor de la variable que maximiza la función. En este caso, `$par` es `25`, que coincide con la cantidad óptima calculada analíticamente.
+- `$value`: el valor de la función en el óptimo. En este caso, `$value` es `1050`, que es el beneficio máximo.
+- `$convergence`: un código que indica si el algoritmo convergió correctamente. El valor `0` indica convergencia exitosa; cualquier otro valor indica algún problema. Conviene verificar siempre este componente antes de confiar en el resultado.
+
+Los valores de `$par` y `$value` coinciden con los que se obtuvieron con `optimize()` en la sección anterior, lo que confirma la coherencia entre ambas funciones. La ventaja de `optim()` es que admite funciones de varias variables y permite especificar distintos métodos de optimización, mientras que `optimize()` está restringida a problemas unidimensionales.
+
+
+<br>
+
+##### Uso de `optim()` con restricciones de caja {#subsubsec:derivacion-optimizacion-optim-caja}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2.4                  -->
+<!-- Uso de optim() con restricciones de caja -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En muchos problemas aplicados, las variables de decisión no pueden tomar cualquier valor real, sino que están sujetas a **restricciones de caja**, es decir, a límites inferiores y superiores. Por ejemplo, una cantidad producida no puede ser negativa, un precio tiene un techo regulatorio, o una proporción debe estar entre 0 y 1. Para estos casos, `optim()` dispone del método `"L-BFGS-B"`, que es una variante del método BFGS que admite restricciones de caja a través de los argumentos `lower` y `upper`.
+
+La sintaxis general cuando se usa este método es:
+
+`optim(par, fn, method = "L-BFGS-B", lower = ..., upper = ..., ...)`
+
+donde `lower` y `upper` son vectores de la misma longitud que `par`, con los límites inferior y superior de cada variable. Si se omite alguno de los dos, se asume que ese límite es infinito. Si una variable tiene un único límite (por ejemplo, $x \ge 0$), basta con especificar `lower`; el límite superior queda como infinito.
+
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+###### **Óptimo dentro de las restricciones** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Óptimo dentro de las restricciones -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = (x - 2)^2 + 1$, cuyo mínimo sin restricciones está en $x = 2$. Si imponemos la restricción $x \ge 0$, el óptimo sin restricciones sigue siendo alcanzable, porque $2$ está dentro del conjunto factible. El siguiente bloque minimiza la función con esa restricción:
+
+```{r}
+## Función a minimizar
+f_rest <- function(x) (x - 2)^2 + 1
+
+## Minimización con restricción x >= 0
+optim(par = 5, fn = f_rest, method = "L-BFGS-B", lower = 0)
+```
+
+El resultado devuelve `$par = 2` y `$value = 1`, que son los mismos valores que se obtendrían sin la restricción. La
+restricción no altera la solución porque el óptimo natural está dentro del conjunto factible.
+
+
+<br>
+
+###### **Óptimo fuera de las restricciones** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Óptimo fuera de las restricciones -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos ahora la misma función pero con la restricción $x \ge 3$. El óptimo sin restricciones ($x = 2$) queda fuera del conjunto factible, por lo que el óptimo restringido se alcanzará en la frontera del conjunto. El siguiente bloque lo confirma:
+
+```{r}
+## Minimización con restricción x >= 3
+optim(par = 5, fn = f_rest, method = "L-BFGS-B", lower = 3)
+```
+
+En este caso, el resultado devuelve `$par = 3` y `$value = 2`. Como la función es creciente para $x > 2$, el menor valor alcanzable dentro de la restricción se obtiene en el extremo inferior, $x = 3$.
+
+
+<br>
+
+###### **Restricciones con límite inferior y superior** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Restricciones con límite inferior y superior -->
+<!-- %%%%%%%%%%%%%% -->
+
+También es posible especificar ambos límites a la vez. Por ejemplo, si la variable debe estar entre 0 y 1, se usa `lower = 0, upper = 1`. El siguiente bloque minimiza la función en ese intervalo:
+
+```{r}
+## Minimización con 0 <= x <= 1
+optim(par = 0.5, fn = f_rest, method = "L-BFGS-B", lower = 0, upper = 1)
+```
+
+En este caso, el óptimo sin restricciones ($x = 2$) está fuera del intervalo, y como la función es decreciente en todo $[0, 1]$ (su derivada $2(x-2)$ es negativa para $x < 2$), el mínimo se alcanza en el extremo superior, $x = 1$.
+
+
+<br>
+
+###### **Restricciones con varias variables** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Restricciones con varias variables -->
+<!-- %%%%%%%%%%%%%% -->
+
+Cuando la función objetivo depende de varias variables, `lower` y `upper` deben ser vectores de la misma longitud que `par`. El siguiente bloque minimiza la función $f(x,y) = (x-2)^2 + (y-3)^2$ con las restricciones $x \ge 1$ e $y \le 2$:
+
+```{r}
+## Función de dos variables
+f_2d <- function(z) (z[1] - 2)^2 + (z[2] - 3)^2
+
+## Restricciones: x >= 1, y <= 2
+optim(par = c(0, 0), fn = f_2d, method = "L-BFGS-B",
+      lower = c(1, -Inf), upper = c(Inf, 2))
+```
+
+El óptimo sin restricciones está en $(2, 3)$. Como $x = 2$ está dentro del límite $x \ge 1$, pero $y = 3$ está fuera del límite $y \le 2$, el óptimo restringido se alcanza en $(2, 2)$. El resultado devuelve `$par = c(2, 2)` y `$value = 1`.
+
+Las restricciones de caja son especialmente útiles en economía, donde muchas variables tienen límites naturales (producción no negativa, precios acotados, participaciones entre 0 y 1). Para restricciones más generales, como restricciones de igualdad o de desigualdad no lineales, es necesario recurrir a otras técnicas, como los multiplicadores de Lagrange o métodos de optimización con restricciones no lineales.
+
+---
+
+
+#### Optimización de funciones de varias variables {#subsec:derivacion-optimizacion-multi}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.3                                           -->
+<!-- Optimización de funciones de varias variables         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando la función objetivo depende de dos o más variables, `optimize()` ya no es suficiente. Para estos casos, se utiliza `optim()`, que ya presentamos en la sección anterior. En esta sección nos centraremos en las particularidades de la optimización multivariada: la verificación de las condiciones de primer y segundo orden usando el gradiente y la Hessiana calculados simbólicamente con `Deriv`, y una aplicación a un problema económico de maximización del beneficio con dos insumos.
+
+
+##### Verificación de condiciones de primer y segundo orden {#subsubsec:derivacion-optimizacion-multi-condiciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.3.1                  -->
+<!-- Verificación de condiciones de optimalidad -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para confirmar que un punto encontrado por `optim()` es realmente un máximo o un mínimo local, conviene verificar las condiciones de optimalidad:
+
+1. **Condición de primer orden (CPO):** el gradiente de la función en el punto óptimo debe ser cero, es decir, $\nabla f(\mathbf{x}^*) = \mathbf{0}$.
+
+2. **Condición de segundo orden (CSO):** para un máximo local, la matriz Hessiana evaluada en el punto debe ser definida negativa (todos sus autovalores negativos); para un mínimo local, debe ser definida positiva (todos sus autovalores positivos).
+
+El gradiente y la Hessiana pueden obtenerse simbólicamente con el paquete `Deriv` y evaluarse en el punto óptimo para verificar estas condiciones.
+
+
+<br>
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Supongamos que una empresa produce un bien utilizando dos insumos: trabajo ($L$) y capital ($K$). La función de producción es de tipo Cobb-Douglas:
+
+$$
+Q(L, K) = 50 L^{0.5} K^{0.3}
+$$
+
+Los precios de los insumos son $w = 10$ (salario) y $r = 20$ (coste del capital). El precio de venta del producto es $p = 2$. La función de beneficios es:
+
+\begin{eqnarray*}
+\Pi(L, K) 
+  &=& p \cdot Q(L, K) - wL - rK = 2 \cdot 50 L^{0.5} K^{0.3} - 10L - 20K \\
+  &=& 100 L^{0.5} K^{0.3} - 10L - 20K
+\end{eqnarray*}
+
+El siguiente bloque define la función de beneficios con argumentos separados y calcula sus derivadas parciales primeras y segundas con `Deriv`:
+
+```{r}
+## Función de beneficios (con argumentos separados para facilitar la derivación)
+Pi_sep <- function(L, K) 100 * L^0.5 * K^0.3 - 10 * L - 20 * K
+
+## Derivadas parciales de primer orden (gradiente)
+Pi_L <- Deriv(Pi_sep, "L")
+Pi_K <- Deriv(Pi_sep, "K")
+
+## Derivadas segundas (para la Hessiana)
+Pi_LL <- Deriv(Pi_sep, "L", nderiv = 2)
+Pi_KK <- Deriv(Pi_sep, "K", nderiv = 2)
+Pi_LK <- Deriv(Deriv(Pi_sep, "L"), "K")  # Derivada mixta
+
+## Mostramos el gradiente
+Pi_L
+Pi_K
+```
+
+A continuación definimos la función en forma vectorial (necesaria para `optim()`) y el gradiente en forma vectorial:
+
+```{r}
+## Función en forma vectorial (para optim)
+Pi_vec <- function(x) {
+  L <- x[1]
+  K <- x[2]
+  100 * L^0.5 * K^0.3 - 10 * L - 20 * K
+}
+
+## Función gradiente en forma vectorial
+grad_Pi <- function(x) {
+  L <- x[1]
+  K <- x[2]
+  c(Pi_L(L, K), Pi_K(L, K))
+}
+```
+
+Maximizamos con el método BFGS proporcionando el gradiente analítico:
+
+```{r}
+## Estimación inicial
+inicio <- c(L = 10, K = 10)
+
+## Maximización con BFGS y gradiente analítico
+opt_bfgs <- optim(par = inicio, fn = Pi_vec, gr = grad_Pi,
+                  method = "BFGS", control = list(fnscale = -1))
+opt_bfgs
+```
+
+El resultado `$par` da los valores óptimos de $L$ y $K$, y `$value` es el beneficio máximo. El siguiente bloque verifica las condiciones de optimalidad evaluando el gradiente y los autovalores de la Hessiana en el punto óptimo:
+
+```{r}
+## Punto óptimo
+L_opt <- opt_bfgs$par[1]
+K_opt <- opt_bfgs$par[2]
+
+## Evaluamos el gradiente en el óptimo (debe ser cercano a cero)
+grad_opt <- grad_Pi(c(L_opt, K_opt))
+grad_opt
+
+## Construimos la Hessiana en el punto óptimo
+H_opt <- matrix(c(Pi_LL(L_opt, K_opt), Pi_LK(L_opt, K_opt),
+                  Pi_LK(L_opt, K_opt), Pi_KK(L_opt, K_opt)),
+                nrow = 2, byrow = TRUE)
+H_opt
+
+## Autovalores de la Hessiana (deben ser negativos para un máximo)
+eigen(H_opt)$values
+```
+
+Los valores del gradiente son del orden de $10^{-6}$ o menores, confirmando la condición de primer orden. Los autovalores de la Hessiana son negativos, lo que confirma que el punto encontrado es un máximo local. Dado que la función de beneficios es estrictamente cóncava, este máximo es también global.
+
+---
+
+##### Elección del método y flujo de trabajo recomendado {#subsubsec:derivacion-optimizacion-comparacion}  
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.4                                           -->
+<!-- Elección del método y flujo de trabajo recomendado    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `optim()` ofrece varios métodos de optimización, cada uno con sus propias ventajas y limitaciones. Para funciones de varias variables, los dos métodos más utilizados son **Nelder-Mead** y **BFGS**, y la elección entre ellos depende de las características de la función objetivo y de la información disponible sobre su gradiente.
+
+* **Nelder-Mead** es un método simplex que no requiere el cálculo de derivadas. Esto lo hace especialmente adecuado cuando la función objetivo no es suave, cuando tiene discontinuidades o cambios bruscos, o cuando no se dispone de una expresión analítica para el gradiente. Su principal desventaja es que puede ser más lento y menos preciso que los métodos basados en gradiente, y que puede converger a un óptimo local si la función tiene múltiples óptimos. Es una buena opción cuando se explora una función por primera vez y no se conoce su forma.
+
+* **BFGS** es un método de quasi-Newton que utiliza el gradiente de la función para guiar la búsqueda. Es más rápido y preciso que Nelder-Mead para funciones suaves y bien condicionadas, y converge más rápidamente cuando la estimación inicial está cerca del óptimo. Su desventaja es que requiere que la función sea diferenciable, y que su rendimiento depende de la calidad del gradiente. Si se proporciona el gradiente analítico (por ejemplo, calculado simbólicamente con `Deriv`), el método es especialmente eficiente; si no, `optim()` lo aproxima numéricamente, lo cual introduce un costo adicional y puede reducir la precisión.
+
+<br>
+<div id="boxedtext">
+**Flujo de trabajo recomendado:** Siempre que sea posible, se recomienda seguir estos pasos para maximizar o minimizar una función de varias variables con `optim()`:
+
+1. **Derivar simbólicamente** el gradiente (y, si se necesita verificar las condiciones de segundo orden, la Hessiana) con el paquete `Deriv`. Esto proporciona expresiones exactas que `optim()` puede usar directamente.
+
+2. **Usar el método BFGS con el gradiente analítico** mediante `optim(method = "BFGS", gr = gradiente)`. Esto combina la velocidad del método de quasi-Newton con la precisión del gradiente simbólico.
+
+3. **Verificar las condiciones de optimalidad** en el punto encontrado: evaluar el gradiente para comprobar que es prácticamente cero (condición de primer orden), y calcular los autovalores de la Hessiana para confirmar que el punto es un máximo (autovalores negativos) o un mínimo (autovalores positivos).
+
+4. **Repetir desde varios puntos de partida** si la función puede tener múltiples óptimos locales, quedándose con el mejor resultado.
+
+Este flujo de trabajo combina lo mejor de cada herramienta: la precisión del cálculo simbólico con `Deriv`, la eficiencia del método BFGS, y la verificación rigurosa de las condiciones de optimalidad. El resultado es una optimización fiable y reproducible, adecuada tanto para la investigación como para la docencia.
+</div>
+
+
+---
+
+#### Advertencias y buenas prácticas {#subsec:derivacion-optimizacion-adv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.4                                           -->
+<!-- Advertencias y buenas prácticas para la optimización  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A continuación se resumen las advertencias y buenas prácticas para la optimización de funciones en R, tanto para `optimize()` como para `optim()`.
+
+* **Unimodalidad (`optimize`).** Conviene asegurarse de que la función es unimodal en el intervalo. Si no lo es, `optimize()` devolverá un óptimo local, no necesariamente el global. En esos casos, se utiliza `optim()` con múltiples puntos de partida o se recurre a métodos de búsqueda global, como `SANN`.
+
+* **Múltiples puntos de partida (`optim`).** Para funciones con múltiples óptimos, la mejor práctica es ejecutar `optim()` desde varios puntos iniciales, en una rejilla o aleatorios, y seleccionar el mejor resultado. Conviene guardar todos los resultados en una lista y extraer el de menor `$value` (o mayor, si se está maximizando).
+
+* **Elección del método (`optim`).** El método `"Nelder-Mead"` es robusto y no requiere derivadas, pero es más lento y menos preciso para funciones suaves. `"BFGS"` es más eficiente para funciones suaves y con gradiente (o aproximación numérica). `"L-BFGS-B"` es la elección adecuada cuando hay restricciones de caja. `"SANN"` está recomendado para funciones muy irregulares o para explorar el espacio de búsqueda en problemas de optimización global.
+
+* **Verificación de convergencia.** Siempre conviene verificar `$convergence == 0` en el resultado de `optim()`. Si no es `0`, el resultado puede no ser fiable. Conviene ajustar `maxit` en `control` o cambiar la estimación inicial.
+
+* **Escalado de variables.** Si las variables tienen magnitudes muy diferentes, el algoritmo puede tener problemas de estabilidad. Conviene escalar las variables para que tengan órdenes de magnitud similares. Por ejemplo, si una variable está en miles y otra en unidades, se divide la primera por 1000.
+
+* **Maximización.** Recuerda que `optimize()` usa `maximum = TRUE`, mientras que `optim()` usa `control = list(fnscale = -1)` para maximizar.
+
+* **Gradiente analítico.** Si se puede calcular el gradiente analíticamente (o mediante derivación simbólica con `Deriv`), conviene pasarlo a `optim()` mediante el argumento `gr`. Esto mejora la velocidad y la precisión de los métodos basados en gradiente, como `BFGS`.
+
+* **Intervalos amplios.** Para `optimize()`, un intervalo demasiado amplio puede hacer que el algoritmo sea menos eficiente o que encuentre un óptimo no deseado. Conviene reducir el intervalo todo lo posible sin excluir la solución.
+
+* **Comprobación gráfica.** Siempre que sea posible, conviene visualizar la función objetivo para confirmar que el óptimo encontrado es razonable. Esto es especialmente importante en problemas de una variable.
+
+* **Documentación.** Conviene consultar siempre la ayuda de las funciones (`?optimize`, `?optim`) para conocer todos los parámetros y opciones disponibles, especialmente los detalles de `control`.
+
+
+---
+
+
+### Aplicaciones {#sec:derivacion-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Aplicaciones                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La derivada es una herramienta central en muchas disciplinas científicas, y su cálculo computacional permite resolver problemas aplicados de forma eficiente. A continuación se presentan cuatro aplicaciones en distintas áreas de la ciencia: física, biología, economía y farmacología. En cada caso, el objetivo es mostrar cómo el cálculo de una derivada (simbólica o numérica) permite responder una pregunta concreta sobre el modelo, y cómo R facilita ese cálculo.
+
+#### Velocidad y aceleración en física {#subsec:derivacion-aplic-fisica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.1                                           -->
+<!-- Velocidad y aceleración en física                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En física, la posición de un objeto en función del tiempo se describe mediante una función $s(t)$. La **velocidad** es la derivada de la posición respecto al tiempo, $v(t) = s'(t)$, y la **aceleración** es la derivada de la velocidad, $a(t) = v'(t) = s''(t)$.
+
+Consideremos un objeto que se mueve según la función $s(t) = -4.9 t^2 + 20 t + 5$, que describe la altura de un proyectil lanzado verticalmente. El siguiente bloque calcula la velocidad y la aceleración con `Deriv`:
+
+```{r}
+## Función de posición
+s <- function(t) -4.9 * t^2 + 20 * t + 5
+
+## Velocidad: primera derivada
+v <- Deriv(s, "t")
+v
+
+## Aceleración: segunda derivada
+a <- Deriv(s, "t", nderiv = 2)
+a
+
+## Velocidad y aceleración en t = 2
+c(velocidad = v(2), aceleracion = a(2))
+```
+
+La velocidad en $t = 2$ es aproximadamente 0.4 unidades por segundo, y la aceleración es $-9.8$ unidades por segundo al cuadrado, que es la aceleración de la gravedad.
+
+---
+
+#### Crecimiento de una población {#subsec:derivacion-aplic-biologia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.2                                           -->
+<!-- Crecimiento de una población                          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En biología, la tasa de crecimiento de una población se describe mediante la derivada del tamaño de la población respecto al tiempo. Consideremos el modelo logístico $N(t) = \frac{100}{1 + 9 e^{-0.5t}}$, que describe una población que crece desde 10 individuos hasta un máximo de 100. El siguiente bloque calcula la tasa de crecimiento en distintos momentos:
+
+```{r}
+## Función de población
+N <- function(t) 100 / (1 + 9 * exp(-0.5 * t))
+
+## Derivada: tasa de crecimiento
+dN <- Deriv(N, "t")
+
+## Tasa de crecimiento en t = 0, 2, 5 y 10
+t_vals <- c(0, 2, 5, 10)
+data.frame(t = t_vals, tasa = dN(t_vals))
+```
+
+La tabla muestra que la tasa de crecimiento es máxima al principio y disminuye a medida que la población se acerca a la capacidad de carga.
+
+---
+
+#### Elasticidad e impuestos en economía {#subsec:derivacion-aplic-economia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.3                                           -->
+<!-- Elasticidad e impuestos en economía                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En economía, la derivada se utiliza para analizar cómo cambia una variable en respuesta a cambios en otra. Un ejemplo clásico es el análisis del ingreso total en función del precio. Consideremos la función de demanda $Q(P) = 100 - 2P$ y el ingreso total $I(P) = P \cdot Q(P) = 100P - 2P^2$. El siguiente bloque calcula la derivada del ingreso respecto al precio y encuentra el precio que maximiza el ingreso:
+
+```{r}
+## Función de ingreso
+Ing <- function(P) 100 * P - 2 * P^2
+
+## Derivada del ingreso respecto al precio
+dI <- Deriv(Ing, "P")
+dI
+
+## Precio que maximiza el ingreso (raíz de la derivada)
+P_opt <- uniroot(dI, interval = c(0, 50))$root
+P_opt
+
+## Ingreso máximo
+Ing(P_opt)
+```
+
+El precio que maximiza el ingreso es 25, y el ingreso máximo es 1250.
+
+
+#### Concentración de un fármaco en farmacología {#subsec:derivacion-aplic-farmaco}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.4                                           -->
+<!-- Concentración de un fármaco en farmacología           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En farmacología, la concentración de un fármaco en el organismo después de una dosis intravenosa se modela como $C(t) = C_0 e^{-kt}$. La velocidad de eliminación del fármaco es la derivada de la concentración respecto al tiempo. El siguiente bloque calcula la velocidad de eliminación para $C_0 = 50$ y $k = 0.2$:
+
+```{r}
+## Función de concentración
+C <- function(t) 50 * exp(-0.2 * t)
+
+## Derivada: velocidad de eliminación
+dC <- Deriv(C, "t")
+dC
+
+## Velocidad de eliminación en t = 0, 5 y 10
+t_vals <- c(0, 5, 10)
+data.frame(t = t_vals, velocidad = dC(t_vals))
+```
+
+La tabla muestra que la velocidad de eliminación es máxima al principio y disminuye a medida que la concentración se reduce.
+
+<!-- --- -->
+
+<!-- # Resumen {#sec:derivacion-resumen} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Resumen                                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- En esta segunda parte del capítulo hemos presentado las principales herramientas que R ofrece para el cálculo diferencial, organizadas en cinco bloques: derivación simbólica, derivación numérica, aproximación lineal y polinomio de Taylor, raíces y puntos críticos, y optimización. -->
+
+<!-- En cuanto a la **derivación simbólica**, hemos aprendido a crear funciones de R con `function(x) ...` y a derivarlas con `Deriv()`. Hemos calculado derivadas primeras, derivadas de orden superior con `nderiv`, derivadas parciales y gradientes, y matrices Hessianas a partir de las componentes. También hemos visto cómo aplicar estas herramientas a ejemplos concretos, como la elasticidad precio de la demanda y la recta tangente a una curva. -->
+
+<!-- En cuanto a la **derivación numérica**, hemos explorado tres paquetes: `numDeriv`, `pracma` y `calculus`. Los tres aceptan funciones de R y ofrecen métodos de aproximación mediante diferencias finitas y extrapolación de Richardson. Hemos visto cómo calcular gradientes con `grad()` y Hessianas con `hessian()` en cada paquete, y hemos comparado los resultados obtenidos con una misma función evaluada en el mismo punto. -->
+
+<!-- En cuanto a la **aproximación lineal y el polinomio de Taylor**, hemos visto cómo la derivada permite aproximar una función por una recta tangente (aproximación lineal) y cómo el polinomio de Taylor generaliza esta idea incluyendo derivadas de orden superior. Hemos aplicado estos conceptos a la función $\sin(x)$ en $x_0 = 0$. -->
+
+<!-- En cuanto a las **raíces y puntos críticos**, hemos aprendido a usar `uniroot()` para encontrar una raíz de una función de una variable en un intervalo, `uniroot.all()` para encontrar múltiples raíces, `multiroot()` para resolver sistemas de ecuaciones no lineales, y `polyroot()` para encontrar todas las raíces de un polinomio. Hemos aplicado estas herramientas a la localización de puntos críticos de funciones de una y varias variables, prestando especial atención a la detección de soluciones espurias. -->
+
+<!-- En cuanto a la **optimización**, hemos aprendido a usar `optimize()` para problemas de una variable y `optim()` para problemas de una o varias variables. Hemos visto cómo verificar las condiciones de optimalidad usando el gradiente y la Hessiana calculados con `Deriv`, y cómo interpretar los resultados. También hemos presentado las advertencias y buenas prácticas más importantes para evitar errores comunes. -->
+
+<!-- Con estas herramientas, el lector está preparado para abordar la siguiente parte del capítulo, dedicada al cálculo integral, donde veremos cómo R puede utilizarse para calcular integrales de forma simbólica y numérica, y cómo estas herramientas complementan las que hemos presentado aquí. -->
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

@@ -1,0 +1,29 @@
+# Salidas generadas por Quarto
+/_book/
+/.quarto/
+/_freeze/
+/site_libs/
+*_files/
+*.tex
+!preambulo.tex
+*.pdf
+*.html
+
+# R y RStudio
+.Rproj.user/
+.Rhistory
+*.RData
+.Ruserdata
+*.rds
+
+# Backups, scripts y archivos de trabajo
+respaldo*
+backup*
+contexto_*.txt
+diagnostico_*.csv
+arreglar_*.R
+reestructurar_libro.R
+*-old.Rmd
+*-antes-de-html.txt
+*-desde-Rmd.txt
+ventas.csv

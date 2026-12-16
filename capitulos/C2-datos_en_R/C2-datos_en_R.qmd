@@ -1,0 +1,850 @@
+---
+title: "Tipos y estructuras de datos en R"
+---
+
+```{r setup}
+#| include: false
+library(kableExtra)
+```
+
+---
+
+## Introducción {#sec:data-intro}
+
+En este capítulo exploramos los fundamentos de la representación y manipulación de datos en R.
+Comprender cómo R almacena, organiza y procesa la información es esencial para cualquier usuario, y muy especialmente para los docentes de matemática que desean utilizar R como herramienta computacional en sus cursos.
+Los conceptos que aquí se presentan constituyen la base sobre la cual se construyen todas las operaciones posteriores: desde un simple cálculo aritmético hasta la implementación de modelos económicos complejos.
+
+Comenzaremos por los tipos de datos atómicos, que son las unidades mínimas de información.
+Luego estudiaremos las estructuras de datos, que permiten organizar y combinar esos datos de formas cada vez más complejas: vectores, matrices, arrays, listas y data frames.
+Posteriormente abordaremos la importación y exportación de datos, la manipulación de data frames y el resumen de información.
+A lo largo de todo el capítulo, haremos énfasis en la comprensión conceptual de cada estructura y en las implicaciones prácticas de su uso.
+
+---
+
+## Tipos de datos {#sec:data-tipo}
+
+R es un lenguaje dinámicamente tipado, lo que significa que no es necesario declarar el tipo de una variable antes de usarla.
+Sin embargo, internamente R clasifica todos los valores en una serie de tipos atómicos fundamentales.
+Conocer estos tipos es crucial porque determinan qué operaciones son válidas y cómo se comportan los datos en diferentes contextos.
+
+### Los tipos atómicos {#subsec:data-tipo-atom}
+
+R maneja seis tipos atómicos básicos: logical, numeric (con sus subtipos integer y double), character, complex, raw y list. Para nuestros propósitos, los más importantes son los cuatro primeros.
+
+* **Logical:** Representa valores de verdad: TRUE o FALSE.
+Son el resultado de operaciones de comparación y son esenciales para la indexación lógica y las estructuras de control.
+
+```{r}
+#| eval: false
+## Valores lógicos
+verdadero <- TRUE
+falso <- FALSE
+
+verdadero
+## [1] TRUE
+falso
+## [1] FALSE
+
+## Operaciones de comparación producen valores lógicos
+5 < 3
+## [1] FALSE
+
+5 == 5
+## [1] TRUE
+
+5 != 3
+## [1] TRUE
+
+
+## Verificar el tipo
+class(verdadero)
+## [1] "logical"
+
+is.logical(verdadero)
+## [1] TRUE
+```
+
+<br>
+
+* **Numeric:** Representa números.
+R distingue entre enteros (integer) y números de punto flotante de doble precisión (_double_).
+Por defecto, cualquier número que escribimos en R se almacena como _double_, a menos que le indiquemos explícitamente lo contrario con el sufijo `L` (por ejemplo, `5L`).
+
+```{r}
+#| eval: false
+## Número decimal (double por defecto)
+x <- 3.14
+class(x)
+## [1] "numeric"
+
+## Número entero (double, aunque parezca entero)
+y <- 5
+class(y)
+## [1] "numeric"
+
+## Entero explícito con el sufijo L
+z <- 5L
+class(z)
+## [1] "integer"
+
+## Notación científica
+w <- 1.5e3
+class(w)
+## [1] "numeric"
+
+
+## Verificar el tipo
+is.numeric(x)
+## [1] TRUE
+
+is.integer(y)
+## [1] FALSE
+
+is.integer(z)
+## [1] TRUE
+```
+
+<br>
+
+* **Character:** Representa texto.
+Las cadenas de caracteres se escriben entre comillas dobles o simples.
+
+```{r}
+#| eval: false
+## Cadena de texto con comillas dobles
+nombre <- "Juan"
+class(nombre)
+## [1] "character"
+
+## Cadena de texto con comillas simples
+apellido <- 'Pérez'
+class(apellido)
+## [1] "character"
+
+## Verificar el tipo
+is.character(nombre)
+## [1] TRUE
+```
+
+<br>
+
+* **Complex:** Representa números complejos, con parte real y parte imaginaria.
+Se escriben como 2 + 3i.
+
+```{r}
+#| eval: false
+## Número complejo
+z <- 2 + 3i
+class(z)  
+## [1] "complex"
+
+## Parte real e imaginaria
+Re(z)
+## [1] 2
+
+Im(z)
+## [1] 3
+
+## Verificar el tipo
+is.complex(z)
+## [1] TRUE
+```
+
+<br>
+
+* **Factor:** No es un tipo atómico en sentido estricto, sino una estructura especial para representar variables categóricas.
+Internamente, R almacena los factores como enteros con un atributo de niveles (_levels_).
+Son fundamentales en el análisis estadístico y en la modelización.
+
+```{r}
+#| eval: false
+## Factor a partir de un vector de caracteres
+nivel_educativo <- factor(c("primario", "secundario", "universitario", "secundario"))
+nivel_educativo
+## [1] primario      secundario    universitario secundario   
+## Levels: primario secundario universitario
+
+class(nivel_educativo)
+## [1] "factor"
+
+
+## Ver los niveles del factor
+levels(nivel_educativo)
+## [1] "primario"      "secundario"    "universitario"
+
+
+## Verificar el tipo
+is.factor(nivel_educativo)
+## [1] TRUE
+
+
+## Convertir un factor a numérico (¡cuidado! devuelve los códigos internos, no los valores)
+as.numeric(nivel_educativo)
+## [1] 1 2 3 2
+
+
+## Convertir un factor a carácter (para recuperar las etiquetas)
+as.character(nivel_educativo)
+## [1] "primario"      "secundario"    "universitario" "secundario"
+```
+
+<br>
+
+::: {.callout-note}
+### 📌 Observación
+
+**Doble precisión** (_double precision_) es un estándar para representar números reales en una computadora utilizando 64 bits (8 bytes).
+En R, el tipo `double` es el tipo numérico por defecto.
+
+**¿Cómo se almacena un número en doble precisión?**
+
+Se divide en tres partes:
+
+- _Signo_: 1 bit (0 positivo, 1 negativo).
+- _Exponente_: 11 bits, que determinan el orden de magnitud.
+- _Mantisa (o significando)_: 52 bits, que almacenan los dígitos significativos del número.
+
+**¿Qué implica esto?**
+
+- _Rango_: permite representar números desde aproximadamente $10^{-308}$ hasta $10^{308}$.
+- _Precisión_: aproximadamente 15 a 17 dígitos decimales significativos.
+- _Redondeo_: operaciones como `0.1 + 0.2` no dan exactamente `0.3` porque muchos decimales no se pueden representar de forma exacta en binario. R muestra `0.3` por defecto, pero internamente hay un pequeño error.
+
+**¿Por qué se llama "doble"?**
+
+Porque utiliza el doble de bits que la "precisión simple" (32 bits, 7 dígitos decimales).
+En R, la precisión simple casi no se usa; el estándar es double.
+
+**Ejemplo en R**
+
+```{r}
+#| eval: false
+## Diferencia entre precisión simple y doble no se ve directamente,
+## pero podemos ver el error de redondeo típico del double:
+
+0.1 + 0.2 == 0.3
+## [1] FALSE
+
+print(0.1 + 0.2, digits = 17)  # Muestra el error
+## [1] 0.30000000000000004
+```
+:::
+
+#### Conversión entre tipos {#subsubsec:data-tipo-atom-conv}
+
+Como se vio en los bloques de código anteriores, R permite convertir un valor de un tipo a otro mediante las funciones de coerción `as.*()` (por ejemplo, `as.numeric()`, `as.character()`, `as.logical()`, `as.factor()`).
+También es posible verificar el tipo de un objeto con las funciones `is.*()` (por ejemplo, `is.numeric()`, `is.character()`, `is.logical()`, `is.factor()`).
+La siguiente tabla resume las funciones más importantes:
+
+```{r}
+#| echo: false
+library(kableExtra)
+
+# código en línea que funciona en HTML y en PDF
+cod <- function(x) {
+  if (knitr::is_latex_output()) {
+    kableExtra::cell_spec(x, format = "latex", monospace = TRUE)
+  } else {
+    paste0("<code>", htmltools::htmlEscape(x), "</code>")
+  }
+}
+
+tabla_tipos <- data.frame(
+  Tipo = c("Character", "Numeric", "Logical", "Factor", "Complex"),
+  prueba = cod(c("is.character", "is.numeric", "is.logical",
+                 "is.factor", "is.complex")),
+  conversion = cod(c("as.character", "as.numeric", "as.logical",
+                     "as.factor", "as.complex"))
+)
+
+knitr::kable(
+  tabla_tipos,
+  format = if (knitr::is_latex_output()) "latex" else "html",
+  escape = FALSE,
+  col.names = c("Tipo", "Prueba lógica", "Conversión"),
+  align = "l"
+  ) |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  column_spec(1, width = "3cm") |>
+  column_spec(2, width = "4cm") |>
+  column_spec(3, width = "4cm") |>
+  row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  )
+```
+
+<br>
+
+##### **Coerción automática** {-}
+
+Cuando se combinan tipos diferentes en un mismo vector, R aplica una jerarquía de coerción: `logical < integer < double < complex < character`.
+Es decir, el tipo resultante será el más general de los involucrados. Este comportamiento es útil pero puede ser una fuente de errores sutiles si no se tiene en cuenta.
+
+```{r}
+#| eval: false
+## Coerción automática: lógico + numérico = numérico
+c(TRUE, FALSE, 1, 0)
+## [1] 1 0 1 0
+
+## Coerción automática: numérico + carácter = carácter
+c(1, 2, "tres")
+## [1] "1"    "2"    "tres"
+
+## Verificar el tipo resultante
+class(c(1, 2, "tres"))
+## [1] "character"
+
+
+## Conversión explícita
+as.numeric("5")
+## [1] 5
+
+as.character(5)
+## [1] "5"
+
+as.logical(1)
+## [1] TRUE
+
+as.factor(c("alto", "bajo", "medio", "alto"))
+## [1] alto  bajo  medio alto 
+## Levels: alto bajo medio
+```
+
+<br>
+
+::: {.callout-warning}
+### ⚠️ Cuidado: coerción silenciosa
+
+La coerción automática es cómoda pero puede introducir errores difíciles de detectar. Por ejemplo, al aplicar `as.numeric()` a una cadena que no representa un número, R no produce un error sino un `NA`:
+
+```{r}
+#| eval: false
+as.numeric("hola")
+## [1] NA
+```
+
+Este comportamiento significa que un error de tipeo en una cadena puede pasar inadvertido y propagarse a lo largo de todo el análisis como un valor faltante. La recomendación es revisar siempre el tipo del resultado después de una coerción, y usar `is.na()` o `anyNA()` para detectar valores faltantes introducidos silenciosamente.
+:::
+
+---
+
+### Atributos: los metadatos de los objetos {#subsec:data-atributos}
+
+En R, todo objeto puede llevar asociada una serie de **atributos**: información adicional que describe alguna propiedad del objeto, pero que no forma parte de sus datos. Los atributos son los metadatos del objeto, y son los que distinguen, por ejemplo, a un vector simple de un factor o de una matriz, aunque ambos almacenen internamente una secuencia de números.
+
+Los atributos más importantes son los siguientes:
+
+- **`names`** : nombres de los elementos de un vector o de una lista.
+- **`dim`** : dimensiones del objeto (filas, columnas, capas).
+- **`dimnames`** : nombres de cada dimensión de una matriz o array.
+- **`class`** : la clase del objeto, que determina cómo se comporta en funciones genéricas como `print()` o `summary()`.
+- **`levels`** : los niveles de un factor.
+
+La función `attributes()` devuelve la lista completa de atributos de un objeto, mientras que `attr(x, "nombre")` permite consultar o modificar un atributo individual:
+
+```{r}
+#| eval: false
+## Vector simple: sin atributos más allá de los nombres
+x <- c(10, 20, 30)
+attributes(x)
+## NULL
+
+## Agregamos nombres a los elementos
+names(x) <- c("a", "b", "c")
+attributes(x)
+## $names
+## [1] "a" "b" "c"
+
+## Consultar un atributo específico
+attr(x, "names")
+## [1] "a" "b" "c"
+
+## Modificar un atributo específico
+attr(x, "mi_atributo") <- "prueba"
+attributes(x)
+## $names
+## [1] "a" "b" "c"
+##
+## $mi_atributo
+## [1] "prueba"
+```
+
+Las funciones `names()`, `dim()`, `class()` y `levels()` que veremos a lo largo de este capítulo no son más que **atajos** para consultar o modificar atributos específicos. Comprender esta relación ayuda a entender por qué, por ejemplo, un factor con los mismos valores enteros que un vector numérico se comporta de forma completamente distinta: la diferencia está en el atributo `levels` y en el atributo `class`.
+
+La función `structure()` permite crear un objeto con atributos específicos en una sola llamada, lo cual es útil cuando se quiere construir un objeto con una estructura particular sin modificar los atributos uno por uno:
+
+```{r}
+#| eval: false
+## Crear un vector con nombres y un atributo personalizado
+y <- structure(
+  c(1, 2, 3),
+  names = c("a", "b", "c"),
+  mi_etiqueta = "Grupo A"
+  )
+
+attributes(y)
+## $names
+## [1] "a" "b" "c"
+##
+## $mi_etiqueta
+## [1] "Grupo A"
+```
+
+Conocer los atributos es especialmente útil al depurar código: muchos errores provienen de atributos inesperados en los objetos, y la función `str()` (que ya usamos en varias ocasiones) muestra los atributos de forma compacta, lo que la convierte en la herramienta principal para inspeccionar objetos complejos.
+
+<br>
+
+::: {.callout-note}
+### Relación entre atributos y clases
+
+En R, un objeto no "es" de una clase por naturaleza: la clase es un atributo que el objeto lleva asociado. Cuando se llama a una función genérica como `print()`, `summary()` o `plot()`, R consulta el atributo `class` del objeto y elige el método correspondiente. Esto es lo que se conoce como **programación orientada a objetos basada en clases S3**, y es el sistema más extendido en R. Comprender este mecanismo ayuda a entender por qué el mismo nombre de función (`plot()`, `summary()`) produce resultados distintos según el tipo de objeto que se le pase.
+:::
+
+---
+
+### Operadores lógicos {#subsec:data-logicos}
+
+Los operadores lógicos son fundamentales para filtrar datos, construir condiciones y definir reglas de decisión. R proporciona varios operadores que se comportan de forma diferente según el contexto, y conviene conocerlos en detalle porque se usan constantemente en las secciones siguientes.
+
+#### Operadores de comparación {#subsubsec:data-logicos-comparacion}
+
+Los operadores de comparación devuelven un valor lógico (`TRUE` o `FALSE`) al comparar dos valores:
+
+```{r}
+#| include: false
+# Convierte <code>...</code> en \texttt{} cuando la salida es PDF (LaTeX)
+tex_esc <- function(s) {
+  s <- gsub("&lt;", "<", s, fixed = TRUE)
+  s <- gsub("&gt;", ">", s, fixed = TRUE)
+  s <- gsub("&amp;", "&", s, fixed = TRUE)
+  map <- c("\\" = "\\textbackslash{}", "{" = "\\{", "}" = "\\}", "_" = "\\_",
+           "%" = "\\%", "$" = "\\$", "&" = "\\&", "#" = "\\#",
+           "^" = "\\textasciicircum{}", "~" = "\\textasciitilde{}",
+           "<" = "\\textless{}", ">" = "\\textgreater{}")
+  vapply(s, function(z) {
+    ch <- strsplit(z, "")[[1]]
+    hit <- ch %in% names(map)
+    ch[hit] <- unname(map[ch[hit]])
+    paste(ch, collapse = "")
+  }, character(1), USE.NAMES = FALSE)
+}
+
+fix_code <- function(df) {
+  if (!knitr::is_latex_output()) return(df)
+  pat <- "<code>(.*?)</code>"
+  conv <- function(z) {
+    m <- gregexpr(pat, z, perl = TRUE)[[1]]
+    if (m[1] == -1) return(z)
+    ini <- as.integer(m)
+    len <- attr(m, "match.length")
+    out <- ""
+    pos <- 1
+    for (k in seq_along(ini)) {
+      out <- paste0(out, substr(z, pos, ini[k] - 1))
+      inner <- sub(pat, "\\1", substr(z, ini[k], ini[k] + len[k] - 1), perl = TRUE)
+      out <- paste0(out, "\\texttt{", tex_esc(inner), "}")
+      pos <- ini[k] + len[k]
+    }
+    paste0(out, substr(z, pos, nchar(z)))
+  }
+  df[] <- lapply(df, function(col) {
+    if (is.character(col)) vapply(col, conv, character(1), USE.NAMES = FALSE) else col
+  })
+  df
+}
+```
+
+```{r}
+#| echo: false
+tabla_operadores <- data.frame(
+  Operador = c(
+    "<code>&lt;</code>",
+    "<code>&gt;</code>",
+    "<code>&lt;=</code>",
+    "<code>&gt;=</code>",
+    "<code>==</code>",
+    "<code>!=</code>"
+  ),
+  Significado = c(
+    "menor que",
+    "mayor que",
+    "menor o igual que",
+    "mayor o igual que",
+    "igual a",
+    "distinto de"
+  )
+)
+
+knitr::kable(
+  fix_code(tabla_operadores),
+  format = if (knitr::is_latex_output()) "latex" else "html",
+  escape = FALSE,
+  col.names = c("Operador", "Significado"),
+  align = c("c", "l")
+  ) |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  column_spec(1, width = "3cm") |>
+  column_spec(2, width = "4cm") |>
+  row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  )
+```
+
+```{r}
+#| eval: false
+3 < 5      ## [1] TRUE
+3 >= 3     ## [1] TRUE
+"a" == "a" ## [1] TRUE
+"a" == "b" ## [1] FALSE
+```
+
+Es importante destacar que `=` y `==` son distintos: `=` se usa para asignar valores (`x = 5`), mientras que `==` se usa para comparar (`x == 5`).
+
+#### Operadores lógicos vectorizados: `&`, `|`, `!` {#subsubsec:data-logicos-vectorizados}
+
+Estos operadores se aplican **elemento a elemento** cuando sus argumentos son vectores:
+
+- **`&`** : conjunción ("y"). Devuelve `TRUE` solo si ambos elementos son `TRUE`.
+- **`|`** : disyunción ("o"). Devuelve `TRUE` si al menos uno de los elementos es `TRUE`.
+- **`!`** : negación ("no"). Invierte el valor lógico.
+
+```{r}
+#| eval: false
+x <- c(1, 5, 10, 15)
+y <- c(3, 3, 8, 20)
+
+## Conjunción: ambas condiciones deben cumplirse
+x > 4 & y > 4
+## [1] FALSE FALSE  TRUE  TRUE
+
+## Disyunción: al menos una condición debe cumplirse
+x > 4 | y > 4
+## [1] FALSE  TRUE  TRUE  TRUE
+
+## Negación
+!(x > 4)
+## [1]  TRUE FALSE FALSE FALSE
+```
+
+#### Operadores lógicos de cortocircuito: `&&` y `||` {#subsubsec:data-logicos-cortocircuito}
+
+Los operadores `&&` y `||` son similares a `&` y `|`, pero se diferencian en dos aspectos fundamentales: **solo aceptan valores lógicos de longitud 1** y **evalúan el segundo operando únicamente si es necesario**.
+Esta segunda característica es la que les da su nombre: se dice que **cortocircuitan** (del inglés *short-circuit*), porque evitan evaluar el segundo operando cuando el resultado ya se puede determinar con el primero.
+
+Para entender el cortocircuito, conviene pensar en cómo funciona la lógica booleana:
+
+- En una conjunción (`&&`), si el primer operando es `FALSE`, el resultado es `FALSE` sin importar el valor del segundo. No hace falta evaluar el segundo operando.
+- En una disyunción (`||`), si el primer operando es `TRUE`, el resultado es `TRUE` sin importar el valor del segundo. Tampoco hace falta evaluar el segundo.
+
+```{r}
+#| eval: false
+## Devuelve un único valor lógico
+TRUE && TRUE      ## [1] TRUE
+TRUE && FALSE     ## [1] FALSE
+FALSE && TRUE     ## [1] FALSE
+FALSE && FALSE    ## [1] FALSE
+
+TRUE || TRUE      ## [1] TRUE
+TRUE || FALSE     ## [1] TRUE
+FALSE || TRUE     ## [1] TRUE
+FALSE || FALSE    ## [1] FALSE
+```
+
+<br>
+
+Esta característica es muy útil en la práctica, porque permite escribir condiciones que **serían inválidas** si se evaluaran completas. El caso más típico es la comprobación de valores `NULL` o de índices antes de acceder a un elemento.
+
+<br>
+
+::: {.callout-note}
+### 📌 Nota sobre el ejemplo que sigue
+
+El ejemplo que presentamos a continuación utiliza varios conceptos que todavía no han sido introducidos en el libro: las **listas**, la función `is.null()`, y las estructuras de control `if` y `else` (que se estudian en el capítulo dedicado al control de flujo). En este momento del capítulo, el lector puede leer el ejemplo como una **ilustración conceptual** de la utilidad del cortocircuito, sin necesidad de comprender en detalle cada uno de los elementos que aparecen. Volveremos sobre este patrón cuando se hayan presentado todas las piezas necesarias.
+:::
+
+```{r}
+#| eval: false
+## Ejemplo: comprobar si una lista tiene un elemento antes de usarlo
+mi_lista <- list(a = 1, b = 2)
+
+## Esta condición es segura gracias al cortocircuito:
+## si mi_lista$c es NULL, la segunda parte no se evalúa
+if (!is.null(mi_lista$c) && mi_lista$c > 0) {
+  print("El elemento c existe y es positivo")
+} else {
+  print("El elemento c no existe o no es positivo")
+}
+## [1] "El elemento c no existe o no es positivo"
+```
+
+Si se hubiera usado el operador vectorizado `&`, R habría evaluado ambas partes y la segunda habría producido un error, porque `NULL > 0` no es una operación válida:
+
+```{r}
+#| eval: false
+if (!is.null(mi_lista$c) & mi_lista$c > 0) {
+  print("...")
+}
+## Error en if (!is.null(mi_lista$c) & mi_lista$c > 0) {: 
+##  argumento tiene longitud cero
+```
+
+<br>
+
+##### **Reglas de uso** {-}
+
+Las reglas para usar `&&` y `||` son las siguientes:
+
+- **Los dos operandos deben tener longitud 1**. Si alguno tiene longitud mayor que 1, R 4.3 y versiones posteriores producen un error del tipo `'length = 2' in coercion to 'logical(1)'`. En versiones anteriores, R tomaba silenciosamente el primer elemento del vector, lo cual podía producir resultados inesperados; ese comportamiento fue eliminado porque generaba errores difíciles de detectar.
+- **Devuelven siempre un único valor lógico** (`TRUE` o `FALSE`), nunca un vector.
+- **Se usan en contextos donde se espera un único valor lógico**: dentro de un `if`, en el argumento `while`, en la condición de un `ifelse()` de una sola rama, etc.
+
+Los operadores `&` y `|`, en cambio, se usan cuando se quiere **comparar vectores completos**, como en el filtrado de un data frame:
+
+```{r}
+#| eval: false
+## Filtrado de un data frame: se usa & porque las condiciones
+## son vectores de la misma longitud que las filas
+df <- data.frame(edad = c(25, 30, 35, 40),
+                 salario = c(25000, 30000, 35000, 40000))
+
+df[df$edad > 28 & df$salario > 28000, ]
+##   edad salario
+## 2   30   30000
+## 3   35   35000
+## 4   40   40000
+```
+
+La regla práctica es la siguiente:
+
+- **`&` y `|`** : para vectores, dentro de filtros o de operaciones elemento a elemento.
+- **`&&` y `||`** : para valores escalares, dentro de estructuras de control o de cualquier contexto que espere un único `TRUE` o `FALSE`.
+
+#### Funciones de agregación lógica: `all()` y `any()` {#subsubsec:data-logicos-agregacion}
+
+Estas funciones reducen un vector lógico a un único valor:
+
+- **`all(x)`** : devuelve `TRUE` si **todos** los elementos son `TRUE`.
+- **`any(x)`** : devuelve `TRUE` si **al menos uno** de los elementos es `TRUE`.
+
+```{r}
+#| eval: false
+x <- c(TRUE, TRUE, TRUE)
+y <- c(TRUE, FALSE, TRUE)
+
+all(x)   ## [1] TRUE
+all(y)   ## [1] FALSE
+any(y)   ## [1] TRUE
+any(!y)  ## [1] TRUE
+```
+
+#### `which()`: índices de los `TRUE` {#subsubsec:data-logicos-which}
+
+La función `which()` devuelve las **posiciones** donde un vector lógico es `TRUE`. Es útil cuando se quieren los índices, no el filtro en sí:
+
+```{r}
+#| eval: false
+x <- c(10, 25, 30, 15, 40)
+
+## Posiciones donde x es mayor que 20
+which(x > 20)
+## [1] 2 3 5
+
+## Uso combinado con la indexación
+x[which(x > 20)]
+## [1] 25 30 40
+```
+
+En la práctica, `x[x > 20]` produce el mismo resultado que `x[which(x > 20)]`, pero `which()` es útil cuando se necesita el índice para otras operaciones, o cuando hay valores `NA` en el vector lógico.
+
+#### `%in%`: pertenencia a un conjunto {#subsubsec:data-logicos-in}
+
+El operador `%in%` comprueba si cada elemento de un vector pertenece a un conjunto especificado. Es equivalente a encadenar varias comparaciones con `==` y `|`, pero mucho más conciso:
+
+```{r}
+#| eval: false
+nombres <- c("Ana", "Luis", "María", "Pedro")
+
+## ¿Cuáles de los nombres están en la lista?
+nombres %in% c("Ana", "Pedro")
+## [1]  TRUE FALSE FALSE  TRUE
+
+## Equivalente sin %in%
+nombres == "Ana" | nombres == "Pedro"
+## [1]  TRUE FALSE FALSE  TRUE
+```
+
+#### `xor()`: disyunción exclusiva {#subsubsec:data-logicos-xor}
+
+La función `xor()` devuelve `TRUE` si exactamente uno de los dos operandos es `TRUE` (pero no ambos):
+
+```{r}
+#| eval: false
+xor(TRUE, TRUE)     ## [1] FALSE
+xor(TRUE, FALSE)    ## [1] TRUE
+xor(FALSE, TRUE)    ## [1] TRUE
+xor(FALSE, FALSE)   ## [1] FALSE
+```
+
+<br>
+
+::: {.callout-warning}
+### ⚠️ Precedencia de operadores lógicos
+
+Cuando se combinan varios operadores en una misma expresión, R los evalúa según un orden de precedencia. Los operadores de comparación (`<`, `>`, `==`, etc.) tienen mayor precedencia que `&` y `|`, y estos a su vez tienen mayor precedencia que `&&` y `||`. Cuando haya dudas, conviene usar paréntesis para hacer explícita la agrupación de las condiciones.
+Por ejemplo, `x > 3 & y < 5` se evalúa como `(x > 3) & (y < 5)`, pero `x > 3 & y < 5 | z > 2` puede resultar ambiguo, y conviene escribir `(x > 3 & y < 5) | (z > 2)`.
+:::
+
+---
+
+### Valores especiales: `NA`, `NULL`, `NaN` e `Inf` {#subsec:data-tipo-especiales}
+
+Además de los tipos atómicos que hemos visto, R maneja cuatro valores especiales que aparecen constantemente en el análisis de datos y que conviene conocer en detalle: `NA`, `NULL`, `NaN` e `Inf`. Cada uno representa una situación distinta, y confundirlos es una fuente frecuente de errores.
+
+#### `NA`: valores faltantes {#subsubsec:data-tipo-especiales-na}
+
+`NA` significa *Not Available* (no disponible) y representa un **valor faltante**. Aparece cuando un dato no se ha registrado, se ha perdido o simplemente no aplica. A diferencia de otros lenguajes, donde los valores faltantes pueden ser cero, cadena vacía o algún otro valor centinela, R tiene un valor específico para representarlos, lo que permite distinguirlos de los datos verdaderos.
+
+Un detalle importante es que **existen varios tipos de `NA`**, uno por cada tipo atómico. R los adapta automáticamente al contexto:
+
+```{r}
+#| eval: false
+## NA lógico
+na_logico <- NA
+class(na_logico)
+## [1] "logical"
+
+## NA numérico
+na_numerico <- NA_real_
+class(na_numerico)
+## [1] "numeric"
+
+## NA de carácter
+na_caracter <- NA_character_
+class(na_caracter)
+## [1] "character"
+
+## NA entero
+na_entero <- NA_integer_
+class(na_entero)
+## [1] "integer"
+```
+
+Cuando se escribe simplemente `NA`, R lo interpreta como `NA` lógico, y luego lo convierte automáticamente al tipo del vector donde se lo coloque.
+
+#### ¿Cómo se propaga el `NA`? {#subsubsec:data-tipo-especiales-napropaga}
+
+Una característica fundamental de `NA` es que **se propaga** en cualquier operación: si un vector contiene un `NA`, cualquier operación aritmética o lógica que lo involucre devuelve `NA`. Este comportamiento es intencional, porque R no puede saber cuál sería el resultado si el valor faltante estuviera presente.
+
+```{r}
+#| eval: false
+## Aritmética con NA
+x <- c(1, 2, NA, 4)
+sum(x)
+## [1] NA
+
+mean(x)
+## [1] NA
+
+x * 2
+## [1]  2  4 NA  8
+
+## Comparaciones con NA
+NA == 5
+## [1] NA
+
+NA == NA
+## [1] NA
+
+NA < 5
+## [1] NA
+```
+
+Nótese que `NA == NA` devuelve `NA`, no `TRUE`. Esto se debe a que R no sabe si dos valores faltantes representan el mismo valor o no. Para comprobar si un valor es `NA`, se debe usar la función `is.na()`:
+
+```{r}
+#| eval: false
+is.na(NA)
+## [1] TRUE
+
+is.na(c(1, 2, NA, 4))
+## [1] FALSE FALSE  TRUE FALSE
+```
+
+<br>
+
+::: {.callout-note}
+### Propagación del `NA` en funciones de agregación
+
+Muchas funciones de agregación, como `sum()`, `mean()`, `sd()`, `min()`, `max()` o `median()`, devuelven `NA` cuando el vector contiene al menos un `NA`.
+Este comportamiento es coherente con la idea de propagación: la función no puede calcular un resultado exacto sin conocer el valor faltante. Sin embargo, la mayoría de estas funciones incluyen un argumento específico que permite **ignorar los `NA`** durante el cálculo, típicamente llamado `na.rm`.
+Lo estudiaremos con detalle en la @sec-subsubsec-data-tipo-especiales-narm, donde veremos cómo usarlo y qué precauciones conviene tomar al hacerlo.
+:::
+
+#### ¿Cómo manejar el `NA` en agregaciones? {#sec-subsubsec-data-tipo-especiales-narm}
+
+Las funciones de agregación (`sum()`, `mean()`, `sd()`, `min()`, `max()`, `median()`, `quantile()`) devuelven `NA` cuando el vector contiene `NA`, porque no pueden calcular el resultado sin conocer el valor faltante. Sin embargo, todas ellas aceptan el argumento `na.rm = TRUE`, que indica a R que **elimine los `NA`** antes de calcular:
+
+```{r}
+#| eval: false
+x <- c(1, 2, NA, 4)
+
+## Con na.rm = FALSE (por defecto)
+mean(x)
+## [1] NA
+
+## Con na.rm = TRUE
+mean(x, na.rm = TRUE)
+## [1] 2.333333
+
+sum(x, na.rm = TRUE)
+## [1] 7
+```
+
+Es importante tener presente que `na.rm = TRUE` **no elimina los `NA` del vector original**: solo los ignora durante el cálculo. El vector `x` sigue conteniendo sus cuatro elementos, incluido el `NA`.
+
+#### Cómo eliminar filas con `NA` {#subsubsec:data-tipo-especiales-naeliminar}
+
+En data frames, es habitual encontrarse con filas que tienen valores faltantes en una o más columnas. R ofrece dos funciones principales para manejarlas:
+
+- **`complete.cases(df)`** : devuelve un vector lógico que indica qué filas no tienen ningún `NA`.
+- **`na.omit(df)`** : devuelve el data frame sin las filas que tienen al menos un `NA`.
+
+```{r}
+## Data frame con valores faltantes
+df_na <- data.frame(
+  x = c(1, 2, NA, 4),
+  y = c("a", "b", "c", NA)
+)
+df_na
+
+## Filas completas (sin NA)
+complete.cases(df_na)
+## [1]  TRUE  TRUE FALSE FALSE
+
+## Data frame sin filas con NA
+na.omit(df_na)
+```
+
+<br>
+
+::: {.callout-warning}
+### ⚠️ Cuidado: eliminar filas con `NA` no siempre
+
+:::

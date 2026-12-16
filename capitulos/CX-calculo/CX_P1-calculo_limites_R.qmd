@@ -1,0 +1,1309 @@
+## Cálculo de límites con R
+
+```{r setup-CXP1, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:limites-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El concepto de límite es el punto de partida de todo el cálculo diferencial e integral. La derivada se define como un límite, la integral como un límite de sumas, y la continuidad de una función se establece en términos de límites. Por eso, cualquier curso de Cálculo I comienza por los límites, y cualquier manual que aspire a cubrir los contenidos típicos de esa materia debe hacer lo mismo.
+
+En este capítulo exploraremos cómo R puede utilizarse para calcular límites. Veremos primero el cálculo simbólico, que devuelve el valor exacto del límite cuando existe, y luego el cálculo numérico, que aproxima el valor del límite evaluando la función en puntos cada vez más cercanos al valor de interés. También mostraremos cómo calcular límites laterales, límites infinitos y límites al infinito, cómo identificar asíntotas, cómo analizar formas indeterminadas mediante la regla de L'Hôpital, y cómo verificar la continuidad de una función.
+
+Para el cálculo simbólico de límites utilizaremos el paquete **`Ryacas`**, que proporciona una interfaz al sistema de álgebra computacional *yacas*. Existe otro paquete, **`caracas`**, que utiliza SymPy como motor simbólico y ofrece funcionalidades similares, pero requiere que Python y SymPy estén instalados en el sistema, lo que añade una dependencia externa que puede resultar incómoda para muchos usuarios. Por esa razón, en este capítulo nos limitaremos a `Ryacas`, y mencionaremos `caracas` únicamente como alternativa para el lector interesado. Para el cálculo numérico, en cambio, no existe un paquete especializado que acepte funciones de R, por lo que implementaremos las aproximaciones con las funciones base de R.
+
+
+#### Una advertencia sobre los paquetes de cálculo simbólico {#subsec:limites-intro-advertencia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1.1                                           -->
+<!-- Una advertencia sobre los paquetes de cálculo simbólico  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de comenzar, conviene aclarar una limitación importante de las herramientas actuales. El paquete de R que calcula límites de forma simbólica —**`Ryacas`**— no acepta funciones definidas con `function(x) ...` como entrada. Requiere que la función se exprese como un objeto simbólico de tipo `yac_symbol`, que se crea a partir de variables simbólicas.
+
+Esta limitación no es una elección de los autores de este manual, sino una característica de las herramientas disponibles a la fecha. Para el cálculo de límites, no existe un paquete que trabaje directamente con funciones de R, como sí ocurre con la derivación simbólica a través del paquete `Deriv`.
+
+Por esta razón, en este capítulo sobre límites utilizaremos el paquete simbólico en su forma habitual, aceptando la creación de objetos simbólicos como un paso necesario. Esta decisión es una excepción dentro del libro: en las partes dedicadas al **cálculo diferencial** y al **cálculo integral**, sí trabajaremos con funciones de R, porque para esas áreas existen paquetes (`Deriv`, `pracma`, `numDeriv`) que aceptan objetos `function()` directamente.
+
+
+---
+
+### Cálculo simbólico de límites con el paquete `Ryacas` {#sec:limites-ryacas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Cálculo simbólico de límites                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El cálculo simbólico de límites consiste en obtener el valor exacto del límite, no una aproximación numérica. Para entender esta distinción, conviene precisar qué significa "simbólico" en este contexto. En R, una variable numérica ordinaria almacena un valor concreto: si se escribe `x <- 5`, la variable `x` contiene el número 5, y cualquier operación sobre ella devuelve un resultado numérico. Una **variable simbólica**, en cambio, no almacena un número: representa una incógnita matemática, como $x$, $y$ o $t$, y las expresiones que se construyen a partir de ella tampoco se evalúan, sino que se conservan como fórmulas algebraicas. Por ejemplo, `x^2 + 3*x - 2` no devuelve un número, sino una expresión que representa el polinomio, y que puede luego factorizarse, derivarse, integrarse o calcularse su límite sin haber sido evaluada en ningún punto. Cuando se calcula un límite de forma simbólica, el sistema de álgebra computacional aplica reglas algebraicas —factorización, cancelación de factores, límites notables, reglas de L'Hôpital— para determinar el valor exacto del límite. No evalúa la función en puntos cercanos al valor de interés, ni aproxima el resultado con decimales. Devuelve, por ejemplo, `2`, `1` o `exp(1)`, y no `1.9999999` ni `0.9999998`. Esa exactitud es la característica distintiva del cálculo simbólico frente al cálculo numérico, que se estudiará en la sección siguiente y que, en cambio, se basa en evaluar la función de R en puntos cada vez más cercanos al valor de interés y observar hacia dónde se aproximan los resultados.
+
+
+<br>
+
+El paquete **`Ryacas`** es una interfaz al sistema de álgebra computacional *yacas*, que permite realizar cálculo simbólico desde R. Para calcular límites, `Ryacas` proporciona la función `lim()`, que requiere que la función y las variables se definan como objetos simbólicos de tipo `yac_symbol`.
+
+<br>
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+install.packages("Ryacas")
+library(Ryacas)
+```
+
+```{r, echo=FALSE}
+library(Ryacas)
+```
+
+
+<br>
+
+#### Creación de variables simbólicas {#subsec:limites-ryacas-vars}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1                                           -->
+<!-- Creación de variables simbólicas                      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para trabajar con `Ryacas`, el primer paso es crear las **variables simbólicas**. 
+Una variable simbólica es un objeto que representa una variable matemática —como $x$, $y$ o $t$— y no un valor numérico concreto. 
+A diferencia de una variable numérica de R, que almacena un número (por ejemplo, `x <- 5`), una variable simbólica no tiene un valor asignado: es una incógnita que se puede manipular algebraicamente. 
+Cuando se opera con ella, R no calcula un resultado numérico, sino que construye una **expresión simbólica**, es decir, una representación de la operación matemática que queda pendiente de evaluación.
+
+Esta distinción es fundamental para entender el cálculo simbólico. 
+Si se escribe `x <- 5` y luego `x^2 + 3*x - 2`, R devuelve el número 38. En cambio, si se crea una variable simbólica `x` y se escribe `x^2 + 3*x - 2`, R devuelve una expresión que representa el polinomio, sin evaluarlo. Esa expresión puede luego derivarse, integrarse, evaluarse en un punto o calcularse su límite, que es precisamente lo que haremos en este capítulo.
+
+En `Ryacas`, las variables simbólicas se crean con la función `ysym()`. Su sintaxis es:
+
+`ysym(x)`
+
+donde `x` es una cadena de caracteres con el nombre de la variable. El siguiente bloque crea la variable simbólica $x$:
+
+```{r}
+library(Ryacas)
+
+## Crear la variable simbólica x
+x <- ysym("x")
+x
+```
+
+El objeto `x` es de clase `yac_symbol` y representa la variable simbólica $x$. Al imprimirlo, R no muestra un número, sino el símbolo `x`, lo que confirma que no tiene un valor numérico asociado. A partir de esta variable se pueden construir expresiones simbólicas, como $x^2 + 3x - 2$ o $\sin(x)/x$, que también serán objetos `yac_symbol` y podrán manipularse algebraicamente con las funciones de `Ryacas`.
+
+```{r}
+## Construir una expresión simbólica a partir de x
+f <- x^2 + 3*x - 2
+f
+```
+
+---
+
+<br>
+
+#### La función `lim()` y sus argumentos {#subsec:limites-ryacas-lim}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2                                           -->
+<!-- La función `lim()` y sus argumentos                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+La función `lim()` de `Ryacas` calcula el límite de una expresión simbólica cuando una variable tiende a un valor determinado. Su sintaxis es:
+
+`Ryacas::lim(f, var, val, from_left = FALSE, from_right = FALSE)`
+
+donde:
+
+- `f` : la **expresión simbólica** cuyo límite se quiere calcular. Debe ser un objeto de tipo `yac_symbol`, es decir, una expresión construida a partir de variables simbólicas creadas con `ysym()`. No acepta una función de R definida con `function(x) ...`, ni una expresión de R creada con `expression()`. Por eso, para usar `Ryacas::lim()` es necesario construir previamente la expresión simbólica.
+
+- `var` : la **variable simbólica** respecto a la cual se toma el límite. Debe ser un objeto `yac_symbol` creado con `ysym()`. Es la variable que "se mueve" hacia el valor indicado en `val`.
+
+- `val` : el **valor al que tiende la variable** `var`. Puede ser un número finito (por ejemplo, `2`, `0`, `-3`), `Inf` para el límite cuando la variable crece indefinidamente, o `-Inf` para el límite cuando decrece indefinidamente.
+
+- `from_left` : un valor lógico. Si es `TRUE`, calcula el **límite lateral por la izquierda**, es decir, el límite cuando la variable se aproxima a `val` con valores menores que `val`. Por defecto es `FALSE`.
+
+- `from_right` : un valor lógico. Si es `TRUE`, calcula el **límite lateral por la derecha**, es decir, el límite cuando la variable se aproxima a `val` con valores mayores que `val`. Por defecto es `FALSE`.
+
+Cuando ambos argumentos `from_left` y `from_right` se dejan en su valor por defecto (`FALSE`), la función calcula el **límite bilateral**, es decir, el límite cuando la variable se aproxima a `val` por ambos lados. Si los límites laterales existen pero son distintos, el límite bilateral no existe y `Ryacas::lim()` devolverá un resultado que refleja esa situación.
+
+El resultado que devuelve `Ryacas::lim()` es un objeto `yac_symbol` que representa el valor del límite. Si el límite existe, ese objeto contiene el valor exacto (por ejemplo, `2`, `0` o `exp(1)`). Si no existe, puede devolver una expresión simbólica que indique la divergencia, como `Inf` o `-Inf`.
+
+---
+
+<br>
+
+#### Límites finitos {#subsec:limites-ryacas-finitos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.3                                           -->
+<!-- Límites finitos                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Comenzamos con los límites en los que la variable tiende a un valor finito y el resultado también es finito. Son los más sencillos de calcular con `Ryacas::lim()` y sirven para familiarizarse con la sintaxis de la función y con el tipo de resultados que devuelve.
+
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+###### **Límite de un polinomio** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite de un polinomio -->
+<!-- %%%%%%%%%%%%%% -->
+El primer ejemplo utiliza la variable simbólica `x` y la expresión `f <- x^2 + 3*x - 2`, que ya definimos en la sección anterior. Como los polinomios son continuos en todo su dominio, el límite cuando $x \to 2$ coincide con el valor de la función en $x = 2$, es decir, $f(2) = 4 + 6 - 2 = 8$. El siguiente bloque calcula ese límite:
+
+```{r}
+## Límite de f cuando x -> 2
+Ryacas::lim(f, var = x, val = 2)
+```
+
+El resultado es `8`, que coincide con el valor de la función en $x = 2$.
+
+<br>
+
+###### **Límite de una función racional con indeterminación evitable** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite de una función racional con indeterminación evitable -->
+<!-- %%%%%%%%%%%%%% -->
+El segundo ejemplo es una función racional, $f(x) = \frac{x^2 - 1}{x - 1}$, que definimos como una nueva expresión simbólica a partir de `x`. La función no está definida en $x = 1$, porque el denominador se anula y se produce una indeterminación $0/0$. Sin embargo, el límite existe y vale 2, porque el numerador se factoriza como $(x-1)(x+1)$ y el factor $(x-1)$ se cancela con el denominador. El siguiente bloque calcula el límite:
+
+```{r}
+## Expresión simbólica
+f2 <- (x^2 - 1)/(x - 1)
+
+## Límite cuando x -> 1
+Ryacas::lim(f2, var = x, val = 1)
+```
+
+El resultado es `2`, que es el valor del límite aunque la función no esté definida en $x = 1$. Este es un ejemplo típico de **discontinuidad evitable**, que se estudiará con más detalle en la sección de continuidad.
+
+
+<br>
+
+###### **Límite de una función trigonométrica con indeterminación evitable** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite de una función trigonométrica con indeterminación evitable -->
+<!-- %%%%%%%%%%%%%% -->
+El tercer ejemplo es el límite clásico $\lim_{x \to 0} \frac{\sin(x)}{x}$. Se trata de una indeterminación $0/0$ que aparece con frecuencia en el cálculo diferencial e integral, y su valor es 1. El siguiente bloque lo calcula con `Ryacas`:
+
+```{r}
+## Límite de sin(x)/x cuando x -> 0
+Ryacas::lim(sin(x)/x, var = x, val = 0)
+```
+
+El resultado es `1`, el valor clásico de este límite.
+
+En los tres ejemplos, el resultado que devuelve `Ryacas::lim()` es un objeto `yac_symbol` que contiene el valor exacto del límite. Para obtener una representación más legible como cadena de texto, se puede aplicar `yac_str()`:
+
+```{r}
+## Resultado como cadena de texto
+yac_str(Ryacas::lim(f2, var = x, val = 1))
+```
+
+---
+
+<br>
+
+#### Límites laterales {#subsec:limites-ryacas-laterales}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.4                                           -->
+<!-- Límites laterales                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El límite lateral por la derecha de una función $f(x)$ cuando $x \to a$ es el valor al que se aproxima $f(x)$ cuando $x$ se acerca a $a$ con valores mayores que $a$. Se denota $\lim_{x \to a^+} f(x)$. De forma análoga, el límite lateral por la izquierda se denota $\lim_{x \to a^-} f(x)$ y corresponde a los valores de $x$ menores que $a$. El límite bilateral existe si y solo si ambos límites laterales existen y son iguales.
+
+`Ryacas::lim()` permite calcular límites laterales mediante los argumentos `from_left` y `from_right`. Ambos son valores lógicos y su valor por defecto es `FALSE`. Cuando se especifica `from_right = TRUE`, la función calcula el límite por la derecha; cuando se especifica `from_left = TRUE`, calcula el límite por la izquierda. Si ninguno de los dos se especifica, calcula el límite bilateral.
+
+<!-- <br> -->
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Límites laterales de $1/x$ en $x = 0$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límites laterales de $1/x$ en $x = 0$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función $f(x) = 1/x$ tiene una asíntota vertical en $x = 0$: cuando $x$ se aproxima a cero por la derecha, los valores de $f(x)$ crecen indefinidamente; cuando se aproxima por la izquierda, decrecen indefinidamente. El siguiente bloque calcula ambos límites laterales. La variable simbólica `x` es la que definimos en la sección anterior:
+
+```{r}
+## Límite de 1/x cuando x -> 0
+Ryacas::lim(1/x, var = x, val = 0)
+
+## Límite por la derecha de 1/x cuando x -> 0
+Ryacas::lim(1/x, var = x, val = 0, from_right = TRUE)
+
+## Límite por la izquierda de 1/x cuando x -> 0
+Ryacas::lim(1/x, var = x, val = 0, from_left = TRUE)
+```
+El primer resultado es `Inf` y el segundo es `-Inf`. Como los límites laterales son distintos, el límite bilateral no existe. Esto es coherente con el comportamiento de la función $1/x$, que tiene una asíntota vertical en $x = 0$.
+
+<br>
+
+###### **Límites laterales de una función definida por partes** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límites laterales de una función definida por partes -->
+<!-- %%%%%%%%%%%%%% -->
+Consideremos ahora una función definida por partes, que presenta un salto finito en $x = 0$:
+
+\begin{eqnarray*}
+f(x) = \begin{cases}
+    x + 1 & \text{si } x < 0 \\
+    x^2 + 2 & \text{si } x \geq 0
+  \end{cases}
+\end{eqnarray*}
+
+Para calcular los límites laterales con `Ryacas`, se construyen dos expresiones simbólicas, una para cada tramo, y se evalúa cada una en el punto de interés con la dirección correspondiente. El siguiente bloque define las dos expresiones y calcula los límites laterales en $x = 0$:
+
+```{r}
+## Expresiones simbólicas de cada tramo
+tramo_izq <- x + 1
+tramo_der <- x^2 + 2
+
+## Límite por la izquierda del primer tramo
+Ryacas::lim(tramo_izq, var = x, val = 0, from_left = TRUE)
+
+## Límite por la derecha del segundo tramo
+Ryacas::lim(tramo_der, var = x, val = 0, from_right = TRUE)
+```
+
+El primer resultado es `1` y el segundo es `2`. Como los límites laterales son distintos, el límite bilateral no existe y la función presenta una **discontinuidad inevitable de salto finito** en $x = 0$. La magnitud del salto es la diferencia entre ambos límites, es decir, $2 - 1 = 1$.
+
+---
+
+<!-- <br> -->
+
+#### Límites infinitos y asíntotas verticales {#sec-subsec-limites-ryacas-inf}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.5                                           -->
+<!-- Límites infinitos y asíntotas verticales              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando el límite de una función en un punto es $+\infty$ o $-\infty$, se dice que la función tiene una **asíntota vertical** en ese punto. Una asíntota vertical es una recta de la forma $x = a$ a la que la gráfica de la función se acerca indefinidamente sin llegar a tocarla, porque los valores de la función crecen o decrecen sin cota a medida que $x$ se aproxima a $a$.
+
+Para que exista una asíntota vertical en $x = a$, es suficiente con que al menos uno de los límites laterales sea $+\infty$ o $-\infty$. No es necesario que el límite bilateral exista. De hecho, hay funciones que tienen una asíntota vertical en un punto aunque sus límites laterales sean distintos, como ocurre con $1/x$ en $x = 0$, que ya vimos en la sección anterior.
+
+`Ryacas::lim()` devuelve `Inf` cuando el límite es $+\infty$ y `-Inf` cuando es $-\infty$. Si los límites laterales son distintos, el límite bilateral no existe y la función presenta una asíntota vertical con comportamiento asimétrico a ambos lados del punto.
+
+<!-- <br> -->
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Asíntota vertical de una función racional** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Asíntota vertical de una función racional -->
+<!-- %%%%%%%%%%%%%% -->
+
+Cuando el límite de una función en un punto es $+\infty$ o $-\infty$, se dice que la función tiene una **asíntota vertical** en ese punto. Una asíntota vertical es una recta de la forma $x = a$ a la que la gráfica de la función se acerca indefinidamente sin llegar a tocarla, porque los valores de la función crecen o decrecen sin cota a medida que $x$ se aproxima a $a$.
+
+Para que exista una asíntota vertical en $x = a$, es suficiente con que al menos uno de los límites laterales sea $+\infty$ o $-\infty$. No es necesario que el límite bilateral exista. De hecho, hay funciones que tienen una asíntota vertical en un punto aunque sus límites laterales sean distintos, como ocurre con $1/x$ en $x = 0$, que ya vimos en la sección anterior.
+
+`Ryacas::lim()` devuelve `Inf` cuando el límite es $+\infty$ y `-Inf` cuando es $-\infty$. Si los límites laterales son distintos, el límite bilateral no existe y la función presenta una asíntota vertical con comportamiento asimétrico a ambos lados del punto.
+
+<br>
+
+###### **Asíntota vertical de una función racional** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Asíntota vertical de una función racional -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = \frac{1}{(x-2)^2}$, que tiene una asíntota vertical en $x = 2$. A diferencia de $1/x$, en este caso el denominador es siempre positivo, porque está elevado al cuadrado. Por lo tanto, los valores de la función crecen indefinidamente tanto por la derecha como por la izquierda de $x = 2$, y el límite bilateral es $+\infty$.
+
+El siguiente bloque calcula el límite de la función cuando $x \to 2$. La expresión simbólica se construye a partir de la variable `x` que definimos en la sección anterior:
+
+```{r}
+## Límite de 1/(x-2)^2 cuando x -> 2
+Ryacas::lim(1/(x-2)^2, var = x, val = 2)
+```
+
+El resultado es `Inf`, lo que confirma la existencia de la asíntota vertical en $x = 2$.
+
+La siguiente gráfica muestra la función y su asíntota. La línea vertical punteada en $x = 2$ indica la asíntota, y la curva se aproxima a ella desde ambos lados sin llegar a tocarla:
+
+```{r, echo=FALSE}
+## Gráfico de la función
+f <- function(x) 1/(x-2)^2
+curve(f, from = 0, to = 4, col = "darkblue", lwd = 2, ylim = c(0, 500),
+      xlab = "x", ylab = "f(x)", main = "Asíntota vertical en x = 2")
+
+## Línea vertical en x = 2
+abline(v = 2, col = "darkred", lty = 2, lwd = 1.5)
+
+## Leyenda
+legend("topright", legend = c("f(x) = 1/(x-2)^2", "Asíntota vertical"),
+       col = c("darkblue", "darkred"), lwd = c(2, 1.5), lty = c(1, 2), bty = "n")
+```
+
+<!-- <br> -->
+
+###### **Asíntota vertical con límites laterales distintos** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Asíntota vertical con límites laterales distintos -->
+<!-- %%%%%%%%%%%%%% -->
+
+Hay funciones que tienen una asíntota vertical con comportamiento asimétrico: por un lado los valores crecen indefinidamente y por el otro decrecen indefinidamente. Consideremos la función $g(x) = \frac{1}{x-2}$, que tiene una asíntota vertical en $x = 2$ pero con signos opuestos a cada lado. El siguiente bloque calcula ambos límites laterales:
+
+```{r}
+## Límite por la derecha de 1/(x-2) cuando x -> 2
+Ryacas::lim(1/(x-2), var = x, val = 2, from_right = TRUE)
+
+## Límite por la izquierda de 1/(x-2) cuando x -> 2
+Ryacas::lim(1/(x-2), var = x, val = 2, from_left = TRUE)
+```
+
+El primer resultado es `Inf` y el segundo es `-Inf`. Como los límites laterales son distintos, el límite bilateral no existe. Sin embargo, la función sí tiene una asíntota vertical en $x = 2$, porque al menos uno de los límites laterales es infinito.
+
+La siguiente gráfica muestra el comportamiento asimétrico de la función en las proximidades de la asíntota:
+
+```{r, echo=FALSE}
+## Gráfico de la función
+g <- function(x) 1/(x-2)
+curve(g, from = -2, to = 6, col = "darkblue", lwd = 2, ylim = c(-10, 10),
+      xlab = "x", ylab = "g(x)", main = "Asíntota vertical con límites laterales distintos")
+
+## Línea vertical en x = 2
+abline(v = 2, col = "darkred", lty = 2, lwd = 1.5)
+
+## Línea horizontal en y = 0
+abline(h = 0, col = "darkgray", lty = 2, lwd = 1)
+
+## Leyenda
+legend("topright", legend = c("g(x) = 1/(x-2)", "Asíntota vertical"),
+       col = c("darkblue", "darkred"), lwd = c(2, 1.5), lty = c(1, 2), bty = "n")
+```
+
+---
+
+<!-- <br> -->
+
+
+#### Límites al infinito y asíntotas horizontales {#subsec:limites-ryacas-alinf}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.6                                           -->
+<!-- Límites al infinito y asíntotas horizontales          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando el límite de una función cuando $x \to \infty$ o $x \to -\infty$ es un valor finito $L$, se dice que la función tiene una **asíntota horizontal** en $y = L$. Una asíntota horizontal es una recta horizontal a la que la gráfica de la función se acerca indefinidamente a medida que $x$ crece o decrece sin cota. A diferencia de las asíntotas verticales, que se asocian a valores infinitos de la función, las asíntotas horizontales se asocian a valores finitos de la función cuando la variable independiente tiende a infinito.
+
+Una función puede tener una asíntota horizontal en $y = L$ cuando $x \to \infty$, cuando $x \to -\infty$, o en ambas direcciones. Si los dos límites al infinito coinciden, la asíntota horizontal es la misma en ambas direcciones; si son distintos, la función tiene dos asíntotas horizontales diferentes.
+
+<!-- <br> -->
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Asíntota horizontal de una función racional** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Asíntota horizontal de una función racional -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = \frac{2x + 1}{x - 3}$. Para determinar su comportamiento cuando $x$ crece o decrece indefinidamente, se analizan los términos dominantes del numerador y del denominador. En ambos casos, el término dominante es $x$, por lo que el cociente tiende a $2x/x = 2$. El siguiente bloque calcula ambos límites al infinito con `Ryacas::lim()`, usando la variable simbólica `x` definida en las secciones anteriores:
+
+```{r}
+## Límite cuando x -> Inf
+Ryacas::lim((2*x + 1)/(x - 3), var = x, val = Inf)
+
+## Límite cuando x -> -Inf
+Ryacas::lim((2*x + 1)/(x - 3), var = x, val = -Inf)
+```
+
+Ambos límites valen 2, lo que indica que la recta $y = 2$ es una asíntota horizontal en ambas direcciones. La función se aproxima a esa recta tanto cuando $x$ crece indefinidamente como cuando decrece indefinidamente, pero nunca llega a tocarla.
+
+La siguiente gráfica muestra la función y su asíntota horizontal. La línea horizontal punteada en $y = 2$ indica la asíntota, y la curva se aproxima a ella desde ambos lados del eje $x$:
+
+```{r, echo=FALSE}
+## Gráfico de la función
+f <- function(x) (2*x + 1)/(x - 3)
+curve(f, from = -10, to = 10, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "f(x)", main = "Asíntota horizontal en y = 2")
+
+## Línea horizontal en y = 2
+abline(h = 2, col = "darkred", lty = 2, lwd = 1.5)
+
+## Leyenda
+legend("bottomright", legend = c("f(x) = (2x+1)/(x-3)", "Asíntota horizontal"),
+       col = c("darkblue", "darkred"), lwd = c(2, 1.5), lty = c(1, 2), bty = "n")
+```
+
+
+<!-- <br> -->
+
+###### **Asíntota horizontal de una función con dos asíntotas** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Asíntota horizontal de una función con dos asíntotas -->
+<!-- %%%%%%%%%%%%%% -->
+
+Como se vio en el último ejemplo de la @sec-subsec-limites-ryacas-inf, la función $g(x) = \frac{1}{x-2}$ tiene una asíntota vertical en $x = 2$, porque sus límites laterales en ese punto son $+\infty$ y $-\infty$. Sin embargo, esa misma función también tiene una asíntota horizontal en $y = 0$, porque cuando $x$ crece o decrece indefinidamente, el denominador se hace muy grande en valor absoluto y el cociente tiende a cero. El siguiente bloque lo confirma:
+
+```{r}
+## Límite cuando x -> Inf
+Ryacas::lim(1/(x-2), var = x, val = Inf)
+
+## Límite cuando x -> -Inf
+Ryacas::lim(1/(x-2), var = x, val = -Inf)
+```
+
+Ambos límites valen 0, lo que confirma que la recta $y = 0$ es una asíntota horizontal. Este ejemplo muestra que una función puede tener simultáneamente una asíntota vertical y una asíntota horizontal, y que el análisis del comportamiento en el infinito es independiente del análisis del comportamiento en los puntos donde la función no está definida.
+
+La siguiente gráfica muestra la función $g(x) = 1/(x-2)$ con sus dos asíntotas: la vertical en $x = 2$ y la horizontal en $y = 0$:
+
+```{r, echo=FALSE}
+## Gráfico de la función
+g <- function(x) 1/(x-2)
+curve(g, from = -10, to = 10, col = "darkblue", lwd = 2, ylim = c(-5, 5),
+      xlab = "x", ylab = "g(x)", main = "Asíntotas vertical y horizontal")
+
+## Asíntota vertical en x = 2
+abline(v = 2, col = "darkred", lty = 2, lwd = 1.5)
+
+## Asíntota horizontal en y = 0
+abline(h = 0, col = "darkgreen", lty = 3, lwd = 1.5)
+
+## Leyenda
+legend("topright", legend = c("g(x) = 1/(x-2)", "Asíntota vertical", "Asíntota horizontal"),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = c(2, 1.5, 1.5),
+       lty = c(1, 2, 3), bty = "n")
+```
+
+
+---
+
+
+#### Nota sobre el paquete `caracas` como alternativa {#subsubsec:limites-ryacas-caracas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.7                                           -->
+<!-- Nota sobre el paquete `caracas` como alternativa      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Existe otro paquete ampliamente utilizado para el cálculo simbólico en R: **`caracas`**. Este paquete proporciona una interfaz a **SymPy**, la biblioteca de matemáticas simbólicas de Python. SymPy es una de las bibliotecas de cálculo simbólico más potentes y utilizadas en la comunidad científica, y `caracas` permite acceder a ella desde R con una sintaxis relativamente sencilla. Al igual que `Ryacas`, `caracas` requiere la creación de objetos simbólicos antes de poder operar con ellos. La diferencia fundamental entre ambos paquetes es el motor que utilizan por detrás: `Ryacas` se apoya en *yacas*, mientras que `caracas` se apoya en SymPy.
+
+`caracas` permite calcular límites de forma simbólica con la función `lim()`, cuya sintaxis es análoga a la de `Ryacas::lim()`. Los argumentos principales son la expresión simbólica, la variable, el valor al que tiende la variable y, opcionalmente, la dirección de aproximación. El resultado que devuelve es también un objeto simbólico que representa el valor exacto del límite.
+
+A pesar de sus capacidades, en este capítulo nos limitamos a `Ryacas` por una razón práctica: **`caracas` requiere que Python y SymPy estén instalados en el sistema**, lo que añade una dependencia externa que puede resultar problemática en entornos donde no se tiene control sobre la configuración del sistema. En cambio, `Ryacas` se instala desde CRAN sin necesidad de software adicional y funciona directamente en R. Para los límites que se cubren en este capítulo, `Ryacas` es más que suficiente, y evita tener que resolver problemas de instalación antes de poder trabajar con límites.
+
+El lector interesado en explorar `caracas` puede consultar su documentación oficial en CRAN, donde encontrará ejemplos de cálculo simbólico en distintas áreas de la matemática. Si en algún momento se necesita una funcionalidad que `Ryacas` no ofrece, `caracas` es una alternativa valiosa, siempre que se cuente con el entorno de Python configurado.
+
+
+```{r, eval=FALSE}
+install.packages("caracas")
+library(caracas)
+
+## Ejemplo de uso de caracas (requiere Python y SymPy instalados)
+x <- symbol("x")
+caracas::lim(sin(x)/x, var = x, val = 0)
+```
+
+---
+
+### Cálculo numérico de límites {#sec:limites-numerico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Cálculo numérico de límites                                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El cálculo numérico de límites consiste en aproximar el valor del límite evaluando la función en puntos cada vez más cercanos al valor de interés. A diferencia del cálculo simbólico, el cálculo numérico no devuelve una expresión exacta, sino una secuencia de valores que sugiere hacia dónde se aproxima el límite. Este enfoque es útil cuando no se dispone de una expresión simbólica, cuando la expresión es demasiado compleja para ser manipulada algebraicamente, o cuando se quiere verificar un resultado obtenido simbólicamente.
+
+
+#### Aproximación numérica con funciones de R {#subsec:limites-numerico-aprox}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.1                                           -->
+<!-- Aproximación numérica con funciones de R  				  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A diferencia de lo que ocurre con la derivación numérica, donde existen paquetes especializados como `pracma` o `numDeriv`, **no existe un paquete en R que calcule límites numéricos aceptando funciones definidas con `function(x) ...`**. Los paquetes de análisis numérico disponibles se centran en derivación, integración, optimización y álgebra lineal, pero no incluyen una función dedicada al cálculo de límites. Por esta razón, en esta sección implementaremos el cálculo numérico con las funciones base de R, construyendo manualmente las secuencias de aproximación. Este enfoque, aunque más artesanal, tiene la ventaja de que se trabaja directamente con funciones de R y de que el lector comprende exactamente qué se está calculando, lo que mantiene la coherencia con la estrategia general del libro.
+
+La idea fundamental del cálculo numérico de límites es evaluar la función en puntos de la forma $a - h$ y $a + h$, para valores de $h$ cada vez más pequeños, y observar hacia dónde se aproximan los valores. Si los valores se acercan a un mismo número $L$ tanto por la derecha como por la izquierda, se concluye que el límite es aproximadamente $L$. Si los valores divergen o no se estabilizan, el límite puede no existir o requerir un análisis más cuidadoso.
+
+La elección del conjunto de valores de $h$ es importante. Si $h$ es demasiado grande, los valores no reflejan el comportamiento local de la función cerca del punto. Si $h$ es demasiado pequeño, los errores de redondeo de la aritmética de punto flotante pueden hacer que los valores sean poco fiables. En la práctica, se suele usar una secuencia como $h = 10^{-1}, 10^{-2}, 10^{-3}, 10^{-4}, 10^{-5}, 10^{-6}$, que cubre un rango razonable entre la aproximación gruesa y el límite de precisión de la máquina.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ Limitaciones del cálculo numérico</span>**  
+El cálculo numérico tiene dos problemas fundamentales. El primero es que **no prueba** que el límite exista: solo sugiere hacia dónde se aproxima. El segundo es que, para valores de $h$ muy pequeños, los errores de redondeo de la aritmética de punto flotante pueden hacer que los valores se vuelvan ruidosos. Conviene usar valores de $h$ como $10^{-3}$ a $10^{-6}$, no más pequeños, y siempre comparar con el resultado simbólico cuando esté disponible.
+</div>
+
+---
+
+#### Límites finitos {#subsec:limites-numerico-finitos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2                                           -->
+<!-- Límites finitos  				  								           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Comenzamos con los límites en los que la variable tiende a un valor finito y el resultado también es finito. En estos casos, la función puede estar definida o no en el punto, pero los valores se aproximan a un número concreto a medida que $x$ se acerca al punto.
+
+##### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### Límite de $\sin(x)/x$ cuando $x \to 0$ {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite de $\sin(x)/x$ cuando $x \to 0$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = \frac{\sin(x)}{x}$, que no está definida en $x = 0$ pero cuyo límite es 1. El siguiente bloque define la función de R y evalúa sus valores para $h = 0.1, 0.01, 0.001, 0.0001$, tanto por la derecha como por la izquierda:
+
+```{r}
+## Función de R
+f <- function(x) sin(x) / x
+
+## Valores de h cada vez más pequeños
+h <- c(0.1, 0.01, 0.001, 0.0001)
+
+## Aproximación por la derecha y por la izquierda
+data.frame(h = h, f_der = f(h), f_izq = f(-h))
+```
+
+La tabla muestra que, a medida que $h$ disminuye, los valores por la derecha y por la izquierda se acercan a 1. Esto sugiere que el límite bilateral es 1.
+La siguiente gráfica muestra el comportamiento de la función en las proximidades de cero, con el valor del límite marcado por una línea horizontal punteada:
+
+```{r, echo=FALSE}
+## Gráfico de la función cerca de x = 0
+curve(f, from = -1, to = 1, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "f(x)", main = "Límite de sin(x)/x cuando x -> 0")
+
+## Línea horizontal en y = 1
+abline(h = 1, col = "darkred", lty = 2, lwd = 1.5)
+
+## Añadimos el punto del límite
+points(0, 1, col = "darkred", pch = 21, bg = "white", cex = 1.5, lwd = 1.5)
+
+## Leyenda
+legend("topright", legend = c("f(x) = sin(x)/x", "Límite = 1"),
+       col = c("darkblue", "darkred"), lwd = c(2, 1.5), lty = c(1, 2), bty = "n")
+```
+
+---
+
+#### Límites laterales {#subsec:limites-numerico-laterales}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.3                                           -->
+<!-- Límites laterales  				  							           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando los valores de la función se aproximan a números distintos según $x$ se acerque al punto por la derecha o por la izquierda, el límite bilateral no existe, pero los límites laterales sí pueden calcularse numéricamente.
+
+##### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplo                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### Límites laterales de $1/x$ en $x = 0$ {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límites laterales de $1/x$ en $x = 0$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+El siguiente bloque evalúa la función $1/x$ en valores positivos y negativos cada vez más pequeños:
+
+```{r}
+## Función
+f <- function(x) 1/x
+
+## Valores de h cada vez más pequeños
+h <- c(0.1, 0.01, 0.001, 0.0001)
+
+## Límite por la derecha y por la izquierda
+data.frame(h = h, f_der = f(h), f_izq = f(-h))
+```
+
+La tabla muestra que los valores por la derecha crecen indefinidamente (se aproximan a $+\infty$) y los valores por la izquierda decrecen indefinidamente (se aproximan a $-\infty$). Esto confirma que los límites laterales son distintos y que el límite bilateral no existe.
+
+---
+
+### Continuidad {#sec:limites-continuidad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Continuidad                    													               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una función $f$ es **continua** en un punto $a$ si se cumplen tres condiciones:
+
+1. $f(a)$ está definida.
+2. $\lim_{x \to a} f(x)$ existe.
+3. $\lim_{x \to a} f(x) = f(a)$.
+
+Si alguna de las tres falla, la función tiene una **discontinuidad** en $a$. Las discontinuidades se clasifican según el comportamiento de los límites laterales y el valor de la función en el punto:
+
+```{r, echo=FALSE}
+tabla <- data.frame(
+  Tipo = c(
+    "Evitable",
+    "Inevitable de salto finito",
+    "Inevitable de salto infinito"
+  ),
+  Condición = c(
+    "El límite existe, pero no coincide con $f(a)$ o $f(a)$ no está definida",
+    "Los límites laterales existen pero son distintos",
+    "Al menos un límite lateral es infinito"
+  ),
+  Ejemplo = c(
+    "$f(x) = \\frac{x^2-1}{x-1}$ en $x = 1$",
+    "$f(x)$ definida por partes en $x = 0$",
+    "$f(x) = \\frac{1}{(x-2)^2}$ en $x = 2$"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla,
+  col.names = c(
+    "Tipo",
+    "Condición",
+    "Ejemplo"
+  ),
+  align = "l",
+  escape = FALSE
+) |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = !knitr::is_latex_output(),
+    position = "center",
+    font_size = 14
+  ) |>
+  row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  column_spec(1, bold = TRUE, width = if (knitr::is_latex_output()) "3.5cm" else "14em") |>
+  column_spec(2, width = if (knitr::is_latex_output()) "6cm" else "24em") |>
+  column_spec(3, width = if (knitr::is_latex_output()) "4.5cm" else "18em")
+```
+
+
+Las discontinuidades evitables se llaman así porque bastaría con redefinir la función en el punto para eliminarlas. Las discontinuidades inevitables, en cambio, no pueden eliminarse redefiniendo un solo valor, porque el comportamiento de la función en las proximidades del punto es incompatible con la continuidad.
+
+La verificación de la continuidad combina los dos enfoques que hemos estudiado en las secciones anteriores. Por un lado, el cálculo simbólico de límites con `Ryacas` permite determinar el valor exacto del límite y compararlo con el valor de la función en el punto. Por otro lado, el cálculo numérico con funciones de R permite aproximar el valor del límite y detectar discontinuidades cuando la expresión simbólica es compleja o no está disponible.
+
+
+
+#### Verificación simbólica de la continuidad {#subsec:limites-continuidad-simbolica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.1                                           -->
+<!-- Verificación simbólica de la continuidad				  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La verificación simbólica de la continuidad se realiza en dos pasos. Primero se calcula el límite de la función cuando $x \to a$ usando `Ryacas::lim()`. Luego se evalúa la función en $a$ con R y se compara con el valor del límite. Si ambos coinciden y la función está definida en $a$, la función es continua en ese punto.
+
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### Discontinuidad evitable {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Discontinuidad evitable -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = \frac{x^2 - 1}{x - 1}$, que ya apareció en la sección de límites simbólicos. Esta función no está definida en $x = 1$, porque el denominador se anula. Sin embargo, su límite cuando $x \to 1$ existe y vale 2, como vimos entonces.
+
+Para verificar la continuidad, evaluamos primero la función en $x = 1$ con R, y luego calculamos el límite con `Ryacas`:
+
+```{r}
+## Valor de la función en x = 1
+f <- function(x) (x^2 - 1)/(x - 1)
+f(1)
+
+## Límite cuando x -> 1
+Ryacas::lim((x^2 - 1)/(x - 1), var = x, val = 1)
+```
+
+El resultado de `f(1)` es `NaN`, porque R no puede evaluar la expresión en ese punto (división por cero). El límite, en cambio, es 2. Como la función no está definida en $x = 1$ pero el límite existe, se trata de una **discontinuidad evitable**: bastaría con definir $f(1) = 2$ para que la función fuera continua en ese punto.
+
+<br>
+
+###### Discontinuidad inevitable de salto finito {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Discontinuidad inevitable de salto finito -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos ahora una función definida por partes que presenta un salto en $x = 0$:
+
+\begin{eqnarray*}
+f(x) = \begin{cases}
+    x + 1 & \text{si } x < 0 \\
+    x^2 + 2 & \text{si } x \geq 0
+  \end{cases}
+\end{eqnarray*}
+
+Para analizar la continuidad en $x = 0$, calculamos los límites laterales con `Ryacas` y el valor de la función en el punto con R. El siguiente bloque realiza las tres verificaciones:
+
+```{r}
+## Límite por la izquierda (tramo x + 1)
+Ryacas::lim(x + 1, var = x, val = 0, from_left = TRUE)
+
+## Límite por la derecha (tramo x^2 + 2)
+Ryacas::lim(x^2 + 2, var = x, val = 0, from_right = TRUE)
+
+## Valor de la función en x = 0 (segundo tramo)
+f <- function(x) ifelse(x < 0, x + 1, x^2 + 2)
+f(0)
+```
+
+El límite por la izquierda es 1, el límite por la derecha es 2 y el valor de la función en $x = 0$ es 2. Como los límites laterales son distintos, el límite bilateral no existe y la función tiene una **discontinuidad inevitable de salto finito** en $x = 0$. La magnitud del salto es la diferencia entre ambos límites, es decir, $2 - 1 = 1$.
+
+
+<br>
+
+###### Discontinuidad inevitable de salto infinito {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Discontinuidad inevitable de salto finito -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = \frac{1}{(x-2)^2}$, que ya apareció en la sección de asíntotas verticales. Esta función tiene una discontinuidad en $x = 2$, porque el denominador se anula. Para verificar el tipo de discontinuidad, calculamos el límite con `Ryacas` y evaluamos la función en el punto con R:
+
+```{r}
+## Límite cuando x -> 2
+Ryacas::lim(1/(x-2)^2, var = x, val = 2)
+
+## Valor de la función en x = 2
+f <- function(x) 1/(x-2)^2
+f(2)
+```
+
+El límite es `Inf` y el valor de la función en $x = 2$ es `Inf` (R devuelve `Inf` porque el denominador es cero). Como el límite es infinito, la función tiene una **discontinuidad inevitable de salto infinito** en $x = 2$. Este tipo de discontinuidad está asociado a una asíntota vertical, como se estudió en la sección correspondiente.
+
+
+---
+
+#### Verificación numérica de la continuidad {#subsec:limites-continuidad-numerica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.2                                           -->
+<!-- Verificación numérica de la continuidad				       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La verificación numérica de la continuidad se realiza aproximando el valor del límite con una secuencia de valores de $h$ decrecientes y comparando el resultado con el valor de la función en el punto. Este enfoque es útil cuando no se dispone de la expresión simbólica, o cuando se quiere confirmar un resultado obtenido simbólicamente.
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### Discontinuidad evitable {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Discontinuidad evitable -->
+<!-- %%%%%%%%%%%%%% -->
+
+Retomemos la función $f(x) = \frac{x^2 - 1}{x - 1}$. El siguiente bloque aproxima el límite cuando $x \to 1$ evaluando la función en puntos cada vez más cercanos a 1, tanto por la derecha como por la izquierda, y compara con el valor de la función en el punto:
+
+```{r}
+## Función
+f <- function(x) (x^2 - 1)/(x - 1)
+
+## Valores de h cada vez más pequeños
+h <- c(0.1, 0.01, 0.001, 0.0001)
+
+## Aproximación del límite por ambos lados
+data.frame(h = h, f_der = f(1 + h), f_izq = f(1 - h))
+
+## Valor de la función en el punto
+f(1)
+```
+
+La tabla muestra que los valores se acercan a 2 por ambos lados, mientras que `f(1)` es `NaN`. Esto confirma la discontinuidad evitable detectada simbólicamente.
+
+<br>
+
+###### Discontinuidad inevitable de salto finito {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Discontinuidad inevitable de salto finito -->
+<!-- %%%%%%%%%%%%%% -->
+
+Retomemos la función definida por partes. El siguiente bloque aproxima los límites laterales evaluando cada tramo en puntos cada vez más cercanos a cero:
+
+```{r}
+## Tramo izquierdo: x + 1
+f_izq <- function(x) x + 1
+
+## Tramo derecho: x^2 + 2
+f_der <- function(x) x^2 + 2
+
+## Valores de h cada vez más pequeños
+h <- c(0.1, 0.01, 0.001, 0.0001)
+
+## Aproximación de los límites laterales
+data.frame(h = h, f_izq = f_izq(-h), f_der = f_der(h))
+```
+
+La tabla muestra que los valores del tramo izquierdo se acercan a 1 y los del tramo derecho se acercan a 2. Como los límites laterales son distintos, la función tiene una discontinuidad inevitable de salto finito en $x = 0$.
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 Sobre la verificación numérica de la continuidad</span>**  
+La verificación numérica no prueba la continuidad ni la discontinuidad de una función en un punto: solo sugiere hacia dónde se aproximan los valores. Para determinar con certeza el tipo de discontinuidad, conviene combinar la aproximación numérica con el cálculo simbólico siempre que sea posible. Si la expresión simbólica no está disponible, la verificación numérica es la única alternativa, pero debe interpretarse con cautela.
+</div>
+
+---
+
+### Formas indeterminadas y regla de L'Hôpital {#sec:limites-indet}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Formas indeterminadas y regla de L'Hôpital	                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Muchos límites que aparecen en la práctica conducen a **formas indeterminadas**, es decir, expresiones cuyo valor no puede determinarse directamente por sustitución. Cuando se evalúa una función en el punto al que tiende la variable, el resultado puede ser una expresión sin significado aritmético, como $0/0$ o $\infty/\infty$. Estas expresiones no significan que el límite no exista, sino que el cálculo requiere un tratamiento adicional: factorización, racionalización, cambio de variable, o la aplicación de la regla de L'Hôpital.
+
+Las formas indeterminadas más comunes son las siguientes:
+
+- $0/0$
+- $\infty/\infty$
+- $\infty - \infty$
+- $0 \cdot \infty$
+- $1^\infty$
+- $0^0$
+- $\infty^0$
+
+La **regla de L'Hôpital** permite resolver algunas de estas indeterminaciones, en particular las de tipo $0/0$ y $\infty/\infty$. Establece que, si $\lim_{x \to a} f(x) = \lim_{x \to a} g(x) = 0$ o ambas tienden a $\infty$, y si $\lim_{x \to a} \frac{f'(x)}{g'(x)}$ existe, entonces:
+
+$$
+\lim_{x \to a} \frac{f(x)}{g(x)} = \lim_{x \to a} \frac{f'(x)}{g'(x)}
+$$
+
+En R, la regla de L'Hôpital puede aplicarse de dos formas. La primera es usar `Ryacas::lim()`, que resuelve la indeterminación internamente aplicando las reglas algebraicas y la regla de L'Hôpital cuando es necesario. La segunda es calcular el límite numéricamente, aproximando el valor evaluando la función en puntos cada vez más cercanos al punto de interés. En esta sección presentaremos ambos enfoques.
+
+#### Resolución simbólica de formas indeterminadas {#subsec:limites-indet-simbolica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.1                                           -->
+<!-- Resolución simbólica de formas indeterminadas		  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La resolución simbólica de formas indeterminadas se realiza directamente con `Ryacas::lim()`, que aplica internamente las reglas algebraicas necesarias para resolver la indeterminación. El usuario no tiene que especificar qué tipo de indeterminación enfrenta ni qué método aplicar: la función lo determina por sí sola.
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Límite con indeterminación $0/0$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite con indeterminación $0/0$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+El primer ejemplo es el límite de $\frac{e^x - 1}{x}$ cuando $x \to 0$. Al sustituir $x$ por 0 se obtiene $0/0$, una indeterminación. La regla de L'Hôpital permite resolverla: la derivada del numerador es $e^x$ y la del denominador es 1, por lo que el límite es $e^0 = 1$. El siguiente bloque verifica este resultado con `Ryacas`, usando la variable simbólica `x` definida en las secciones anteriores:
+
+```{r}
+## Límite de (e^x - 1)/x cuando x -> 0
+Ryacas::lim((exp(x) - 1)/x, var = x, val = 0)
+```
+
+El resultado es `1`, que coincide con la aplicación de la regla de L'Hôpital.
+
+<br>
+
+###### **Límite con indeterminación $\infty/\infty$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite con indeterminación $\infty/\infty$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+El segundo ejemplo es el límite de $\frac{x^2 + 3x}{2x^2 - x + 1}$ cuando $x \to \infty$. Al sustituir $x$ por $\infty$ se obtiene $\infty/\infty$, otra indeterminación. En este caso, el método más directo es dividir numerador y denominador por la mayor potencia de $x$, que es $x^2$, y observar que los términos dominantes son 1 en el numerador y 2 en el denominador. El siguiente bloque lo verifica con `Ryacas`:
+
+```{r}
+## Límite de (x^2 + 3x)/(2x^2 - x + 1) cuando x -> Inf
+Ryacas::lim((x^2 + 3*x)/(2*x^2 - x + 1), var = x, val = Inf)
+```
+
+El resultado es `0.5`, que coincide con el cálculo analítico.
+
+
+<br>
+
+###### **Límite con indeterminación $1^\infty$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite con indeterminación $\infty/\infty$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+
+El tercer ejemplo es el límite de $\left(1 + \frac{1}{x}\right)^x$ cuando $x \to \infty$. Al sustituir $x$ por $\infty$ se obtiene $1^\infty$, una indeterminación que no se resuelve con la regla de L'Hôpital directamente, sino aplicando logaritmos y transformándola en una indeterminación $0/0$ o $\infty/\infty$. El resultado de este límite es el número $e$, que es la base de los logaritmos naturales. El siguiente bloque lo verifica con `Ryacas`:
+
+```{r}
+## Límite de (1 + 1/x)^x cuando x -> Inf
+Ryacas::lim((1 + 1/x)^x, var = x, val = Inf)
+```
+
+El resultado es `exp(1)`, que es la representación simbólica del número $e \approx 2.718$.
+
+---
+
+
+#### Resolución numérica de formas indeterminadas {#subsec:limites-indet-numerica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.2                                           -->
+<!-- Resolución numérica de formas indeterminadas		  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La resolución numérica de formas indeterminadas consiste en aproximar el valor del límite evaluando la función en puntos cada vez más cercanos al valor de interés. Este enfoque es útil cuando no se dispone de la expresión simbólica, o cuando se quiere confirmar un resultado obtenido simbólicamente.
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+###### **Límite con indeterminación $0/0$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite con indeterminación $0/0$ -->
+<!-- %%%%%%%%%%%%%% -->
+Retomemos el límite de $\frac{e^x - 1}{x}$ cuando $x \to 0$. El siguiente bloque define la función de R y aproxima el límite evaluando la función en puntos cada vez más cercanos a cero, tanto por la derecha como por la izquierda:
+
+```{r}
+## Función
+f <- function(x) (exp(x) - 1)/x
+
+## Valores de h cada vez más pequeños
+h <- c(0.1, 0.01, 0.001, 0.0001)
+
+## Aproximación por la derecha y por la izquierda
+data.frame(h = h, f_der = f(h), f_izq = f(-h))
+```
+
+La tabla muestra que los valores se acercan a 1 por ambos lados, confirmando el resultado simbólico.
+
+<br>
+
+###### **Límite con indeterminación $\infty/\infty$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite con indeterminación $\infty/\infty$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+Retomemos el límite de $\frac{x^2 + 3x}{2x^2 - x + 1}$ cuando $x \to \infty$. En este caso, no podemos evaluar la función en $\infty$, pero podemos evaluarla en valores muy grandes de $x$ y observar hacia dónde se aproxima el cociente. El siguiente bloque calcula la función para $x = 10, 100, 1000, 10000$:
+
+```{r}
+## Función
+g <- function(x) (x^2 + 3*x)/(2*x^2 - x + 1)
+
+## Valores grandes de x
+x_grande <- c(10, 100, 1000, 10000)
+
+## Aproximación del límite al infinito
+data.frame(x = x_grande, g_x = g(x_grande))
+```
+
+La tabla muestra que los valores se acercan a 0.5 a medida que $x$ crece, confirmando el resultado simbólico.
+
+<br>
+
+###### **Límite con indeterminación $1^\infty$** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Límite con indeterminación $1^\infty$ -->
+<!-- %%%%%%%%%%%%%% -->
+
+Retomemos el límite de $\left(1 + \frac{1}{x}\right)^x$ cuando $x \to \infty$. El siguiente bloque lo aproxima numéricamente evaluando la función en valores grandes de $x$:
+
+```{r}
+## Función
+h <- function(x) (1 + 1/x)^x
+
+## Valores grandes de x
+x_grande <- c(10, 100, 1000, 10000)
+
+## Aproximación del límite al infinito
+data.frame(x = x_grande, h_x = h(x_grande))
+```
+
+La tabla muestra que los valores se acercan a $e \approx 2.71828$ a medida que $x$ crece, confirmando el resultado simbólico.
+
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 Sobre la resolución numérica de formas indeterminadas</span>**  
+La resolución numérica no reemplaza a la simbólica, pero la complementa. Cuando la indeterminación es de tipo $0/0$, se evalúa la función en puntos cercanos al punto de interés por ambos lados. Cuando es de tipo $\infty/\infty$ o $1^\infty$, se evalúa la función en valores grandes de $x$ (o muy negativos, según el caso) y se observa hacia dónde se aproxima el resultado. En todos los casos, la aproximación numérica sugiere el valor del límite, pero no lo prueba: siempre conviene confirmar con el resultado simbólico cuando esté disponible.
+</div>
+
+---
+
+### Aplicaciones {#sec:limites-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Aplicaciones                    													               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los límites no son solo una herramienta teórica del cálculo: aparecen de forma natural en muchos problemas aplicados, especialmente cuando interesa conocer el comportamiento de un fenómeno a largo plazo o cuando se analiza la estabilidad de un sistema. En muchas disciplinas científicas, los modelos matemáticos se expresan como funciones del tiempo, y el comportamiento a largo plazo se obtiene calculando el límite cuando el tiempo tiende a infinito. Ese límite representa el **estado estacionario** o **régimen permanente** del sistema, es decir, el valor hacia el cual converge la variable de interés a medida que pasa el tiempo.
+
+Las cuatro aplicaciones que presentamos a continuación comparten una misma estructura: un modelo matemático que describe la evolución de una variable en el tiempo, y una pregunta sobre el comportamiento a largo plazo que se responde calculando el límite cuando $t \to \infty$. En economía, el límite representa el precio de equilibrio; en biología, la capacidad de carga del ambiente; en física, el agotamiento de la sustancia radiactiva; en farmacología, la eliminación del fármaco del organismo. En todos los casos, el cálculo simbólico con `Ryacas::lim()` permite obtener el valor exacto del límite y, con él, la respuesta a la pregunta planteada. La variable simbólica se crea con `ysym("t")`, y el límite se calcula con `Ryacas::lim()` usando los argumentos nombrados `var` y `val`.
+
+
+#### Comportamiento a largo plazo del precio de un bien {#subsec:limites-aplic-econ}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.1                                           -->
+<!-- Comportamiento a largo plazo del precio de un bien		 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En economía, muchos modelos describen la evolución del precio de un bien a lo largo del tiempo. Un modelo habitual es el de ajuste parcial, en el que el precio se aproxima gradualmente a su valor de equilibrio. Un ejemplo típico es el modelo:
+
+$$
+P(t) = \frac{100}{1 + 9 e^{-0.5t}}
+$$
+
+donde $P(t)$ es el precio del bien en el instante $t$, medido en unidades de tiempo apropiadas (por ejemplo, años). Este modelo describe una situación en la que el precio comienza en un valor bajo (cuando $t = 0$, $P(0) = 100/(1+9) = 10$) y crece de forma asintótica hacia un valor de equilibrio. La pregunta que interesa responder es: ¿hacia qué valor tiende el precio a medida que pasa el tiempo?
+
+Para responderla, se calcula el límite de $P(t)$ cuando $t \to \infty$. El siguiente bloque define la variable simbólica y calcula el límite:
+
+```{r}
+## Variable simbólica
+t <- ysym("t")
+
+## Límite del precio cuando t -> Inf
+Ryacas::lim(100/(1 + 9*exp(-0.5*t)), var = t, val = Inf)
+```
+
+El resultado es 100, lo que indica que el precio tiende a estabilizarse en 100 a medida que el tiempo avanza. Ese valor es el **precio de equilibrio** del modelo: independientemente del precio inicial, el sistema converge a 100 a largo plazo. La interpretación económica es que el mercado tiende a un estado estacionario en el que el precio se estabiliza, siempre que las condiciones del modelo se mantengan.
+
+---
+
+#### Crecimiento de una población con capacidad de carga {#subsec:limites-aplic-poblacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2                                           -->
+<!-- Comportamiento a largo plazo del precio de un bien		 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+En biología, el modelo logístico de crecimiento poblacional describe cómo evoluciona el tamaño de una población cuando los recursos del ambiente son limitados. El modelo se expresa como:
+
+$$
+N(t) = \frac{K}{1 + A e^{-rt}}
+$$
+
+donde $N(t)$ es el tamaño de la población en el instante $t$, $K$ es la **capacidad de carga** del ambiente, $r$ es la tasa intrínseca de crecimiento y $A$ es una constante que depende de la población inicial. La pregunta de interés es: ¿qué sucede con la población a largo plazo?
+
+El límite cuando $t \to \infty$ responde a esa pregunta. Para calcularlo con `Ryacas` sin que el motor simbólico alcance su límite de evaluación, se asignan valores numéricos a las constantes $K$, $A$ y $r$, y se calcula el límite de la función resultante. Por ejemplo, con $K = 100$, $A = 9$ y $r = 0.5$:
+
+```{r}
+## Constantes del modelo
+K <- 100; A<- 9; r <- 0.5
+
+## Variable simbólica
+t <- ysym("t")
+
+## Límite de la población cuando t -> Inf (con valores numéricos para K, A y r)
+Ryacas::lim(K/(1 + 9*exp(-r*t)), var = t, val = Inf)
+```
+
+
+El resultado es 100, la capacidad de carga. Esto muestra que, a largo plazo, la población tiende a estabilizarse en el valor máximo que el ambiente puede sostener. El modelo logístico predice que la población no crece indefinidamente, sino que se aproxima asintóticamente a $K$.
+
+La siguiente gráfica muestra la evolución del tamaño de la población a lo largo del tiempo. La curva crece desde el valor inicial $N(0) = 10$ y se aproxima asintóticamente a 100, que es la capacidad de carga del ambiente y el valor del límite calculado simbólicamente:
+
+```{r, echo=FALSE}
+## Función de R con los valores concretos de las constantes
+N <- function(t) K / (1 + A * exp(-r * t))
+
+## Gráfico de la evolución de la población
+curve(N, from = 0, to = 20, col = "darkblue", lwd = 2,
+      xlab = "Tiempo (t)", ylab = "Población N(t)",
+      main = "Crecimiento logístico de una población")
+
+## Línea horizontal en la capacidad de carga
+abline(h = K, col = "darkred", lty = 2, lwd = 1.5)
+
+## Leyenda
+legend("bottomright", legend = c("N(t) = K/(1 + A*exp(-r*t))", "Capacidad de carga K = 100"),
+       col = c("darkblue", "darkred"), lwd = c(2, 1.5), lty = c(1, 2), bty = "n")
+```
+
+---
+
+#### Decaimiento radiactivo {#subsec:limites-aplic-decaimiento}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.3                                           -->
+<!-- Decaimiento radiactivo		                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+En física, el decaimiento radiactivo describe cómo disminuye la cantidad de una sustancia radiactiva a lo largo del tiempo. El modelo es:
+$$
+  C(t) = C_0 e^{-\lambda t}
+$$
+
+donde $C(t)$ es la cantidad de sustancia en el instante $t$, $C_0$ es la cantidad inicial y $\lambda > 0$ es la constante de decaimiento, que depende del isótopo considerado. La pregunta de interés es: ¿qué sucede con la sustancia a largo plazo? ¿Se agota completamente o permanece una cantidad residual?
+
+El límite cuando $t \to \infty$ responde a esa pregunta. Al igual que en el ejemplo anterior, se asignan valores numéricos a las constantes $C_0$ y $\lambda$, y se construye la expresión simbólica solo con la variable $t$. Por ejemplo, con $C_0 = 100$ y $\lambda = 0.1$:
+
+```{r}
+## Constantes del modelo
+C0 <- 100
+lambda <- 0.1
+
+## Variable simbólica
+t <- ysym("t")
+
+## Límite de la cantidad de sustancia cuando t -> Inf
+Ryacas::lim(C0 * exp(-lambda*t), var = t, val = Inf)
+```
+
+El resultado es 0, lo que indica que la sustancia se agota completamente con el tiempo. Este resultado es coherente con el comportamiento físico del decaimiento radiactivo: la cantidad de sustancia disminuye exponencialmente y tiende a cero a medida que pasa el tiempo, aunque en la práctica el proceso puede tardar mucho tiempo en completarse.
+
+La siguiente gráfica muestra la evolución de la cantidad de sustancia a lo largo del tiempo. La curva desciende de forma exponencial desde el valor inicial $C_0 = 100$ y se aproxima asintóticamente a cero, que es el valor del límite calculado simbólicamente:
+
+```{r, echo=FALSE}
+## Función de R con los valores concretos de las constantes
+C <- function(t) C0 * exp(-lambda * t)
+
+## Gráfico de la evolución de la cantidad de sustancia
+curve(C, from = 0, to = 50, col = "darkblue", lwd = 2,
+      xlab = "Tiempo (t)", ylab = "Cantidad C(t)",
+      main = "Decaimiento radiactivo")
+
+## Línea horizontal en cero (valor del límite)
+abline(h = 0, col = "darkred", lty = 2, lwd = 1.5)
+
+## Leyenda
+legend("topright", legend = c("C(t) = C0 * exp(-lambda*t)", "Límite = 0"),
+       col = c("darkblue", "darkred"), lwd = c(2, 1.5), lty = c(1, 2), bty = "n")
+```
+
+
+---
+
+#### Concentración de un fármaco en el organismo {#subsec:limites-aplic-farmaco}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.4                                           -->
+<!-- Concentración de un fármaco en el organismo           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En farmacología, la concentración de un fármaco en el organismo después de una dosis intravenosa se modela habitualmente como:
+
+$$
+C(t) = C_0 e^{-kt}
+$$
+
+donde $C(t)$ es la concentración del fármaco en el instante $t$, $C_0$ es la concentración inicial y $k > 0$ es la constante de eliminación, que depende del fármaco y del paciente. La pregunta de interés es: ¿qué sucede con la concentración a largo plazo? ¿Se elimina completamente el fármaco del organismo?
+
+El límite cuando $t \to \infty$ responde a esa pregunta. Al igual que en los ejemplos anteriores, se asignan valores numéricos a las constantes $C_0$ y $k$, y se construye la expresión simbólica solo con la variable $t$. Por ejemplo, con $C_0 = 50$ y $k = 0.2$:
+
+```{r}
+## Constantes del modelo
+C0 <- 50
+k <- 0.2
+
+## Variable simbólica
+t <- ysym("t")
+
+## Límite de la concentración cuando t -> Inf
+Ryacas::lim(C0 * exp(-k*t), var = t, val = Inf)
+```
+
+El resultado es 0, lo que indica que la concentración tiende a cero a medida que pasa el tiempo. Este resultado es coherente con el comportamiento farmacocinético de muchos fármacos, que se eliminan del organismo de forma exponencial.
+
+La siguiente gráfica muestra la evolución de la concentración del fármaco a lo largo del tiempo. La curva desciende de forma exponencial desde el valor inicial $C_0 = 50$ y se aproxima asintóticamente a cero, que es el valor del límite calculado simbólicamente:
+
+```{r, echo=FALSE}
+## Función de R con los valores concretos de las constantes
+C <- function(t) C0 * exp(-k * t)
+
+## Gráfico de la evolución de la concentración
+curve(C, from = 0, to = 30, col = "darkblue", lwd = 2,
+      xlab = "Tiempo (t)", ylab = "Concentración C(t)",
+      main = "Concentración de un fármaco en el organismo")
+
+## Línea horizontal en cero (valor del límite)
+abline(h = 0, col = "darkred", lty = 2, lwd = 1.5)
+
+## Leyenda
+legend("topright", legend = c("C(t) = C0 * exp(-k*t)", "Límite = 0"),
+       col = c("darkblue", "darkred"), lwd = c(2, 1.5), lty = c(1, 2), bty = "n")
+```
+
+El tiempo que tarda la concentración en reducirse a la mitad se conoce como **vida media** del fármaco y se calcula a partir de la constante de eliminación. Para el modelo exponencial, la vida media es $t_{1/2} = \ln(2) / k$. Con $k = 0.2$, la vida media es aproximadamente $3.47$ unidades de tiempo.
+
+---
+
+### Advertencias y buenas prácticas {#sec:limites-adv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Advertencias y buenas prácticas    												             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A lo largo de este capítulo hemos utilizado dos enfoques complementarios para el cálculo de límites: el simbólico, con el paquete `Ryacas`, y el numérico, con funciones base de R. Cada uno tiene sus propias ventajas y limitaciones, y conviene tenerlas presentes para elegir el enfoque adecuado en cada situación y para interpretar correctamente los resultados.
+
+
+#### Sobre el cálculo simbólico con `Ryacas` {#subsec:limites-adv-simbolico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.1                                           -->
+<!-- Sobre el cálculo simbólico con `Ryacas`               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete `Ryacas` requiere que la función se exprese como un objeto simbólico, no como una función de R. Esto implica que todas las variables y constantes que aparecen en la expresión deben declararse previamente con `ysym()`. Si alguna letra no se declara, R intenta buscarla como un objeto numérico en el entorno y devuelve un error del tipo `objeto 'K' no encontrado`. Por eso, antes de calcular un límite con `Ryacas::lim()`, conviene revisar que todas las letras de la expresión estén declaradas como variables simbólicas.
+
+Sin embargo, declarar demasiadas variables simbólicas también puede ser contraproducente. Cuando la expresión contiene varias constantes simbólicas además de la variable independiente, el motor *yacas* puede alcanzar su profundidad máxima de evaluación y devolver un error del tipo `Max evaluation stack depth reached`. Esto ocurre, por ejemplo, al calcular el límite de $K/(1 + A e^{-rt})$ cuando $t \to \infty$ con $K$, $A$ y $r$ como variables simbólicas. En estos casos, la solución práctica es asignar valores numéricos a las constantes antes de construir la expresión simbólica, de modo que el motor solo tenga que resolver el límite con la variable independiente.
+
+Otra limitación de `Ryacas` es que no siempre devuelve el resultado en la forma más legible. En ocasiones, el resultado aparece como una expresión simbólica que requiere simplificación adicional. Para obtener una representación más clara, se puede aplicar `yac_str()` o `simplify()`, que transforman el objeto `yac_symbol` en una cadena de texto o simplifican la expresión.
+
+---
+
+#### Sobre el cálculo numérico {#subsec:limites-adv-numerico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7.2                                           -->
+<!-- Sobre el cálculo numérico                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El cálculo numérico no prueba que el límite exista: solo sugiere hacia dónde se aproxima. Para valores de $h$ muy grandes, los resultados no reflejan el comportamiento local de la función; para valores de $h$ muy pequeños, los errores de redondeo de la aritmética de punto flotante pueden hacer que los valores sean poco fiables. Conviene usar valores de $h$ entre $10^{-3}$ y $10^{-6}$, y siempre comparar con el resultado simbólico cuando esté disponible.
+
+Cuando el límite es al infinito, la estrategia es análoga: se evalúa la función en valores cada vez más grandes de la variable y se observa hacia dónde se aproxima el resultado. Al igual que en el caso anterior, conviene usar valores moderadamente grandes (por ejemplo, $10, 100, 1000, 10000$) y no valores extremos que puedan introducir errores de redondeo.
+
+En todos los casos, el cálculo numérico debe interpretarse como una **aproximación**, no como una prueba. Su valor principal es didáctico: permite visualizar la convergencia y confirmar resultados obtenidos simbólicamente.
+
+<!-- --- -->
+
+<!-- # Resumen {#sec:limites-resumen} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Resumen    												  								                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- En esta primera parte del capítulo hemos presentado las principales herramientas que R ofrece para el cálculo de límites, organizadas en dos enfoques complementarios: el simbólico, con el paquete `Ryacas`, y el numérico, con funciones base de R. -->
+
+<!-- En cuanto al cálculo simbólico, hemos aprendido a crear variables simbólicas con `ysym()` y a calcular límites con `Ryacas::lim()`, especificando la expresión, la variable, el valor al que tiende y, opcionalmente, la dirección de aproximación mediante los argumentos `from_left` y `from_right`. Hemos visto cómo calcular límites finitos, límites laterales, límites infinitos y límites al infinito, y cómo identificar asíntotas verticales y horizontales a partir de los resultados. También hemos analizado formas indeterminadas como $0/0$, $\infty/\infty$ y $1^\infty$, que `Ryacas::lim()` resuelve aplicando internamente las reglas algebraicas y la regla de L'Hôpital cuando es necesario. -->
+
+<!-- En cuanto al cálculo numérico, hemos visto que no existe un paquete especializado en R que calcule límites numéricos aceptando funciones de R, por lo que las aproximaciones se construyen con funciones base. La estrategia consiste en evaluar la función en puntos de la forma $a \pm h$ para valores de $h$ decrecientes, o en valores cada vez más grandes de la variable cuando el límite es al infinito, y observar hacia dónde se aproximan los resultados. Este enfoque es útil para verificar resultados simbólicos y para trabajar con funciones que no tienen una expresión simbólica accesible. -->
+
+<!-- Hemos aplicado estas herramientas a la verificación de la continuidad de una función en un punto, distinguiendo entre discontinuidades evitables, inevitables de salto finito e inevitables de salto infinito. También hemos presentado cuatro aplicaciones de los límites en distintas áreas de la ciencia: el comportamiento a largo plazo del precio de un bien en economía, el crecimiento de una población con capacidad de carga en biología, el decaimiento radiactivo en física y la concentración de un fármaco en farmacología. En todos los casos, el cálculo simbólico con `Ryacas::lim()` permitió obtener el valor exacto del límite y, con él, la respuesta a la pregunta planteada. -->
+
+Con estas herramientas, el lector está preparado para abordar la siguiente parte del capítulo, dedicada al cálculo diferencial, donde la derivada se define como un límite y donde los conceptos de continuidad y aproximación juegan un papel central.
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

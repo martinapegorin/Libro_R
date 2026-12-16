@@ -1,0 +1,20 @@
+# Preface {.unnumbered}
+
+¡Bienvenido a este manual Introductorio a R! 
+
+Este libro ha sido diseñado como una guía práctica para estudiantes que desean introducirse en el mundo de la inferencia estadística utilizando el lenguaje de programación R. 
+
+A lo largo de estas páginas, combinamos conceptos teóricos fundamentales con bloques de código totalmente reproducibles. Nuestro objetivo es que el lector no solo comprenda la matemática detrás de los modelos, sino que también adquiera las herramientas computacionales para aplicarlos a sus propios datos.
+
+No te preocupes si no tienes experiencia previa: **comenzaremos desde lo más básico, enseñándote cómo descargar e instalar el software, así como a realizar tus primeras operaciones fundamentales**, para luego avanzar paso a paso hacia herramientas analíticas más complejas.
+
+A lo largo de estas páginas, combinamos conceptos teóricos con bloques de código totalmente reproducibles. En este manual exploraremos los siguientes temas:
+
+- **Primeros pasos y operaciones:** Cómo descargar R y realizar cálculos básicos para familiarizarte con el entorno de trabajo.
+- **Conceptos básicos y distribuciones:** Un recorrido por los modelos continuos más importantes, como la distribución Normal, t de Student, Chi-cuadrado y F de Snedecor, incluyendo sus representaciones gráficas.
+- **Inferencia Estadística:** Construcción de intervalos de confianza y ejecución de pruebas de hipótesis para una y dos poblaciones.
+- **Modelos Lineales (MLG):** Desde el ajuste de regresiones lineales simples hasta el Análisis de Varianza (ANOVA) y el diagnóstico de residuos.
+- **Métodos No Paramétricos:** Alternativas robustas como Wilcoxon, Kruskal-Wallis y pruebas de Chi-cuadrado para análisis de frecuencias.
+- **Comunicación de Resultados:** Uso de librerías modernas (`stargazer`, `modelsummary`, `broom`) para exportar tablas con calidad académica.
+
+Esperamos que este manual se convierta en una herramienta de consulta frecuente para tu aprendizaje y tu trabajo diario con datos. ¡Comencemos!

@@ -1,0 +1,7 @@
+---
+title: "Gráficos en R"
+---
+
+{{< include C5_P1-graficos_basicos.qmd >}}
+
+{{< include C5_P2-graficos_ggplot2.qmd >}}

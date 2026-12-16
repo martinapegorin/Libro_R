@@ -1,0 +1,472 @@
+## Reestructuración de tablas con tidyr
+
+```{r setup-C4P3, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+library(tibble)
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:eficiente-intro3}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción            								                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En las partes anteriores hemos aprendido a filtrar, seleccionar, transformar, agrupar, resumir y combinar tablas. Todas esas operaciones actúan sobre la estructura de la tabla tal como viene: conservan sus columnas, o añaden nuevas, o combinan filas de varias fuentes. Sin embargo, hay una operación distinta que resulta fundamental en el análisis de datos y que todavía no hemos abordado: **cambiar la forma de la tabla**, es decir, reorganizar sus filas y columnas sin alterar la información que contienen.
+
+Este tipo de reestructuración es necesario porque los datos no siempre vienen en el formato que los análisis requieren. Un archivo exportado de una hoja de cálculo puede tener los años como columnas, mientras que `ggplot2` necesita los años como una variable más. Un modelo estadístico puede requerir una fila por observación, mientras que los datos originales tienen una fila por sujeto y varias mediciones en columnas. Convertir entre estos formatos es una tarea tan frecuente como filtrar o agrupar, y para ello el tidyverse proporciona el paquete **tidyr**.
+
+tidyr se organiza en torno a dos funciones principales, `pivot_longer()` y `pivot_wider()`, que convierten entre los dos formatos básicos de una tabla según los principios de tidy data. A ellas se suman `separate()` y `unite()`, que dividen o combinan columnas. En esta parte estudiaremos las cuatro.
+
+---
+
+### `pivot_longer()` y` pivot_wider()` {#sec:eficiente-pivot}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- `pivot_longer()` y` pivot_wider()`				                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+#### Formato ancho y formato largo {#subsec:eficiente-pivot-formato}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.1                                         -->
+<!-- Formato ancho y formato largo			  			 		       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de presentar las funciones, conviene precisar qué entendemos por **formato ancho** y **formato largo**, porque son los dos extremos entre los que se mueve cualquier reestructuración.
+
+En el **formato ancho**, cada variable tiene su propia columna, y una misma unidad de observación ocupa una sola fila. Por ejemplo, si se mide el consumo de energía y de agua de tres viviendas, el formato ancho tendría una columna `energia`, una columna `agua`, y una fila por vivienda:
+
+```
+id   energia   agua
+1      100       50
+2      200      100
+3      300      150
+```
+
+En el **formato largo**, los valores de varias variables se apilan en una sola columna, y se añade una columna adicional que indica a qué variable pertenece cada valor. La misma información del ejemplo anterior, en formato largo, tendría una fila por vivienda y recurso:
+
+```
+id   recurso   consumo
+1    energia     100
+1    agua         50
+2    energia     200
+2    agua        100
+3    energia     300
+3    agua        150
+```
+
+Según los principios de tidy data, el **formato largo es el formato tidy**: cada variable (identificador, recurso, consumo) tiene su propia columna, y cada observación (la medición de un recurso en una vivienda) tiene su propia fila. Por eso, la mayoría de las funciones del tidyverse, y en particular las de `ggplot2`, esperan datos en formato largo. Sin embargo, los datos suelen venir en formato ancho, porque así es como resultan más legibles en una hoja de cálculo. Convertir de uno a otro es, por tanto, una operación cotidiana.
+
+---
+
+#### `pivot_longer()`  {#subsec:eficiente-pivot-pivotlonger}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.2                                         -->
+<!-- `pivot_longer()`          			  			               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+`pivot_longer()` convierte una tabla de formato ancho a formato largo. Su sintaxis es:
+
+`pivot_longer(data, cols, names_to = "name", values_to = "value", ...)`
+
+donde:
+- `data` : la tibble de entrada.
+- `cols` : las columnas que se van a apilar. Puede especificarse por nombre, por posición, o mediante helpers como `starts_with()`, `where()`, etc.
+- `names_to` : el nombre de la nueva columna que contendrá los nombres de las columnas apiladas.
+- `values_to` : el nombre de la nueva columna que contendrá los valores.
+- `...` : argumentos adicionales, como `names_prefix`, `values_drop_na`, etc.
+
+Para ilustrar su uso, consideremos una tibble en formato ancho que registra el consumo de dos recursos en tres viviendas:
+
+```{r}
+library(tidyr)
+
+## Tabla en formato ancho
+ancho <- tibble(
+  id = 1:3,
+  energia = c(100, 200, 300),
+  agua = c(50, 100, 150)
+  )
+ancho
+```
+
+La conversión a formato largo apila las columnas `energia` y `agua` en una única columna `consumo`, y crea una nueva columna `recurso` que indica a qué variable corresponde cada valor:
+
+```{r}
+## Convertir a formato largo
+ancho %>% pivot_longer(
+  cols = c(energia, agua),
+  names_to = "recurso",
+  values_to = "consumo"
+)
+```
+
+El resultado tiene el doble de filas que la tabla original, porque cada fila de la tabla ancha se ha desdoblado en dos: una por cada recurso. Las columnas que no se apilan (`id`) se repiten en cada fila del grupo correspondiente.
+
+El argumento `cols` acepta helpers de selección, lo que resulta cómodo cuando hay muchas columnas que apilar. Por ejemplo, si las columnas a apilar fueran todas las numéricas excepto `id`, se podría escribir `cols = -id` o `cols = where(is.numeric)`. El argumento `names_prefix` permite eliminar un prefijo común de los nombres de las columnas antes de apilarlas; `values_drop_na` permite eliminar las filas cuyo valor sea `NA`; y `names_sep` o `names_pattern` permiten separar los nombres de las columnas en varias columnas cuando estos contienen más de una variable (por ejemplo, `"consumo_2022"` y `"consumo_2023"`).
+
+---
+
+#### `pivot_wider()`  {#subsec:eficiente-pivot-pivotwider}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.3                                         -->
+<!-- `pivot_wider()`          			  			               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`pivot_wider()` realiza la operación inversa: convierte una tabla de formato largo a formato ancho. Su sintaxis es:
+
+`pivot_wider(data, names_from = name, values_from = value, ...)`
+
+donde:
+
+- `data` : la tibble de entrada.
+- `names_from` : la columna cuyos valores se convertirán en nombres de columnas.
+- `values_from` : la columna cuyos valores se distribuirán en las nuevas columnas.
+- `...` : argumentos adicionales, como `values_fill`, `names_prefix`, etc.
+
+Para ilustrar su uso, partimos de una tibble en formato largo con la misma información que la del ejemplo anterior:
+
+```{r}
+## Tabla en formato largo
+largo <- tibble(
+  id = c(1, 1, 2, 2, 3, 3),
+  recurso = c("energia", "agua", "energia", "agua", "energia", "agua"),
+  consumo = c(100, 50, 200, 100, 300, 150)
+)
+largo
+```
+
+La conversión a formato ancho toma los valores de la columna `recurso` como nombres de las nuevas columnas, y los valores de `consumo` como su contenido:
+
+```{r}
+## Convertir a formato ancho
+largo %>% pivot_wider(names_from = recurso, values_from = consumo)
+```
+
+El resultado tiene una fila por cada valor único de `id` y una columna por cada valor único de `recurso`. Las columnas que no se mencionan en `names_from` ni en `values_from` (`id`) se conservan como columnas identificadoras, y sus valores únicos determinan las filas del resultado.
+
+El argumento `values_fill` permite especificar qué valor usar cuando una combinación de `names_from` y las columnas identificadoras no existe en los datos originales. Por defecto se usa `NA`, pero puede ser conveniente reemplazarlo por cero o por otro valor.
+
+---
+
+####  Relación con `reshape()` de R base {#subsec:eficiente-pivot-relacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.4                                         -->
+<!-- Relación con `reshape()` de R base          			  	 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de la aparición de tidyr, la conversión entre formato ancho y largo se realizaba con la función `reshape()` de R base, que ya estudiamos en el capítulo de estructuras de datos. `reshape()` cumple la misma función que `pivot_longer()` y `pivot_wider()`, pero su sintaxis es más compleja y menos intuitiva: requiere especificar argumentos como `varying`, `v.names`, `timevar`, `times` e `idvar`, y su comportamiento no siempre es predecible cuando los datos tienen estructuras irregulares.
+
+Las funciones de tidyr son preferibles por tres razones. En primer lugar, su sintaxis es más clara: los nombres de los argumentos (`names_to`, `values_to`, `names_from`, `values_from`) describen directamente lo que hace cada uno. En segundo lugar, manejan de forma automática casos que `reshape()` no resuelve bien, como cuando los nombres de las columnas contienen más de una variable o cuando hay valores faltantes. En tercer lugar, se integran de forma natural con el resto del tidyverse, por lo que pueden encadenarse con los verbos de dplyr mediante el operador pipe. Por todo ello, en el resto del libro usaremos `pivot_longer()` y `pivot_wider()` en lugar de `reshape()`.
+
+---
+
+### `separate()` y` unite()` {#sec:eficiente-separate}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- `separate()` y` unite()`				                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las funciones de pivote estudiadas en la sección anterior reorganizan la tabla moviendo valores entre filas y columnas. Hay, sin embargo, otra forma frecuente de reestructuración que no implica mover valores de una dimensión a otra, sino **dividir una columna en varias** o **combinar varias columnas en una**. Estos dos casos aparecen con frecuencia en datos provenientes de fuentes externas: una columna que contiene fecha y hora juntas, una columna que contiene nombre y apellido separados por un espacio, o la necesidad de construir una clave única a partir de varias columnas. Para cubrirlos, tidyr proporciona las funciones `separate()` y `unite()`.
+
+
+#### `separate()`  {#subsec:eficiente-separate-separate}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.1                                         -->
+<!-- `separate()`          			  			                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`separate()` divide una columna en varias, utilizando un separador o una posición fija como criterio de división. Su sintaxis es:
+
+`separate(data, col, into, sep = "[^[:alnum:]]+", remove = TRUE, ...)`
+
+donde:
+
+- `data` : la tibble de entrada.
+- `col` : la columna que se quiere dividir.
+- `into` : un vector de caracteres con los nombres de las nuevas columnas.
+- `sep` : el separador que se utiliza para dividir. Puede ser una cadena de texto, una expresión regular, o un vector de posiciones numéricas.
+- `remove` : si es `TRUE` (valor por defecto), elimina la columna original después de dividirla.
+- `...` : argumentos adicionales, como `extra` (qué hacer si hay más partes que nombres en `into`) o `fill` (qué hacer si hay menos).
+
+Para ilustrar su uso, consideremos una tibble con una columna que contiene el nombre completo de varias personas, separado por un espacio:
+
+```{r}
+## Tibble con una columna que combina nombre y apellido
+personas <- tibble(nombre_completo = c("Ana García", "Luis Pérez", "María López"))
+personas
+
+## Separar en dos columnas
+personas %>% separate(nombre_completo, into = c("nombre", "apellido"), sep = " ")
+```
+
+El resultado tiene dos columnas nuevas, `nombre` y `apellido`, y la columna original ha desaparecido. Si se quiere conservar la columna original, se especifica `remove = FALSE`.
+
+El argumento `sep` también admite un vector de posiciones numéricas, lo que permite dividir la columna en puntos fijos. Por ejemplo, para separar un código de la forma `"ABC123"` en una parte alfabética y otra numérica:
+
+```{r}
+## Tibble con un código de longitud fija
+codigos <- tibble(codigo = c("ABC123", "DEF456", "GHI789"))
+codigos
+
+## Separar en dos columnas usando posiciones fijas
+codigos %>% separate(codigo, into = c("letras", "numeros"), sep = 3)
+```
+
+En este caso, `sep = 3` indica que la división debe realizarse después del tercer carácter. El resultado tiene una columna `letras` con los tres primeros caracteres y una columna `numeros` con los restantes.
+
+---
+
+#### `unite()`  {#subsec:eficiente-separate-unite}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.2                                         -->
+<!-- `unite()`          			  			  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`unite()` realiza la operación inversa: combina varias columnas en una sola, uniéndolas con un separador. Su sintaxis es:
+
+`unite(data, col, ..., sep = "_", remove = TRUE)`
+
+donde:
+
+- `data` : la tibble de entrada.
+- `col` : el nombre de la nueva columna que se va a crear.
+- `...` : las columnas que se van a combinar.
+- `sep` : el separador que se coloca entre los valores. Por defecto es `"_"`.
+- `remove` : si es `TRUE` (valor por defecto), elimina las columnas originales después de combinarlas.
+
+Para ilustrar su uso, consideremos una tibble con columnas separadas de nombre y apellido, y queramos construir una única columna con el nombre completo:
+
+```{r}
+## Tibble con columnas separadas
+personas_sep <- tibble(nombre = c("Ana", "Luis"), apellido = c("García", "Pérez"))
+personas_sep
+
+## Combinar en una sola columna
+personas_sep %>% unite("nombre_completo", nombre, apellido, sep = " ")
+```
+
+El resultado tiene una sola columna, `nombre_completo`, con el nombre y el apellido separados por un espacio. La elección del separador es importante: debe ser un carácter que no aparezca dentro de los valores que se están uniendo, para evitar ambigüedades en futuras separaciones.
+
+Un uso habitual de `unite()` es la construcción de **claves compuestas**, es decir, identificadores únicos formados a partir de varias columnas. Por ejemplo, si se quiere identificar de forma única cada combinación de producto y año, se puede crear una columna que combine ambas:
+
+```{r}
+## Construir una clave compuesta a partir de producto y año
+ventas_clave <- tibble(
+  producto = c("A", "A", "B", "B"),
+  anio = c(2022, 2023, 2022, 2023)
+)
+
+ventas_clave %>% unite("clave", producto, anio, sep = "_")
+```
+
+El resultado es una columna `clave` con valores como `"A_2022"` y `"B_2023"`, que identifican de forma única cada combinación. Este tipo de claves es útil cuando se necesita emparejar tablas por varias columnas a la vez.
+
+---
+
+#### Aplicaciones típicas  {#subsec:eficiente-separate-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.3                                         -->
+<!-- `Aplicaciones típicas          			  			         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Tanto `separate()` como `unite()` aparecen con frecuencia en el proceso de limpieza de datos. Algunos casos típicos son:
+
+- Separar una columna de fecha y hora (`"2023-05-15 14:30"`) en dos columnas, una con la fecha y otra con la hora.
+- Separar una columna de nombre completo en nombre y apellidos.
+- Separar un código con estructura fija (por ejemplo, `"AR-BA-2023"`) en sus componentes (país, provincia, año).
+- Combinar varias columnas de año, mes y día en una sola columna de fecha.
+- Construir claves compuestas para unir tablas por varias columnas.
+
+Estas operaciones son especialmente útiles cuando los datos provienen de hojas de cálculo donde se ha optado por concentrar información en una sola columna por comodidad de edición, o de sistemas que exportan los registros con códigos concatenados.
+
+<br>
+
+###### Relación con otras funciones {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Relación con otras funciones   -->
+<!-- %%%%%%%%%%%%%% -->
+
+`separate()` y `unite()` complementan a `pivot_longer()` y `pivot_wider()`: mientras los pivotes mueven valores entre filas y columnas, `separate()` y `unite()` modifican la composición interna de las columnas. En conjunto, las cuatro funciones cubren la mayor parte de las necesidades de reestructuración de tablas en el análisis de datos.
+
+---
+
+### Operaciones fila por fila {#sec:eficiente-separate-operaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Operaciones fila por fila`				                               	       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A lo largo de este capítulo hemos comprobado que la mayoría de los verbos de dplyr operan de forma **vectorizada**: una expresión como `unidades * precio` se evalúa simultáneamente para todas las filas de la tibble, sin necesidad de recorrerlas una por una. Esta es una de las grandes ventajas del tidyverse frente a los bucles explícitos, porque el código es más conciso y más rápido.
+
+Sin embargo, hay situaciones en las que la vectorización por columnas no es suficiente. Supongamos que se quiere calcular, para cada fila, el mínimo o el máximo entre varias columnas. Una expresión como `min(a, b, c)` devuelve un único valor: el mínimo de todos los elementos de las tres columnas juntas, no el mínimo de cada fila. Lo mismo ocurre si se quiere calcular la media de varias columnas por fila, o aplicar una función que no está vectorizada a los valores de cada fila. Para estos casos, dplyr proporciona la función `rowwise()`, que fuerza a los verbos posteriores a operar **fila por fila**.
+
+---
+
+
+#### `rowwise()` {#subsec:eficiente-separate-operaciones-rowwise}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- ``rowwise()`    			  			                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`rowwise()` agrupa la tibble por filas individuales, de modo que cualquier operación posterior de `mutate()` o `summarise()` se evalúa por separado para cada fila. Su sintaxis es:
+
+`rowwise(data, ...)`
+
+donde `data` es la tibble de entrada y `...` son columnas adicionales que se quieran conservar como identificadoras (opcional).
+
+Para ilustrar su uso, consideremos una tibble con tres columnas numéricas y queremos calcular, para cada fila, el mínimo y el máximo entre los tres valores:
+
+```{r}
+## Tibble con tres columnas numéricas
+datos <- tibble(
+  a = c(1, 4, 7),
+  b = c(2, 5, 8),
+  c = c(3, 6, 9)
+)
+datos
+
+## Calcular mínimo y máximo por fila
+datos %>%
+  rowwise() %>%
+  mutate(minimo = min(c(a, b, c)),
+         maximo = max(c(a, b, c)))
+```
+
+Sin `rowwise()`, la expresión `min(c(a, b, c))` se evaluaría una sola vez, sobre el conjunto completo de las tres columnas, y devolvería un único valor (`1`) que se reciclaría en todas las filas. Con `rowwise()`, en cambio, la expresión se evalúa para cada fila, y el resultado es un valor distinto por fila.
+
+`rowwise()` también resulta útil cuando se quiere aplicar una función que no está vectorizada a los valores de cada fila. Por ejemplo, si se quiere calcular el coeficiente de variación (desviación estándar dividida por la media) de tres columnas por fila:
+
+```{r}
+## Coeficiente de variación por fila
+datos %>%
+  rowwise() %>%
+  mutate(cv = sd(c(a, b, c)) / mean(c(a, b, c)))
+```
+
+En este caso, tanto `sd()` como `mean()` se aplican a los tres valores de cada fila, porque `rowwise()` ha convertido la tibble en una colección de filas individuales.
+
+---
+
+#### Interacción con `summarise()` {#subsec:eficiente-separate-operaciones-interaccion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- Interacción con `summarise()`	                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`rowwise()` no solo afecta a `mutate()`; también afecta a `summarise()`. Cuando la tibble está agrupada por filas, `summarise()` produce una fila de resumen por cada fila de la tibble original. Esto es útil cuando se quiere calcular un resumen por fila y quedarse solo con las columnas resultantes:
+
+```{r}
+## Resumen por fila con summarise()
+datos %>%
+  rowwise() %>%
+  summarise(promedio = mean(c(a, b, c)))
+```
+
+El resultado es una tibble con una fila por cada fila original y una única columna `promedio`. Si se quieren conservar las columnas originales, se usa `mutate()` en lugar de `summarise()`.
+
+---
+
+#### Desagrupación después de `rowwise()` {#subsec:eficiente-separate-operaciones-desagrupacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.3                                         -->
+<!-- Desagrupación después de `rowwise()`                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Al igual que `group_by()`, `rowwise()` deja la tibble en un estado especial que afecta a los verbos posteriores. Es importante **deshacer** ese estado cuando ya no se necesita el comportamiento fila por fila, para evitar que operaciones posteriores se apliquen de forma no deseada. La función `ungroup()` elimina tanto la agrupación por grupos como la agrupación por filas.
+
+```{r}
+## Desagrupar después de rowwise()
+datos %>%
+  rowwise() %>%
+  mutate(minimo = min(c(a, b, c))) %>%
+  ungroup()
+```
+
+Es una buena práctica desagrupar después de cada bloque de `rowwise()`, del mismo modo que se hace después de cada bloque de `group_by()`.
+
+
+
+---
+
+#### Cuándo usar `rowwise()` {#subsec:eficiente-separate-operaciones-cuando}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.4                                         -->
+<!-- Cuándo usar `rowwise()`                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`rowwise()` debe usarse con moderación, porque **rompe la vectorización** y, en consecuencia, es más lento que las operaciones vectorizadas. Siempre que sea posible, conviene buscar una alternativa vectorizada. Por ejemplo, el mínimo por fila se puede calcular con `pmin(a, b, c)` sin necesidad de `rowwise()`:
+
+```{r}
+## Alternativa vectorizada para el mínimo por fila
+datos %>% mutate(minimo = pmin(a, b, c))
+```
+
+`pmin()` y `pmax()` son las versiones vectorizadas de `min()` y `max()`: devuelven, respectivamente, el mínimo y el máximo **elemento a elemento** entre dos o más vectores. Para el mínimo y el máximo por fila, son la opción preferida.
+
+`rowwise()` queda reservado para los casos en los que no existe una alternativa vectorizada, como el coeficiente de variación por fila, o cuando se aplica una función que no está vectorizada y no se puede reescribir fácilmente. En esos casos, es la herramienta adecuada.
+
+<!-- --- -->
+
+<!-- # Resumen del capítulo {#sec:eficiente-separate-resumen} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Resumen del capítulo`				                               	           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- En este capítulo hemos introducido el ecosistema tidyverse y nos hemos centrado en dplyr y tidyr para la manipulación y reestructuración de datos. Los puntos principales son los siguientes: -->
+
+<!-- - El tidyverse es un conjunto de paquetes con una filosofía común, basada en los principios de tidy data: cada variable ocupa una columna, cada observación una fila y cada unidad de observación una tabla. -->
+<!-- - Las tibbles son la estructura de datos del tidyverse. Se diferencian de los data frames clásicos en su impresión compacta, la ausencia de nombres de fila, la no conversión automática de cadenas a factores y el reciclaje estricto. -->
+<!-- - El operador pipe (`%>%` o `|>`) permite encadenar operaciones y hace el código más legible, porque se lee en el mismo orden en que se ejecutan las transformaciones. -->
+<!-- - dplyr proporciona verbos para filtrar filas (`filter`), seleccionar columnas (`select`), renombrar columnas (`rename`), crear o modificar columnas (`mutate`), ordenar filas (`arrange`), eliminar duplicados (`distinct`), extraer una columna como vector (`pull`) y seleccionar filas por posición o criterio (`slice_*`). -->
+<!-- - Las operaciones de agrupación y resumen se realizan con `group_by()` y `summarise()`, y pueden aplicarse a múltiples columnas simultáneamente con `across()`. -->
+<!-- - Los condicionales vectorizados se escriben con `if_else()` y `case_when()`, que son más estrictos que `ifelse()` y permiten manejar de forma explícita los valores faltantes. -->
+<!-- - Los valores faltantes se manejan con `drop_na()`, `replace_na()` y `fill()`. -->
+<!-- - Las funciones acumulativas (`cumsum`, `cumprod`, `cummean`, `cummax`, `cummin`) y de desplazamiento (`lag`, `lead`) son útiles en el análisis de series temporales y de datos ordenados. -->
+<!-- - Los joins (`inner_join`, `left_join`, `right_join`, `full_join`, `semi_join`, `anti_join`) permiten combinar tablas a partir de una o varias claves, con distintas variantes según qué filas se conservan. -->
+<!-- - `bind_rows()` y `bind_cols()` apilan o pegan tablas sin necesidad de una clave común, aunque `bind_cols()` debe usarse con precaución porque empareja por posición. -->
+<!-- - tidyr permite convertir entre formato ancho y largo con `pivot_longer()` y `pivot_wider()`, y dividir o combinar columnas con `separate()` y `unite()`. -->
+<!-- - `rowwise()` permite operar fila por fila cuando la vectorización por columnas no es adecuada, aunque debe usarse con moderación porque rompe la vectorización. -->
+
+<!-- Con estas herramientas, el lector dispone de un conjunto coherente y expresivo para manipular datos de forma eficiente. En el próximo capítulo se estudiará la visualización de datos con ggplot2, que se apoya directamente en las estructuras y convenciones del tidyverse. -->
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

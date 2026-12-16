@@ -1,0 +1,2880 @@
+## Cálculo integral con R
+
+```{r setup-CXP3, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:integral-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La integral es una de las dos operaciones fundamentales del cálculo, junto con la derivada. Mientras que la derivada mide la razón de cambio instantánea de una función, la integral mide la **acumulación** de una cantidad a lo largo de un intervalo. Las integrales aparecen en disciplinas tan diversas como la física (trabajo, centro de masa), la probabilidad (valor esperado, varianza), la economía (excedentes, valor presente), la biología (área bajo curvas de crecimiento) y la ingeniería (volúmenes, longitudes de arco). La relación entre ambas operaciones se establece mediante el **Teorema Fundamental del Cálculo**, que conecta la derivación y la integración como procesos inversos.
+
+En esta tercera parte del capítulo exploraremos cómo R puede utilizarse para el cálculo integral. Veremos primero la **integración simbólica**, que devuelve expresiones exactas para las primitivas cuando es posible encontrarlas; luego la **integración numérica**, que aproxima el valor de la integral cuando no existe una primitiva elemental o cuando la función solo está disponible a través de datos; después presentaremos **aplicaciones** en distintas áreas de la ciencia; y cerraremos con las **advertencias y buenas prácticas** más importantes.
+
+
+#### Una advertencia sobre los paquetes de integración simbólica {#subsec:integral-intro-advertencia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1.1                                           -->
+<!-- Una advertencia sobre los paquetes de integración simbólica -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de comenzar, conviene aclarar una limitación importante de los paquetes de integración simbólica en R. A diferencia de lo que ocurre con la derivación simbólica, donde el paquete `Deriv` acepta funciones de R definidas con `function(x) ...`, los paquetes de integración simbólica disponibles tienen restricciones en cuanto al tipo de objeto que aceptan:
+
+- **`mosaicCalc::antiD()`** trabaja con **fórmulas de R** (notación `~`), lo que resulta muy natural para quienes ya conocen la sintaxis de fórmulas en R. Acepta tanto expresiones como funciones dentro de la fórmula.
+
+- **`symbolic::integrate()`** requiere que la función se convierta previamente a un objeto simbólico con `as_symbolic()`. Trabaja con funciones de R, pero el flujo es menos directo que con `mosaicCalc`.
+
+- **`calculus::integral()`** está diseñada principalmente para **integración numérica**, no simbólica. Requiere que la función se exprese como `expression` o como cadena de caracteres, y no acepta funciones de R directamente para integración simbólica.
+
+Ninguno de estos paquetes es tan cómodo como `Deriv` para derivación simbólica, porque la integración simbólica es un problema matemáticamente más complejo: no todas las funciones elementales tienen primitivas que puedan expresarse en términos de funciones elementales. Por esa razón, en esta parte del capítulo trabajaremos con los paquetes disponibles aceptando sus limitaciones, y complementaremos la integración simbólica con la integración numérica, que sí acepta funciones de R sin restricciones.
+
+---
+
+### Integración simbólica {#sec:integral-simbolica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Integración simbólica                                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La integración simbólica (o antidiferenciación) consiste en encontrar una función primitiva $F(x)$ tal que $F'(x) = f(x)$, es decir, calcular la integral indefinida $\int f(x) \, dx$. También permite calcular integrales definidas $\int_a^b f(x) \, dx$ evaluando la primitiva en los extremos y restando. A diferencia de la derivación simbólica, que siempre puede aplicarse mediante reglas algebraicas, la integración simbólica no siempre es posible: existen funciones cuyas primitivas no pueden expresarse en términos de funciones elementales.
+
+#### Integración simbólica con el paquete `mosaicCalc` {#subsec:integral-simbolica-mosaiccalc}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1                                           -->
+<!-- Integración simbólica con el paquete mosaicCalc       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`mosaicCalc`** forma parte del ecosistema MOSAIC para la enseñanza del cálculo. Proporciona la función `antiD()` para encontrar primitivas de forma simbólica o numérica. Su principal ventaja es que trabaja con fórmulas de R (notación `~`), lo que resulta muy intuitivo.
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+install.packages("mosaicCalc")
+library(mosaicCalc)
+```
+
+```{r, echo=FALSE}
+library(mosaicCalc)
+```
+
+<br>
+
+##### La función `antiD()` y sus argumentos principales {#subsubsec:integral-simbolica-mosaiccalc-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1.1                  -->
+<!-- La función antiD() y sus argumentos principales -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `antiD()` tiene la siguiente estructura básica:
+
+`antiD(f ~ x, ..., C = 0)`
+
+donde:
+
+- `f` : la expresión de la función a integrar, escrita como una fórmula con `~`. Puede ser una expresión en términos de `x` (por ejemplo, `x^2 ~ x`) o una función de R aplicada a `x` (por ejemplo, `f(x) ~ x`).
+- `x` : la variable de integración.
+- `...` : permite pasar parámetros adicionales que se mantienen fijos durante la integración.
+- `C` : la constante de integración, que por defecto es 0.
+
+El resultado es una **función de R** que puede evaluarse en cualquier punto. Si la integración simbólica es posible, la función devuelve la primitiva exacta; si no, recurre a una aproximación numérica.
+
+<br>
+
+##### Integral indefinida (primitiva) {#subsubsec:integral-simbolica-mosaiccalc-primitiva}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1.2                  -->
+<!-- Integral indefinida (primitiva) -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = x^2$. Su integral indefinida es la familia de funciones cuya derivada es $x^2$, es decir:
+
+$$
+  \int x^2 \, dx = \frac{x^3}{3} + C
+$$
+
+donde $C$ es una constante arbitraria. `antiD()` devuelve una de esas primitivas, tomando $C = 0$ por defecto. El siguiente bloque calcula la primitiva y muestra el resultado:
+
+```{r}
+## Primitiva de x^2 (con C = 0)
+F <- antiD(x^2 ~ x)
+F
+```
+
+El objeto `F` es una función de R. Al evaluarla en un punto, devuelve el valor de la primitiva en ese punto. Por ejemplo, $F(2) = 2^3/3 = 8/3$:
+
+```{r}
+## Evaluamos la primitiva en x = 2
+F(2)
+
+## Mostramos el resultado como fracción exacta
+MASS::fractions(F(2))
+```
+
+>La función `MASS::fractions()` convierte el resultado decimal en una fracción exacta, lo que resulta útil en el aula para comparar con el cálculo analítico y evitar los errores de redondeo.
+
+<br>
+
+`antiD()` permite especificar el valor de la constante de integración mediante el argumento `C`. Esto es útil cuando se quiere trabajar con una primitiva particular, por ejemplo, aquella que pasa por un punto concreto. Si queremos la primitiva que pasa por el punto $(2, 5)$, es decir, aquella cuyo valor en $x = 2$ sea 5, necesitamos una $C$ tal que:
+
+$$
+F(2) + C = 5 \quad \Rightarrow \quad \frac{8}{3} + C = 5 \quad \Rightarrow \quad C = 5 - \frac{8}{3} = \frac{7}{3}
+$$
+
+Una vez calculado el valor de $C$, se lo pasamos a `antiD()` a través del argumento `C`. El siguiente bloque evalúa la primitiva con $C = 7/3$ y muestra el resultado como fracción:
+
+
+```{r}
+## Valor de la primitiva en 2 con C = 7/3
+F(2, C = 7/3)
+MASS::fractions(F(2, C = 7/3))
+```
+
+El resultado es $5$, como esperábamos: al especificar $C = 7/3$, se obtiene la primitiva que pasa por el punto $(2, 5)$. Este desplazamiento no cambia la derivada: tanto $x^3/3$ como $x^3/3 + 7/3$ tienen la misma derivada, $x^2$, porque la derivada de una constante es cero. Esa es precisamente la razón por la que la integral indefinida se escribe con la constante $C$: todas las primitivas de una función difieren en una constante aditiva.
+
+
+La siguiente gráfica muestra las dos primitivas, $F(x) = x^3/3$ y $F(x) = x^3/3 + 7/3$, para visualizar el desplazamiento vertical. El punto $(2, 5)$ pertenece a la segunda curva:
+
+```{r, echo=FALSE}
+## Definimos las dos primitivas
+F0 <- function(x) x^3/3
+F7 <- function(x) x^3/3 + 7/3
+
+## Gráfico comparativo
+curve(F0, from = -3, to = 3, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "F(x)",
+      main = expression(paste("Primitivas de ", f(x) == x^2)))
+curve(F7, from = -3, to = 3, col = "darkred", lwd = 2, lty = 2, add = TRUE)
+
+## Punto (2, 5)
+points(2, 5, col = "darkred", pch = 19, cex = 1.5)
+## Etiqueta (2, 5) justo arriba del punto
+h = 0.2
+text(2-h, 5+h, labels = "(2, 5)", pos = 3, col = "darkred", cex = 1.2)
+
+## Leyenda con expresiones matemáticas
+legend("topleft",
+       legend = c(expression(F(x) == x^3/3 ~~ (C == 0)),
+                  expression(F(x) == x^3/3 + 7/3 ~~ (C == 7/3))),
+       col = c("darkblue", "darkred"), lwd = 2, lty = c(1, 1), bty = "n")
+```
+
+
+<br>
+
+##### Integral definida {#subsubsec:integral-simbolica-mosaiccalc-definida}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1.3                  -->
+<!-- Integral definida -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La integral definida de una función $f(x)$ entre dos límites $a$ y $b$ se define como el área neta bajo la curva en ese intervalo. Su valor se obtiene evaluando cualquier primitiva $F(x)$ de $f$ en los extremos y restando:
+
+$$
+\int_a^b f(x) \, dx = F(b) - F(a)
+$$
+
+Este resultado es independiente de la constante de integración, porque al restar $F(b) - F(a)$ la constante $C$ se cancela. Por eso no importa qué primitiva se use.
+
+Retomemos la primitiva $F(x) = x^3/3$ calculada en la subsección anterior. Calculemos la integral definida de $f(x) = x^2$ entre $x = 0$ y $x = 1$:
+
+```{r}
+## Integral definida de x^2 entre 0 y 1
+F(1) - F(0)
+
+## Mostramos el resultado como fracción exacta
+MASS::fractions(F(1) - F(0))
+```
+
+El resultado es $1/3$, que es el área bajo la curva $y = x^2$ entre $x = 0$ y $x = 1$. La siguiente gráfica muestra la función y el área calculada. La región sombreada representa la integral definida:
+
+```{r, echo=FALSE}
+## Gráfico de la función y el área bajo la curva
+curve(x^2, from = -0.3, to = 1.3, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "f(x)",
+      main = expression(paste("Área bajo la curva ", f(x) == x^2)))
+
+## Rellenamos el área bajo la curva
+x_fill <- seq(0, 1, length.out = 100)
+y_fill <- x_fill^2
+polygon(c(0, x_fill, 1), c(0, y_fill, 0),
+        col = rgb(0, 0, 1, 0.2), border = NA)
+
+## Línea horizontal en y = 0
+abline(h = 0, col = "gray", lty = 2)
+```
+
+Este procedimiento de calcular la primitiva y luego evaluarla en los extremos es el mismo que se utiliza con cualquier paquete de integración simbólica, y es también el método que se enseña en un curso de cálculo antes de introducir la integración numérica. Su ventaja es que devuelve el valor exacto de la integral, sin errores de aproximación. Su limitación es que solo funciona cuando existe una primitiva expresable en términos de funciones elementales, lo cual no siempre es el caso.
+
+<br>
+
+##### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplo                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Área bajo una curva** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Área bajo una curva -->
+<!-- %%%%%%%%%%%%%% -->
+
+Un caso de uso directo de la integral definida es el cálculo del área bajo una curva. Consideremos la función $f(x) = \sin(x)$ y calculemos el área bajo la curva entre $x = 0$ y $x = \pi$. Sabemos que el resultado exacto es 2, porque la integral de $\sin(x)$ en ese intervalo es $-\cos(\pi) - (-\cos(0)) = 1 + 1 = 2$.
+
+El siguiente bloque calcula la primitiva de $\sin(x)$ con `antiD()` y evalúa la diferencia entre los extremos:
+
+```{r}
+## Primitiva de sin(x)
+G <- antiD(sin(x) ~ x)
+G
+
+## Área entre 0 y pi
+G(pi) - G(0)
+```
+
+El resultado es 2, que coincide con el valor exacto. La siguiente gráfica muestra la función y el área calculada. La región sombreada representa la integral definida, y las líneas verticales punteadas marcan los límites de integración:
+
+```{r, echo=FALSE}
+## Gráfico de la función y el área bajo la curva
+curve(sin, from = -0.3, to = pi + 0.3, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "f(x)",
+      main = expression(paste("Área bajo la curva ", f(x) == sin(x))))
+
+## Rellenamos el área bajo la curva entre 0 y pi
+x_fill <- seq(0, pi, length.out = 100)
+y_fill <- sin(x_fill)
+polygon(c(0, x_fill, pi), c(0, y_fill, 0),
+        col = rgb(0, 0, 1, 0.2), border = NA)
+
+## Líneas verticales en los límites de integración
+abline(v = c(0, pi), col = "gray", lty = 2)
+
+## Línea horizontal en y = 0
+abline(h = 0, col = "gray", lty = 2)
+```
+
+El intervalo del gráfico va de $-0.3$ a $\pi + 0.3$, de modo que la curva se ve entrar y salir de la región de interés, y el área sombreada queda en contexto. Las líneas verticales en $x = 0$ y $x = \pi$ delimitan con claridad el intervalo de integración.
+
+
+<br>
+
+##### Funciones con parámetros adicionales {#subsubsec:integral-simbolica-mosaiccalc-parametros}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1.4                  -->
+<!-- Funciones con parámetros adicionales -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En muchos problemas aplicados, la función que se quiere integrar depende no solo de la variable de integración, sino también de otros **parámetros** que se mantienen fijos durante la integración. Por ejemplo, en física, la fuerza de un resorte depende de la constante $k$ del resorte; en economía, una función de demanda puede depender de un parámetro de ingreso; en biología, una tasa de crecimiento puede depender de un parámetro ambiental. `antiD()` permite manejar estos casos pasando los parámetros adicionales a través de la fórmula, sin necesidad de redefinir la función para cada valor del parámetro.
+
+Consideremos la función $f(x, a) = a \cdot x^2$, donde $x$ es la variable de integración y $a$ es un parámetro. La primitiva respecto a $x$ es:
+
+$$
+\int a \cdot x^2 \, dx = a \cdot \frac{x^3}{3} + C
+$$
+
+El siguiente bloque define la fórmula con el parámetro `a` y calcula la primitiva:
+
+```{r}
+## Primitiva de a * x^2 respecto a x
+H <- antiD(a * x^2 ~ x)
+H
+```
+
+El resultado `H` es una función de R que depende de `x` y de `a`. Al evaluarla, se deben especificar ambos argumentos. Por ejemplo, para $x = 3$ y $a = 2$:
+
+```{r}
+## Evaluamos para a = 2 en x = 3
+H(x = 3, a = 2)
+```
+
+El resultado es $2 \cdot 3^3 / 3 = 18$, que coincide con el cálculo analítico. 
+
+Para visualizar cómo el parámetro $a$ afecta la forma de la primitiva, consideremos las funciones $H_a(x) = a \cdot x^3/3$ para $a = 1$, $a = 2$ y $a = 3$, tomando en todos los casos $C = 0$. La siguiente gráfica muestra las tres curvas. El parámetro $a$ actúa como un factor de escala vertical: al aumentar $a$, la curva se estira hacia arriba (o hacia abajo si $a$ fuera negativo), pero su forma se mantiene. Si se incluyera una constante de integración distinta de cero, cada curva se desplazaría verticalmente sin cambiar su forma.
+
+
+
+```{r, echo=FALSE}
+## Definimos las primitivas para distintos valores de 'a'
+H1 <- function(x) 1 * x^3 / 3
+H2 <- function(x) 2 * x^3 / 3
+H3 <- function(x) 3 * x^3 / 3
+
+## Gráfico comparativo
+curve(H1, from = -2, to = 2, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "H(x)",
+      main = expression(paste("Primitivas de ", a %.% x^2, " para distintos valores de ", a, " (C = 0)")))
+curve(H2, from = -2, to = 2, col = "darkred", lwd = 2, lty = 1, add = TRUE)
+curve(H3, from = -2, to = 2, col = "darkgreen", lwd = 2, lty = 1, add = TRUE)
+
+## Leyenda con expresiones matemáticas
+legend("topleft",
+       legend = c(expression(a == 1), expression(a == 2), expression(a == 3)),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = 2, lty = c(1, 1, 1), bty = "n")
+```
+
+La gráfica muestra que el parámetro `a` actúa como un factor de escala vertical: al aumentar `a`, la primitiva se estira hacia arriba (o hacia abajo, si $a$ fuera negativo), pero la forma de la curva se mantiene. Este comportamiento es característico de los parámetros multiplicativos y es útil en aplicaciones donde el parámetro representa una constante física o económica que modifica la magnitud del resultado sin alterar su estructura.
+
+
+<br>
+
+##### Funciones definidas como objetos `function` {#subsubsec:integral-simbolica-mosaiccalc-funcion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1.5                  -->
+<!-- Funciones definidas como objetos function -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En los ejemplos anteriores, la función a integrar se escribía directamente dentro de la fórmula, como `x^2 ~ x` o `a * x^2 ~ x`. Sin embargo, en muchas situaciones la función ya está definida como un objeto `function` de R, y reescribirla dentro de la fórmula sería redundante y propenso a errores. `antiD()` permite usar directamente el nombre de la función dentro de la fórmula, siempre que esta reciba como argumento la variable de integración.
+
+Consideremos la función $f(x) = 3x^2 - 2x + 1$, que ya tenemos definida como objeto de R. En lugar de escribir toda la expresión dentro de la fórmula, escribimos `f(x) ~ x`, indicando que queremos integrar la función `f` respecto a la variable `x`:
+
+```{r}
+## Definimos una función de R
+f <- function(x) 3*x^2 - 2*x + 1
+
+## Calculamos la primitiva usando la función
+F2 <- antiD(f(x) ~ x)
+F2
+```
+
+El resultado es la primitiva $F(x) = x^3 - x^2 + x + C$. Para verificar que el cálculo es correcto, podemos derivar la primitiva con `Deriv` y comprobar que coincide con la función original:
+
+```{r}
+## Verificamos derivando la primitiva
+Deriv::Deriv(F2, "x")
+```
+
+La verificación confirma que la derivada de la primitiva coincide con $f(x) = 3x^2 - 2x + 1$. Este tipo de verificación es especialmente útil cuando la función es compleja o cuando se quiere tener la certeza de que `antiD()` no ha recurrido internamente a una aproximación numérica.
+
+La ventaja de usar el nombre de la función dentro de la fórmula es que permite reutilizar funciones ya definidas sin reescribir su expresión. Esto resulta especialmente cómodo cuando la función se usa en varias partes del código, o cuando su expresión es larga y se quiere evitar la duplicación. La limitación es que el nombre de la función debe ser el mismo que se usó para definirla, y la función debe aceptar como primer argumento la variable de integración.
+
+
+<br>
+<div id="boxedtext">
+**Observación** 
+<br>
+La salida de `antiD(f(x) ~ x)` aparece factorizada: $F(x) = x \cdot (x^2 - x + 1) + C$ en lugar de la forma desarrollada $F(x) = x^3 - x^2 + x + C$. Ambas expresiones son algebraicamente equivalentes, pero la forma factorizada no es la que uno escribiría naturalmente al resolver la integral manualmente. Esto se debe a que `antiD()` delega el cálculo a un sistema de álgebra computacional (en este caso, `yacas`), que aplica reglas automáticas de simplificación y tiende a factorizar los términos comunes. El resultado es matemáticamente correcto, pero puede diferir de la forma que aparece en los libros de texto o en el pizarrón. Si se prefiere la forma desarrollada, se puede expandir la expresión con `yac_str()` y la función `Expand()` de `Ryacas`, o simplemente reconocer que ambas formas son equivalentes.
+</div>
+
+
+<br>
+
+##### Limitaciones de `mosaicCalc` {#subsubsec:integral-simbolica-mosaiccalc-limitaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.1.6                  -->
+<!-- Limitaciones de mosaicCalc -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Aunque `antiD()` es una herramienta muy cómoda para la integración simbólica con funciones de R, conviene tener presentes algunas limitaciones que pueden afectar su uso en la práctica.
+
+* **Dependencia de `yacas` como motor simbólico.** `mosaicCalc` delega el cálculo simbólico al paquete `Ryacas`, que a su vez utiliza el sistema de álgebra computacional *yacas*. Este motor es menos potente que otros sistemas CAS, como SymPy (utilizado por `caracas`) o Mathematica. Como consecuencia, algunas integrales que podrían resolverse simbólicamente con otros sistemas pueden no ser resueltas por `antiD()`, o pueden devolver expresiones más complicadas de lo necesario.
+
+* **Recurso silencioso a integración numérica.** Cuando `antiD()` no puede encontrar una primitiva simbólica, devuelve una función basada en integración numérica. Este comportamiento puede pasar inadvertido: la función resultante se evalúa correctamente y devuelve un valor numérico, pero internamente está aproximando la integral en lugar de evaluar una expresión exacta. Para el lector que espera una primitiva simbólica, este comportamiento puede ser confuso. Una forma de detectarlo es examinar la estructura de la función devuelta con `str()` o compararla con el resultado analítico cuando se conozca.
+
+* **Funciones sin primitiva elemental.** No todas las funciones elementales tienen primitivas que puedan expresarse en términos de funciones elementales. Ejemplos clásicos son $e^{-x^2}$, $\sin(x)/x$ y $\sqrt{1 + x^4}$. En estos casos, ningún paquete de integración simbólica puede devolver una primitiva exacta, porque matemáticamente no existe en términos de funciones elementales. La única opción es la integración numérica, que veremos en la siguiente sección.
+
+* **Constante de integración omitida por defecto.** La primitiva que devuelve `antiD()` se calcula con $C = 0$ si no se especifica lo contrario. Si se necesita una primitiva particular que pase por un punto concreto, se debe calcular el valor de $C$ y pasarlo mediante el argumento `C`, como vimos en la subsección anterior. La omisión de la constante no es un error, pero sí una convención que conviene tener presente al interpretar los resultados.
+
+---
+
+#### Integración simbólica con el paquete `symbolic` {#subsec:integral-simbolica-symbolic}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2                                           -->
+<!-- Integración simbólica con el paquete symbolic         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`symbolic`** proporciona capacidades de álgebra computacional utilizando funciones de R como objetos primarios. Su principal ventaja es que permite convertir una función de R en una representación simbólica mediante `as_symbolic()`, y luego aplicar operaciones como integración, derivación o resolución de ecuaciones. A diferencia de `mosaicCalc`, que trabaja con fórmulas, `symbolic` trabaja directamente con objetos `function` de R, lo que lo hace muy natural para quienes ya están familiarizados con la programación en R.
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+`symbolic` no está disponible en CRAN, por lo que debe instalarse desde GitHub. Para ello se necesita el paquete `remotes`, que permite instalar paquetes desde repositorios de GitHub.
+
+```{r, eval=FALSE}
+## Instalación de remotes (si no está instalado)
+install.packages("remotes")
+
+## Instalación de symbolic desde GitHub
+remotes::install_github("mitchelloharawild/symbolic")
+
+## Carga
+library(symbolic)
+```
+
+```{r, echo = FALSE}
+library(symbolic)
+```
+
+
+##### La función `as_symbolic()` y sus argumentos {#subsubsec:integral-simbolica-symbolic-assymbolic}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2.1                  -->
+<!-- La función as_symbolic() y sus argumentos -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `as_symbolic()` convierte una función de R en una expresión simbólica que puede manipularse algebraicamente. Su sintaxis es:
+
+`as_symbolic(f)`
+
+donde `f` es la función de R que se quiere convertir. El resultado es un objeto de clase `symbolic` que representa la expresión matemática de la función, pero que no se evalúa numéricamente.
+
+<br>
+
+##### La función `integrate()` y sus argumentos {#subsubsec:integral-simbolica-symbolic-integrate}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2.2                  -->
+<!-- La función integrate() y sus argumentos -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `integrate()` de `symbolic` calcula la integral de una expresión simbólica. Su sintaxis es:
+
+`integrate(f, var, lower = NULL, upper = NULL)`
+
+donde:
+
+- `f` : la expresión simbólica (creada con `as_symbolic()`).
+- `var` : la variable de integración (como cadena de caracteres).
+- `lower` y `upper` : los límites inferior y superior para una integral definida. Si se omiten, se calcula la integral indefinida.
+
+<br>
+
+##### Integral indefinida {#subsubsec:integral-simbolica-symbolic-primitiva}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2.3                  -->
+<!-- Integral indefinida (primitiva) -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Consideremos la función $f(x) = x^2$. El siguiente bloque la convierte a simbólica y calcula su primitiva:
+
+```{r}
+## Definimos una función de R
+f <- function(x) x^2
+
+## Convertimos a simbólica
+f_sym <- as_symbolic(f)
+
+## Calculamos la integral indefinida respecto a x
+integrate(f_sym, "x")
+```
+
+El resultado es la primitiva $x^3/3$.
+
+>**Nota:** En realidad $x^3/3$ es solo una de las infinitas primitivas de $f(x) = x^2$. La familia completa de primitivas está dada por:
+\begin{eqnarray*}
+F(x) = \frac{x^3}{3} + C
+\end{eqnarray*}
+donde $C \in \mathbb{R}$ es una constante arbitraria. Todas estas funciones tienen como derivada $x^2$.
+
+<br>
+
+##### Integral definida {#subsubsec:integral-simbolica-symbolic-definida}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2.4                  -->
+<!-- Integral definida -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para calcular una integral definida con `symbolic`, el método más fiable es obtener primero la primitiva (integral indefinida) y luego evaluarla en los límites superior e inferior:
+
+```{r}
+## Integral definida de x^2 entre 0 y 1
+F_sym <- integrate(f_sym, "x")
+F_sym(1) - F_sym(0)
+```
+
+En este ejemplo, `F_sym` es la función primitiva $F(x) = x^3/3$. Evaluando en `x = 1` y `x = 0` y restando, obtenemos $1/3$, que es el área bajo la curva $y = x^2$ entre 0 y 1. El resultado numérico es `0.3333333`.
+
+<br>
+
+##### Funciones de varias variables {#subsubsec:integral-simbolica-symbolic-varias}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2.5                  -->
+<!-- Funciones de varias variables -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`symbolic` también maneja funciones de varias variables sin dificultad. Para integrar respecto a una de ellas, las otras se tratan como parámetros (constantes) durante la integración:
+
+```{r}
+## Función de dos variables
+g <- function(x, y) log(x + y + 1)
+g_sym <- as_symbolic(g)
+
+## Integramos respecto a x (y se trata como constante)
+G <- integrate(g_sym, "x")
+G
+```
+
+El resultado es la primitiva respecto a $x$: $(x + y + 1) \cdot \log(x + y + 1) - (x + y + 1)$, que es la integral de $\log(x + y + 1)$ con respecto a $x$.
+
+Para integrar respecto a $y$, simplemente cambiamos el argumento:
+
+```{r}
+## Integramos respecto a y
+G_y <- integrate(g_sym, "y")
+G_y
+```
+
+
+<br>
+
+##### Ventajas y limitaciones de `symbolic` {#subsubsec:integral-simbolica-symbolic-ventajas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.2.6                  -->
+<!-- Ventajas y limitaciones de symbolic -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Ventajas** {-}
+
+- Trabaja directamente con objetos `function` de R, sin necesidad de convertirlos a `expression`.
+- La sintaxis es muy natural para quienes ya están familiarizados con la programación en R.
+- Permite integración indefinida de funciones de una o varias variables.
+
+###### **Limitaciones:** {-}
+
+- El paquete es experimental y depende de `Ryacas` internamente.
+- La capacidad de integración simbólica está limitada por la de `yacas`, que no es tan potente como otros sistemas CAS.
+- No está disponible en CRAN (solo en GitHub), por lo que su instalación requiere `remotes`.
+- Para integrales definidas, el flujo de trabajo (calcular la primitiva y evaluar) es menos directo que en otros paquetes, aunque perfectamente funcional.
+
+---
+
+
+#### Comparación de paquetes para integración simbólica {#subsec:integral-simbolica-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.3                                           -->
+<!-- Comparación de paquetes para integración simbólica    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los dos paquetes presentados en esta sección ofrecen enfoques distintos para la integración simbólica, aunque comparten el mismo motor subyacente. La siguiente tabla resume sus características principales:
+
+```{r, echo=FALSE}
+tabla.integracion <- data.frame(
+  Paquete = c("`mosaicCalc`", "`symbolic`"),
+  `Trabaja con funciones de R` = c(
+    "Sí (mediante fórmulas con `~`)",
+    "Sí (con `as_symbolic()`)"
+  ),
+  `Integración indefinida` = c(
+    "Sí",
+    "Sí"
+  ),
+  `Integración definida` = c(
+    "Sí (evaluando la primitiva)",
+    "Sí (evaluando la primitiva)"
+  ),
+  Disponibilidad = c(
+    "CRAN",
+    "GitHub"
+  ),
+  `Motor CAS` = c(
+    "Yacas",
+    "Yacas"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla.integracion,
+  col.names = c(
+    "Paquete",
+    "Trabaja con funciones de R",
+    "Integración indefinida",
+    "Integración definida",
+    "Disponibilidad",
+    "Motor CAS"
+  ),
+  align = "l",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "4.1em" else "8em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "6.7em" else "13em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "5.1em" else "10em") |>
+  kableExtra::column_spec(4, width = if (knitr::is_latex_output()) "6.7em" else "13em") |>
+  kableExtra::column_spec(5, width = if (knitr::is_latex_output()) "4.1em" else "8em") |>
+  kableExtra::column_spec(6, width = if (knitr::is_latex_output()) "4.1em" else "8em")
+```
+
+
+Ambos paquetes permiten calcular primitivas de funciones de R y obtener integrales definidas evaluando la primitiva en los extremos. La diferencia principal está en la sintaxis y en la forma de instalación:
+
+- **`mosaicCalc`** utiliza la notación de fórmulas de R (`f(x) ~ x`), lo que resulta familiar para quienes ya han usado funciones como `lm()` o `aggregate()`. Está disponible en CRAN, lo que simplifica su instalación con `install.packages()`. Su función `antiD()` devuelve una función de R que puede evaluarse directamente, y permite especificar la constante de integración con el argumento `C`.
+
+- **`symbolic`** utiliza la función `as_symbolic()` para convertir una función de R en un objeto simbólico, y luego aplica `integrate()` para calcular la primitiva. Este flujo es ligeramente menos directo que el de `mosaicCalc`, pero ofrece una interfaz más flexible para manipular expresiones simbólicas y para trabajar con funciones de varias variables. No está disponible en CRAN, por lo que su instalación requiere `remotes::install_github()`. Para integrales definidas, el flujo de trabajo consiste en calcular la primitiva y luego evaluarla en los extremos, ya que `integrate()` no acepta directamente los límites superior e inferior.
+
+<br>
+
+##### Recomendación {#subsec:integral-simbolica-recomendacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2.3.1                  -->
+<!-- Recomendación -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Dado que el objetivo de este libro es proporcionar herramientas que sean fáciles de usar y que trabajen directamente con funciones de R, la recomendación es:
+
+1. **Para integración simbólica básica**: Utilizar **`mosaicCalc`** con `antiD()`. Es un paquete estable, disponible en CRAN, y su sintaxis es muy intuitiva para quienes ya conocen la notación de fórmulas de R. Permite evaluar la primitiva directamente, lo que facilita el cálculo de integrales definidas, y admite la especificación de la constante de integración con el argumento `C`. Es la opción recomendada para la mayoría de los casos en docencia e investigación aplicada.
+
+2. **Para usuarios avanzados o que necesiten mayor flexibilidad**: Explorar el paquete **`symbolic`**, que permite trabajar con funciones de R de forma muy natural y ofrece una interfaz más flexible para manipular expresiones simbólicas y funciones de varias variables. Aunque es experimental y requiere instalación desde GitHub, su enfoque se alinea con la filosofía de este libro y puede ser una herramienta valiosa en contextos donde `mosaicCalc` no sea suficiente.
+
+En ambos casos, conviene recordar que la integración simbólica en R está limitada por el motor `yacas` y por la naturaleza matemática del problema: no todas las funciones tienen primitivas expresables en términos de funciones elementales. Cuando la integración simbólica no es posible, la integración numérica (que se estudia en la siguiente sección) es la alternativa natural.
+
+
+---
+
+### Integración numérica {#sec:integral-numerica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Integración numérica                                                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En la sección anterior exploramos la integración simbólica, que permite encontrar primitivas de forma exacta cuando la función lo permite. Sin embargo, en la práctica nos encontramos con muchas situaciones donde la integración simbólica no es viable:
+
+1. **Funciones sin primitiva elemental**: muchas funciones importantes (como $e^{-x^2}$, $\sin(x)/x$, o funciones de densidad de probabilidad) no tienen primitivas que puedan expresarse en términos de funciones elementales.
+
+2. **Funciones definidas por procedimientos**: cuando la función es el resultado de una simulación, un modelo o un algoritmo, no disponemos de una expresión analítica para integrar.
+
+3. **Integrales múltiples**: la integración simbólica en varias dimensiones es extremadamente compleja y, en la práctica, casi siempre se resuelve numéricamente.
+
+4. **Funciones con datos**: a veces la función solo está disponible a través de un conjunto de puntos (datos muestreados), sin una fórmula cerrada.
+
+En estos casos, recurrimos a la **integración numérica**, que aproxima el valor de la integral definida $\int_a^b f(x) \, dx$ mediante métodos de cuadratura. La idea fundamental es aproximar el área bajo la curva evaluando la función en un conjunto de puntos y combinando esos valores con pesos adecuados.
+
+
+#### Integración numérica unidimensional con `integrate()` {#subsec:integral-numerica-integrate}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.1                                           -->
+<!-- Integración numérica unidimensional con integrate()   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `integrate()` forma parte del paquete base **stats** de R y es la herramienta estándar para integrales definidas en una variable. Utiliza una combinación de cuadratura Gaussiana y extrapolación para obtener resultados precisos.
+
+##### Sintaxis y argumentos principales {#subsubsec:integral-numerica-integrate-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.1.1                  -->
+<!-- Sintaxis y argumentos principales -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La sintaxis básica de `integrate()` es:
+
+`integrate(f, lower, upper, ..., subdivisions = 100L, rel.tol = .Machine$double.eps^0.25, abs.tol = rel.tol, stop.on.error = TRUE)`
+
+donde:
+
+- `f` : la función a integrar (debe ser un objeto `function` de R que acepte un argumento numérico y devuelva un valor numérico).
+- `lower` y `upper` : los límites inferior y superior de integración. Pueden ser finitos o infinitos (`-Inf`, `Inf`).
+- `...` : permite pasar argumentos adicionales a la función `f`.
+- `subdivisions` : el número máximo de subintervalos (por defecto 100).
+- `rel.tol` : tolerancia relativa deseada.
+- `abs.tol` : tolerancia absoluta deseada.
+- `stop.on.error` : si es `TRUE`, detiene la ejecución ante errores.
+
+<br>
+
+##### Valor devuelto por `integrate()` {#subsubsec:integral-numerica-integrate-valor}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.1.2                  -->
+<!-- Valor devuelto por integrate() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`integrate()` devuelve una lista con los siguientes elementos principales:
+
+- `$value`: el valor numérico de la integral.
+- `$abs.error`: una estimación del error absoluto.
+- `$subdivisions`: el número de subintervalos utilizados.
+- `$message`: un mensaje adicional (si lo hay).
+
+>**Importante:** `integrate()` está diseñada para funciones **continuas** y **suaves**. Si la función tiene discontinuidades o singularidades, puede dar resultados poco precisos o errores.
+
+<br>
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Integral de un polinomio** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral de un polinomio -->
+<!-- %%%%%%%%%%%%%% -->
+
+Comenzamos con un ejemplo sencillo que ya conocemos de la integración simbólica: calcular la integral definida de $f(x) = x^2$ entre $x = 0$ y $x = 1$. Sabemos que el resultado exacto es $1/3$, porque la primitiva de $x^2$ es $x^3/3$ y, al evaluarla en los extremos, se obtiene $1^3/3 - 0^3/3 = 1/3$. Esto nos permite verificar que `integrate()` devuelve un resultado coherente con el cálculo analítico.
+
+El siguiente bloque define la función y calcula la integral con `integrate()`:
+
+```{r, results='hide'}
+## Definimos la función
+f <- function(x) x^2
+
+## Calculamos la integral
+resultado <- integrate(f, lower = 0, upper = 1)
+resultado
+```
+
+Al imprimir el objeto `resultado`, R muestra en pantalla:
+```
+0.3333333 with absolute error < 3.7e-15
+```
+
+Esta línea indica dos cosas. Por un lado, el valor numérico de la integral es `0.3333333`, que coincide con $1/3$ hasta el séptimo decimal. Por otro, el error absoluto estimado es menor que $3.7 \times 10^{-15}$, lo que indica que el algoritmo ha alcanzado una precisión muy alta, cercana a la precisión de máquina (aproximadamente $2.22 \times 10^{-16}$).
+
+<br>
+
+Si se necesita acceder a los componentes individuales del resultado, se puede consultar la estructura interna del objeto. `integrate()` devuelve una lista con cuatro elementos:
+
+- `$value`: el valor numérico de la integral (`0.3333333` en este caso).
+- `$abs.error`: la estimación del error absoluto (`3.7e-15` en este caso).
+- `$subdivisions`: el número de subintervalos utilizados.
+- `$message`: un mensaje adicional (generalmente `NULL` si no hay problemas).
+
+El siguiente bloque muestra cómo acceder al valor y al error por separado:
+
+```{r}
+## Valor de la integral
+resultado$value
+
+## Error absoluto estimado
+resultado$abs.error
+```
+
+La coincidencia entre el resultado numérico (`0.3333333`) y el valor exacto ($1/3$) confirma que `integrate()` funciona correctamente para funciones suaves y que el error estimado es fiable. En los ejemplos siguientes veremos que `integrate()` también maneja funciones más complejas, límites infinitos y funciones con parámetros adicionales.
+
+<br>
+
+###### **Integral con límites infinitos** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral con límites infinitos -->
+<!-- %%%%%%%%%%%%%% -->
+
+Un tipo de integral que aparece con frecuencia en cálculo es la **integral impropia**, en la que uno o ambos límites de integración son infinitos. El siguiente ejemplo calcula la integral de la función $f(x) = e^{-x^2}$ en todo el eje real:
+
+$$
+\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi} \approx 1.77245385
+$$
+
+Este es uno de los resultados clásicos del cálculo. Aunque la función $e^{-x^2}$ no tiene una primitiva expresable en términos de funciones elementales, su integral definida sobre todo el eje real puede calcularse exactamente y vale $\sqrt{\pi}$.
+
+El siguiente bloque define la función y calcula la integral con límites infinitos:
+
+```{r}
+## Definimos la función
+g <- function(x) exp(-x^2)
+
+## Integral con límites infinitos
+integrate(g, lower = -Inf, upper = Inf)
+```
+
+
+El resultado es `1.772454 with absolute error < 4.3e-06`, que coincide con $\sqrt{\pi}$ hasta el sexto decimal. 
+Nótese que el error absoluto es mayor que en el ejemplo anterior (del orden de $10^{-6}$ en lugar de $10^{-15}$), porque el algoritmo debe manejar límites infinitos y la función decae lentamente en las colas. 
+Aun así, la precisión es más que suficiente para la mayoría de aplicaciones.
+
+La siguiente gráfica muestra la función $f(x) = e^{-x^2}$ y el área bajo la curva en todo el eje real. 
+La región sombreada representa la integral impropia, y las líneas verticales punteadas marcan los límites efectivos del gráfico:
+
+
+```{r, echo=FALSE}
+## Gráfico de la función
+curve(exp(-x^2), from = -4, to = 4, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "f(x)",
+      main = expression(paste("Función ", f(x) == e^{-x^2})))
+
+## Rellenamos el área bajo la curva en todo el rango visible
+x_fill <- seq(-4, 4, length.out = 200)
+y_fill <- exp(-x_fill^2)
+polygon(c(-4, x_fill, 4), c(0, y_fill, 0),
+        col = rgb(0, 0, 1, 0.2), border = NA)
+
+## Línea horizontal en y = 0
+abline(h = 0, col = "gray", lty = 2)
+
+## Líneas verticales punteadas en x = -4 y x = 4
+abline(v = c(-4, 4), col = "gray", lty = 2)
+
+## Anotación con el valor de la integral
+text(0, 0.5, labels = expression(integral(e^{-x^2}, -infinity, infinity) == sqrt(pi)),
+     col = "darkred", cex = 1.2)
+```
+
+
+La región sombreada cubre prácticamente toda el área bajo la curva, porque la función decae muy rápidamente: para $x = \pm 4$, $e^{-x^2}$ ya es prácticamente cero. Esto ilustra por qué el algoritmo puede calcular la integral con alta precisión incluso cuando los límites son infinitos: la contribución de las colas es despreciable.
+
+<br>
+
+###### **Función con parámetros adicionales** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Función con parámetros adicionales -->
+<!-- %%%%%%%%%%%%%% -->
+
+Al igual que `antiD()`, la función `integrate()` permite pasar parámetros adicionales a través del argumento `...`, sin necesidad de redefinir la función para cada valor del parámetro. Retomemos la función $f(x, a) = a \cdot x^2$, que ya usamos en la sección de integración simbólica, y calculemos su integral definida entre 0 y 1 para $a = 2$. El resultado exacto es $a/3 = 2/3 \approx 0.6666667$.
+
+```{r}
+## Función con un parámetro 'a'
+f_params <- function(x, a) a * x^2
+
+## Integramos para a = 2 entre 0 y 1
+integrate(f_params, lower = 0, upper = 1, a = 2)
+```
+
+El resultado es `0.6666667 with absolute error < 7.4e-15`, que coincide con el valor exacto. La ventaja de pasar el parámetro a través de `...` es que permite calcular la integral para distintos valores de `a` sin redefinir la función, simplemente cambiando el argumento en cada llamada. En la sección de integración simbólica ya vimos una gráfica que ilustra cómo el parámetro `a` actúa como un factor de escala vertical sobre la primitiva; el mismo comportamiento se observa en la integral definida.
+
+
+<br>
+
+###### **Función que requieren vectorización** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Función que requieren vectorización -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función `integrate()` evalúa la función a integrar en varios puntos a la vez, es decir, le pasa un **vector** de valores de $x$ y espera recibir un vector de valores de $f(x)$ de la misma longitud. Este comportamiento se conoce como **vectorización**. Si la función no está vectorizada, `integrate()` no puede evaluarla correctamente y produce un error o una advertencia.
+
+Consideremos la función definida por partes:
+
+$$
+f(x) = \begin{cases}
+    x^2 & \text{si } x < 0.5 \\
+    1 - x & \text{si } x \geq 0.5
+  \end{cases}
+$$
+
+Una forma natural de escribirla en R es usando `if`:
+
+```{r}
+## Función no vectorizada (usa if)
+f_no_vec <- function(x) {
+  if (x < 0.5) return(x^2) else return(1 - x)
+}
+```
+
+Esta función funciona correctamente cuando se le pasa un único valor, pero falla cuando se le pasa un vector, porque `if` solo evalúa la condición para el primer elemento del vector:
+
+```{r, error=TRUE}
+## Un valor funciona
+f_no_vec(0.3)
+
+## Un vector falla
+f_no_vec(c(0.3, 0.7))
+```
+
+Para que `integrate()` pueda evaluarla, necesitamos **vectorizar** la función con `Vectorize()`. Esta función envuelve la función original y la aplica elemento a elemento, devolviendo un vector del mismo tamaño que la entrada:
+
+```{r}
+## Vectorizamos
+f_vec <- Vectorize(f_no_vec)
+
+## Ahora sí acepta vectores
+f_vec(c(0.3, 0.7))
+
+## Integramos
+integrate(f_vec, lower = 0, upper = 1)
+```
+El valor numérico obtenido para la integral es `0.1666667`. 
+Para verificarlo analíticamente, se recurre a la propiedad de aditividad de la integral definida respecto del intervalo de integración: si $f$ es integrable en $[a, b]$, entonces para cualquier $c \in [a, b]$ se cumple $\int_a^b f(x) \, dx = \int_a^c f(x) \, dx + \int_c^b f(x) \, dx$. 
+En este caso, la función es integrable y, tomando $c = 0.5$, la integral se descompone en los intervalos $[0, 0.5]$ y $[0.5, 1]$.
+\begin{eqnarray*}
+\int_0^{0.5} x^2 \, dx + \int_{0.5}^1 (1 - x) \, dx 
+  = \frac{0.5^3}{3} + \left[ x - \frac{x^2}{2} \right]_{0.5}^1 
+  = 0.0416667 + 0.125 
+  = 0.1666667
+\end{eqnarray*}
+
+
+La coincidencia entre el resultado numérico y el analítico confirma que `Vectorize()` ha resuelto el problema. 
+Es importante tener en cuenta que `Vectorize()` es una comodidad sintáctica, no una herramienta de eficiencia: internamente recorre los elementos uno por uno, por lo que no es más rápido que un bucle bien escrito. Su ventaja es que permite usar funciones no vectorizadas en contextos que sí lo requieren, como `integrate()`, `outer()` o `curve()`.
+
+
+<br>
+
+##### Precisión y control de errores {#subsubsec:integral-numerica-integrate-precision}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.1.3                  -->
+<!-- Precisión y control de errores -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `integrate()` no calcula la integral de forma exacta, sino que la aproxima numéricamente y estima el error cometido. El usuario puede controlar la precisión deseada mediante dos argumentos:
+
+- **`rel.tol`** : la tolerancia relativa. Es el error máximo permitido en relación con el valor de la integral. Por ejemplo, `rel.tol = 1e-6` significa que el error absoluto debe ser menor que $10^{-6}$ veces el valor absoluto de la integral. El valor por defecto es `.Machine$double.eps^0.25`, aproximadamente $1.22 \times 10^{-4}$.
+- **`abs.tol`** : la tolerancia absoluta. Es el error máximo permitido en términos absolutos. Por defecto toma el mismo valor que `rel.tol`. Se usa cuando la integral puede ser cercana a cero, caso en el que la tolerancia relativa sería demasiado exigente.
+
+El algoritmo de `integrate()` se detiene cuando el error estimado es menor que **cualquiera** de las dos tolerancias. Es decir, basta con que se cumpla una de las dos condiciones para que el cálculo termine. Esto permite manejar tanto integrales grandes (donde domina la tolerancia relativa) como integrales pequeñas (donde domina la absoluta).
+
+El siguiente bloque calcula la integral de $f(x) = x^2$ entre 0 y 1 con la tolerancia por defecto y con una tolerancia mucho más exigente, para comparar la precisión obtenida en cada caso:
+
+```{r}
+## Definimos la función
+f <- function(x) x^2
+
+## Tolerancia por defecto
+integrate(f, lower = 0, upper = 1)
+
+## Tolerancia más exigente
+integrate(f, lower = 0, upper = 1, rel.tol = 1e-12)
+```
+
+Con la tolerancia por defecto, el resultado es `0.3333333` con un error absoluto estimado del orden de $10^{-15}$. Con `rel.tol = 1e-12`, el resultado es el mismo hasta el séptimo decimal, pero el algoritmo realiza más evaluaciones de la función para garantizar la precisión solicitada. 
+En la práctica, para funciones suaves como $x^2$, la tolerancia por defecto ya es más que suficiente.
+
+
+<br>
+
+El caso más delicado para la integración numérica son las **funciones oscilantes** o las que decaen lentamente en intervalos infinitos. Para estas funciones, el algoritmo necesita dividir el intervalo en muchos subintervalos pequeños para capturar las oscilaciones o la contribución de las colas, y el argumento `subdivisions` controla el número máximo de subintervalos que se permiten. Si la función requiere más subdivisiones de las permitidas, `integrate()` devuelve un error indicando que se ha alcanzado el límite.
+
+Consideremos la función $h(x) = \frac{\sin(x)}{1+x^2}$ integrada en el intervalo $[0, \infty)$. Esta función oscila infinitamente a medida que $x$ crece, aunque su amplitud decae. El siguiente bloque intenta calcular la integral con el número de subdivisiones por defecto (100), lo que produce el error `"maximum number of subdivisions reached"`:
+
+```{r, error=TRUE}
+## Función oscilante en un intervalo infinito
+h <- function(x) sin(x) / (1 + x^2)
+
+## Con subdivisiones por defecto (produce error)
+integrate(h, lower = 0, upper = Inf)
+```
+
+Para resolver el problema, aumentamos el número máximo de subdivisiones a 300:
+
+```{r}
+## Con más subdivisiones
+integrate(h, lower = 0, upper = Inf, subdivisions = 300)
+```
+
+Con 300 subdivisiones, el algoritmo puede dividir el intervalo en suficientes subintervalos para capturar la contribución de las oscilaciones y calcular la integral con precisión. El resultado es aproximadamente `0.6467757` con un error absoluto menor que $9.1 \times 10^{-5}$.
+
+Es importante tener en cuenta que aumentar `subdivisions` y reducir las tolerancias **aumenta el tiempo de cómputo**. Para funciones que se evalúan muchas veces, conviene usar tolerancias moderadas y un número de subdivisiones razonable. En la mayoría de los casos, los valores por defecto funcionan bien, y solo se ajustan cuando el algoritmo devuelve un error o cuando se necesita una precisión específica.
+
+
+<br>
+
+##### Limitaciones de `integrate()` {#subsubsec:integral-numerica-integrate-limitaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.1.4                  -->
+<!-- Limitaciones de integrate()    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `integrate()` resuelve correctamente la mayoría de las integrales que aparecen en un curso de cálculo, pero su eficacia depende de que la función a integrar cumpla ciertas condiciones de regularidad. Cuando estas condiciones no se satisfacen, el algoritmo puede devolver resultados poco precisos, emitir advertencias o incluso fallar. A continuación se describen las situaciones más habituales en las que conviene extremar las precauciones y, en algunos casos, recurrir a métodos alternativos.
+
+- **Funciones no suaves.** El algoritmo de `integrate()` está diseñado para funciones suaves, es decir, continuas y con derivadas continuas. Si la función tiene discontinuidades de salto, picos muy estrechos o cambios bruscos de pendiente, el algoritmo puede muestrear puntos que no capturan correctamente el comportamiento local y, en consecuencia, subestimar el error o devolver un valor inexacto. En estos casos, conviene dividir la integral en subintervalos donde la función sea suave y aplicar `integrate()` a cada uno por separado, sumando los resultados.
+
+- **Singularidades en los límites.** Si la función tiene una singularidad en uno de los límites de integración, como $f(x) = 1/\sqrt{x}$ en $x = 0$, `integrate()` puede devolver un resultado poco fiable o producir un error, porque el integrando no está definido en el extremo. Una estrategia habitual es reescribir la integral mediante un cambio de variable que elimine la singularidad, o utilizar métodos especializados para integrales impropias.
+
+- **Oscilaciones rápidas.** Para funciones que oscilan muchas veces en el intervalo de integración, el algoritmo necesita un número elevado de subdivisiones para capturar cada oscilación. Si el número de subdivisiones por defecto (100) no es suficiente, `integrate()` devuelve el error `"maximum number of subdivisions reached"`. En ese caso, se puede aumentar el argumento `subdivisions`, pero hay que tener en cuenta que el costo computacional crece con el número de subdivisiones. Para funciones con oscilaciones extremadamente rápidas, conviene recurrir a métodos específicos para integrales oscilatorias.
+
+- **Intervalos infinitos con decaimiento lento.** Cuando la integral se extiende hasta $+\infty$ o $-\infty$ y la función decae lentamente, el algoritmo puede necesitar muchas evaluaciones para capturar la contribución de las colas. En estos casos, el error estimado puede ser mayor que en los ejemplos anteriores, y conviene verificar el resultado con métodos alternativos o compararlo con una solución analítica cuando sea posible.
+
+- **Requisito de vectorización.** `integrate()` requiere que la función esté vectorizada. Si la función contiene condicionales con `if` o bucles internos, es necesario envolverla con `Vectorize()` antes de pasarla a `integrate()`. Si no se hace, el algoritmo puede fallar o devolver un resultado incorrecto.
+
+- **Costo computacional.** Cada llamada a `integrate()` evalúa la función en múltiples puntos. Si la función es costosa de calcular (por ejemplo, porque involucra simulaciones o cálculos iterativos), el tiempo total puede ser elevado. En esos casos, conviene reducir la precisión solicitada (`rel.tol` y `abs.tol`) o utilizar métodos que requieran menos evaluaciones.
+
+---
+
+
+#### Integración numérica con `pracma` {#subsec:integral-numerica-pracma}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2                                           -->
+<!-- Integración numérica con pracma                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las integrales definidas aparecen en muchas áreas de la ciencia: en física, para calcular trabajo y centros de masa; en probabilidad, para obtener valores esperados y varianzas; en economía, para calcular excedentes y valores presentes; en geometría, para calcular áreas y volúmenes. Cuando no es posible encontrar una primitiva simbólica, o cuando la función solo está disponible numéricamente, se recurre a la integración numérica.
+
+El paquete **`pracma`** proporciona varias funciones para integración numérica: `integral()` para integrales unidimensionales, `integral2()` para integrales dobles e `integral3()` para integrales triples. Todas trabajan directamente con objetos `function` de R.
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+install.packages("pracma")
+library(pracma)
+```
+
+```{r, echo=FALSE}
+library(pracma)
+```
+
+
+##### La función `integral()` para integrales unidimensionales {#subsubsec:integral-numerica-pracma-integral}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2.1                  -->
+<!-- La función integral() para integrales unidimensionales -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función base `integrate()` del paquete `stats` cubre la mayoría de las necesidades de integración unidimensional. 
+Sin embargo, el paquete `pracma` ofrece la función `integral()`, que implementa varios métodos de cuadratura adaptativa y permite elegir entre ellos. Su sintaxis es:
+
+`integral(fun, xmin, xmax, method = c("Kronrod", "Clenshaw", "Simpson"), no_intervals = 8, random = FALSE, reltol = 1e-8, abstol = 0, ...)`
+
+donde:
+
+- `fun` : la función a integrar. Debe ser una función univariada y vectorizada, es decir, debe poder recibir un vector de valores y devolver un vector del mismo tamaño.
+- `xmin`, `xmax` : los límites inferior y superior de integración. Pueden ser finitos o infinitos.
+- `method` : el método de integración. Las opciones disponibles son `"Kronrod"` (Gauss-Kronrod, el método por defecto), `"Clenshaw"` (Clenshaw-Curtis), `"Simpson"` (Simpson adaptativo) y `"Romberg"` (Romberg). Cada método tiene sus propias ventajas según el tipo de función.
+- `no_intervals` : el número de subdivisiones iniciales del intervalo. Por defecto es 8. Aumentar este valor puede ayudar cuando la función tiene un soporte pequeño en comparación con el intervalo total.
+- `random` : un valor lógico. Si es `TRUE`, los nodos se eligen aleatoriamente en lugar de formar una división regular.
+- `reltol` : la tolerancia relativa deseada. Por defecto es `1e-8`.
+- `abstol` : la tolerancia absoluta. No se utiliza en la implementación actual.
+- `...` : permite pasar argumentos adicionales a `fun`.
+
+A diferencia de `integrate()`, que devuelve una lista con el valor y el error estimado, `integral()` devuelve **únicamente el valor numérico de la integral**, sin la estimación del error.
+
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Integral de una función suave** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral de una función suave -->
+<!-- %%%%%%%%%%%%%% -->
+
+Retomemos el caso ya estudiado de la función $f(x) = x^2$ en el intervalo $[0, 1]$, cuyo valor exacto es $1/3 \approx 0.3333333$ y que fue obtenido previamente. 
+El siguiente bloque calcula la misma integral con `integral()` y compara el resultado con el de `integrate()`:
+
+Consideremos la integral de la función $f(x) = x^2$ entre 0 y 1. El resultado exacto es $1/3 \approx 0.3333333$. El siguiente bloque calcula la integral con `integral()` y compara el resultado con el de `integrate()`:
+
+```{r}
+## Definimos la función
+f <- function(x) x^2
+
+## Integral con pracma::integral()
+pracma::integral(f, xmin = 0, xmax = 1)
+
+## Integral con integrate() para comparar
+integrate(f, lower = 0, upper = 1)$value
+```
+
+Ambos resultados coinciden en `0.3333333` hasta el séptimo decimal. 
+La diferencia entre las dos funciones está en la información que devuelven: `integral()` devuelve solo el valor, mientras que `integrate()` incluye la estimación del error.
+
+<br>
+
+##### Comparación de métodos {#subsubsec:integral-numerica-pracma-metodos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2.2                  -->
+<!-- Comparación de métodos         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La posibilidad de elegir entre varios métodos de integración es una de las ventajas de `pracma::integral()`. Cada método implementa un algoritmo de cuadratura distinto, y la elección del más adecuado depende de las características de la función a integrar. La siguiente tabla resume las ventajas y desventajas de los métodos más utilizados:
+
+```{r, echo=FALSE}
+tabla.integracion.metodos <- data.frame(
+  Método = c(
+    '"Kronrod"',
+    '"Clenshaw"',
+    '"Simpson"'
+  ),
+  Ventajas = c(
+    "Muy eficiente para funciones suaves; adaptativo; método por defecto",
+    "Buen comportamiento para funciones periódicas; maneja singularidades en los extremos",
+    "Simple y robusto; funciona para funciones moderadamente suaves"
+  ),
+  Desventajas = c(
+    "Puede tener dificultades con funciones con singularidades o muy oscilantes",
+    "Menos eficiente que Gauss para funciones muy suaves",
+    "Requiere más evaluaciones para alta precisión"
+  ),
+  `Cuándo usarlo` = c(
+    "Uso general, especialmente para funciones suaves",
+    "Funciones periódicas o con singularidades en los extremos",
+    "Funciones poco suaves o como alternativa cuando otros métodos fallan"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla.integracion.metodos,
+  col.names = c(
+    "Método",
+    "Ventajas",
+    "Desventajas",
+    "Cuándo usarlo"
+  ),
+  align = "l",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "4.7em" else "8em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "9.5em" else "16em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "9.5em" else "16em") |>
+  kableExtra::column_spec(4, width = if (knitr::is_latex_output()) "9.5em" else "16em")
+```
+
+
+* **Método de Gauss-Kronrod (`"Kronrod"`).** Es el método por defecto y el más utilizado en la práctica. Combina la cuadratura de Gauss con la de Kronrod para obtener una estimación del error. Es muy eficiente para funciones suaves, porque alcanza alta precisión con relativamente pocas evaluaciones. Sin embargo, si la función tiene singularidades o cambios bruscos, el método puede necesitar muchas subdivisiones y volverse lento.
+
+* **Método de Clenshaw-Curtis (`"Clenshaw"`).** Utiliza polinomios de Chebyshev para aproximar la función. Es especialmente adecuado para funciones periódicas, porque la aproximación de Chebyshev converge muy rápidamente en esos casos. También se comporta bien cuando la función tiene singularidades en los extremos del intervalo. Su desventaja es que, para funciones muy suaves no periódicas, puede ser menos eficiente que Gauss-Kronrod.
+
+* **Método de Simpson (`"Simpson"`).** Utiliza la regla de Simpson adaptativa, que aproxima la función mediante parábolas en subintervalos. Es un método robusto y sencillo, adecuado para funciones moderadamente suaves. Su desventaja es que requiere más evaluaciones que Gauss-Kronrod para alcanzar la misma precisión en funciones muy suaves.
+
+<br>
+
+El siguiente bloque calcula la misma integral con los tres métodos principales y almacena los resultados junto con el valor exacto de referencia. La función elegida es $f(x) = 1/(1+x^2)$ en el intervalo $[0, 1]$, cuyo valor exacto es $\pi/4 \approx 0.7853981634$.
+
+
+```{r}
+## Función suave
+f <- function(x) 1 / (1 + x^2)
+
+## Valor exacto de referencia
+valor_exacto <- pi / 4
+
+## Calculamos con cada método
+metodos <- c("Kronrod", "Clenshaw", "Simpson")
+resultados <- sapply(metodos, function(m) {
+  pracma::integral(f, xmin = 0, xmax = 1, method = m, reltol = 1e-12)
+})
+```
+
+A continuación se muestra la tabla comparativa con los resultados de cada método:
+
+```{r, echo=FALSE}
+## Mostramos los resultados y el error
+tabla_metodos <- 
+  data.frame(
+    metodo = metodos,
+    integral = resultados,
+    error_absoluto = abs(resultados - valor_exacto)
+  )
+
+knitr::kable(
+  tabla_metodos,
+  col.names = c(
+    "Método",
+    "Integral",
+    "Error absoluto"
+  ),
+  align = c("c", "c", "c"),
+  row.names = FALSE,
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = "10em") |>
+  kableExtra::column_spec(2, width = "10em") |>
+  kableExtra::column_spec(3, width = "12em")
+```
+
+
+La tabla muestra que los tres métodos alcanzan una precisión muy alta para esta función suave. Los errores de Kronrod y Clenshaw aparecen como `0.000000e+00` porque su magnitud es menor que la precisión de máquina (aproximadamente $2.22 \times 10^{-16}$), es decir, están por debajo del límite de representación de los números en doble precisión. El error de Simpson es del orden de $10^{-15}$, ligeramente mayor pero igualmente despreciable. Para visualizar el orden de magnitud real del error cuando este es muy pequeño, se puede usar una escala logarítmica o mostrar más dígitos significativos, como se hizo en la tabla anterior.
+
+En la práctica, para funciones suaves, cualquiera de los métodos es adecuado; la elección depende de las características específicas de cada función. Para funciones periódicas o con singularidades en los extremos, Clenshaw puede ser más adecuado; para funciones poco suaves, Simpson puede ser más robusto. En la mayoría de los casos, el método por defecto (Kronrod) ofrece un buen equilibrio entre precisión y eficiencia.
+
+<br>
+
+##### La función `integral2()` y sus argumentos {#subsubsec:integral-numerica-pracma-integral2}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2.3                  -->
+<!-- La función integral2() y sus argumentos -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las integrales dobles aparecen de forma natural en muchas áreas de la matemática aplicada. En geometría, permiten calcular volúmenes bajo superficies y áreas de regiones planas; en física, se utilizan para obtener masas, centros de masa y momentos de inercia de cuerpos con densidad variable; en probabilidad, surgen en el cálculo de probabilidades conjuntas de dos variables aleatorias; y en economía, aparecen en problemas de optimización con dos variables y en el cálculo de excedentes del consumidor y del productor en mercados con dos bienes. Cuando la integral doble no puede resolverse simbólicamente —ya sea porque el integrando carece de primitiva elemental o porque la región de integración no admite una descripción analítica sencilla— se recurre a la integración numérica.
+
+La función `integral2()` del paquete **`pracma`** calcula numéricamente la integral doble de una función escalar sobre una región del plano. A diferencia de la función base `integrate()`, que solo resuelve integrales unidimensionales, `integral2()` extiende la integración a dos dimensiones, admitiendo tanto regiones rectangulares como regiones con límites variables. Su sintaxis es:
+
+`integral2(fun, xmin, xmax, ymin, ymax, sector = FALSE, reltol = 1e-6, abstol = 0, ...)`
+
+donde:
+
+- `fun` : la función a integrar. Debe ser un objeto `function` de R que acepte dos argumentos numéricos —habitualmente `x` e `y`— y devuelva un valor numérico escalar. Además, debe estar **vectorizada**, es decir, debe poder recibir vectores de valores para `x` e `y` y devolver un vector de resultados de la misma longitud. Si la función no está vectorizada, es necesario envolverla con `Vectorize()` antes de pasarla a `integral2()`, del mismo modo que se hizo con `integrate()` en la sección anterior.
+
+- `xmin`, `xmax` : los límites inferior y superior de la variable `x`. Pueden ser valores numéricos constantes, en cuyo caso la región de integración es un rectángulo —siempre que los límites de `y` también sean constantes—, o funciones de `y`, en cuyo caso los límites de `x` varían con la coordenada `y`.
+
+- `ymin`, `ymax` : los límites inferior y superior de la variable `y`. Al igual que los anteriores, pueden ser constantes o funciones de `x`. La elección de qué límites se expresan como funciones depende de cómo esté descrita la región de integración: si la región está delimitada por curvas que expresan `y` en función de `x` (por ejemplo, $y = f(x)$), conviene especificar `ymin` y `ymax` como funciones de `x`; si las curvas expresan `x` en función de `y` (por ejemplo, $x = g(y)$), conviene especificar `xmin` y `xmax` como funciones de `y`.
+
+- `sector` : un valor lógico. Si es `FALSE` (valor por defecto), la integral se calcula sobre una región descrita en **coordenadas cartesianas**. Si es `TRUE`, la integral se calcula sobre un **sector circular**, es decir, una región del plano descrita en **coordenadas polares** de la forma $r \in [r_{\min}, r_{\max}]$ y $\theta \in [\theta_{\min}, \theta_{\max}]$. En ese caso, los argumentos `xmin`, `xmax`, `ymin` e `ymax` se interpretan como los límites del radio y del ángulo, respectivamente, y el integrando debe expresarse en función de $r$ y $\theta$. Esta opción es útil para integrales sobre discos, anillos o sectores angulares, donde las coordenadas cartesianas resultan incómodas.
+
+- `reltol`, `abstol` : las tolerancias relativa y absoluta para el control del error. La función detiene el cálculo cuando el error estimado es menor que el máximo entre `abstol` y `reltol` multiplicado por el valor absoluto de la integral. Los valores por defecto son `reltol = 1e-6` y `abstol = 0`.
+
+- `...` : permite pasar argumentos adicionales a `fun`, de forma análoga a como se hace con `integrate()`.
+
+`integral2()` devuelve una lista con dos componentes:
+
+- `$Q`: el valor numérico de la integral doble.
+- `$error`: una estimación del error absoluto cometido.
+
+A diferencia de `integrate()`, que devuelve el valor y el error como elementos separados de una lista con nombres más largos (`$value` y `$abs.error`), `integral2()` utiliza nombres más compactos (`$Q` y `$error`). En ambos casos, el usuario puede acceder a los componentes por separado con el operador `$`. Conviene tener presente esta diferencia de nomenclatura para no confundir los componentes de una y otra función cuando se trabaja con ambas en un mismo script.
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El caso más sencillo de integral doble es aquel en el que la región de integración es un rectángulo. Consideremos la integral doble de la función $f(x,y) = \cos(x)\cos(y)$ sobre el cuadrado $[0,1] \times [0,1]$. Esta integral se puede calcular analíticamente separando las variables, porque el integrando es el producto de una función de $x$ por una función de $y$:
+\begin{eqnarray*}
+\int_0^1 \int_0^1 \cos(x)\cos(y) \, dx \, dy 
+  = \left(\int_0^1 \cos(x) \, dx\right) \cdot \left(\int_0^1 \cos(y) \, dy\right) 
+  = \sin(1)^2 
+  \approx 0.7080734
+\end{eqnarray*}
+
+El resultado se obtiene aplicando el **teorema de Fubini**, que establece que, bajo condiciones de integrabilidad, la integral doble puede calcularse como dos integrales simples iteradas, en cualquier orden. Como el integrando es separable, cada integral simple puede calcularse de forma independiente, y el producto de ambos resultados da la integral doble.
+
+El siguiente bloque define la función y calcula la integral con `integral2()`:
+
+```{r}
+## Definimos la función
+f2 <- function(x, y) cos(x) * cos(y)
+
+## Integral doble sobre [0,1] x [0,1]
+resultado <- pracma::integral2(f2, xmin = 0, xmax = 1, ymin = 0, ymax = 1)
+resultado
+```
+
+El objeto `resultado` es una lista con dos componentes: `$Q` contiene el valor numérico de la integral y `$error` la estimación del error absoluto. Para acceder a ellos por separado:
+
+```{r}
+## Valor de la integral
+resultado$Q
+
+## Error absoluto estimado
+resultado$error
+```
+
+El valor de `$Q` coincide con el resultado analítico $\sin(1)^2$ hasta el sexto decimal, y el error estimado es del orden de $10^{-9}$, lo que confirma la precisión del método. Como ocurría con `integrate()`, la función no devuelve una expresión simbólica, sino una aproximación numérica con una estimación del error asociado. La coincidencia con el valor analítico es la verificación de que el cálculo se ha realizado correctamente.
+
+
+<br>
+
+###### Integral doble con límites variables {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral doble con límites variables -->
+<!-- %%%%%%%%%%%%%% -->
+
+En muchas aplicaciones, la región de integración no es un rectángulo, sino una región delimitada por curvas. `integral2()` permite especificar límites variables, pasando funciones en lugar de constantes para `xmin`, `xmax`, `ymin` o `ymax`. Este mecanismo es el que permite integrar sobre regiones triangulares, circulares o de forma arbitraria, siempre que puedan describirse mediante funciones.
+
+Consideremos la integral de $f(x,y) = x \cdot y$ sobre la región triangular definida por $0 \leq x \leq 1$ y $0 \leq y \leq x$. Esta región está delimitada por el eje $x$ en la parte inferior, por la recta $y = x$ en la parte superior, y por las rectas verticales $x = 0$ y $x = 1$. La integral se escribe como:
+
+$$
+\int_0^1 \int_0^{x} x \cdot y \, dy \, dx
+$$
+
+Para calcularla analíticamente, primero se integra respecto a $y$, tratando $x$ como una constante, y luego respecto a $x$:
+
+$$
+\int_0^{x} x \cdot y \, dy = x \cdot \frac{y^2}{2} \bigg|_{y=0}^{y=x} = \frac{x^3}{2}
+$$
+
+$$
+\int_0^1 \frac{x^3}{2} \, dx = \frac{1}{2} \cdot \frac{x^4}{4} \bigg|_0^1 = \frac{1}{8} = 0.125
+$$
+
+El siguiente bloque define la función y calcula la integral, especificando el límite superior de $y$ como una función de $x$:
+
+```{r}
+## Definimos la función
+f3 <- function(x, y) x * y
+
+## Límite superior de y como función de x
+ymax_fun <- function(x) x
+
+## Integral doble con límite variable
+resultado2 <- pracma::integral2(f3, xmin = 0, xmax = 1, ymin = 0, ymax = ymax_fun)
+resultado2
+```
+
+El resultado de `$Q` es `0.125`, que coincide exactamente con el valor analítico, y el error estimado es del orden de $10^{-18}$. 
+La coincidencia confirma que `integral2()` maneja correctamente los límites variables y que el resultado es fiable. El mecanismo es el mismo que se utiliza en `integrate()` cuando se pasa un parámetro adicional, pero en este caso el parámetro es la variable $x$ de la integral exterior.
+
+<br>
+
+La siguiente gráfica muestra la región de integración: el triángulo delimitado por $x = 0$, $y = 0$, $y = x$ y $x = 1$. La región sombreada es el conjunto sobre el que se calcula la integral, y la recta $y = x$ es el límite superior variable.
+
+```{r, echo=FALSE}
+# Gráfico de la región de integración
+plot(NA, xlim = c(-0.2, 1.2), ylim = c(-0.2, 1.2),
+     xlab = "x", ylab = "y",
+     main = expression(
+       paste("Región de integración: ", 0 <= {x <= 1}, ", ", 0 <= {y <= x})
+       )
+     )
+
+## Rellenamos el triángulo
+polygon(c(0, 1, 1), c(0, 0, 1),
+        col = rgb(0, 0, 1, 0.2), border = NA)
+
+## Límites de la región
+abline(h = 0, col = "gray", lty = 2)
+abline(v = 0, col = "gray", lty = 2)
+abline(v = 1, col = "gray", lty = 2)
+
+## La recta y = x
+abline(a = 0, b = 1, col = "darkblue", lwd = 2)
+
+# ## Leyenda
+# legend("topleft", legend = expression(y == x),
+#        col = "darkblue", lwd = 2, bty = "n")
+```
+
+
+
+<br>
+
+###### **Integral doble sobre un sector circular** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral doble sobre un sector circular -->
+<!-- %%%%%%%%%%%%%% -->
+
+Hasta ahora hemos considerado regiones descritas en coordenadas cartesianas. Sin embargo, hay regiones que resultan mucho más sencillas de describir en **coordenadas polares**: discos, anillos y sectores angulares. 
+Para estos casos, `integral2()` ofrece el argumento `sector = TRUE`, que permite describir la región de integración en términos del **ángulo** $\theta$ y del **radio** $r$, en lugar de las coordenadas cartesianas $x$ e $y$.
+
+
+Cuando se usa `sector = TRUE`, la función `integral2()` interpreta los argumentos de límites de la siguiente manera:
+
+- `xmin`, `xmax` : los límites inferior y superior del **ángulo** $\theta$, expresados en radianes.
+- `ymin`, `ymax` : los límites inferior y superior del **radio** $r$.
+
+Esta convención puede resultar contraintuitiva al principio, porque uno esperaría que el radio —que es la variable "principal" en coordenadas polares— ocupara la primera posición. Sin embargo, la función conserva la estructura de `integral2()` en coordenadas cartesianas: el primer par de límites corresponde siempre a la primera variable de la función y el segundo par a la segunda. Cuando `sector = TRUE`, esa primera variable se interpreta como el ángulo y la segunda como el radio. Conviene tener presente esta convención desde el principio para no cometer errores en el orden de los argumentos.
+
+El segundo punto crucial —y el que suele generar más confusión— es que **el integrando debe seguir expresándose en coordenadas cartesianas**, no en coordenadas polares. Es decir, la función `fun` que se pasa a `integral2()` debe ser $f(x,y)$, no $f(r,\theta)$. 
+Internamente, `integral2()` realiza los siguientes pasos para cada punto de la región:
+
+1. Recorre la región en coordenadas polares, tomando valores de $\theta$ en $[x_{\min}, x_{\max}]$ y de $r$ en $[y_{\min}, y_{\max}]$.
+2. Convierte cada par $(\theta, r)$ a coordenadas cartesianas mediante las relaciones $x = r\cos\theta$, $y = r\sin\theta$.
+3. Evalúa el integrando en el punto cartesiano correspondiente: $f(r\cos\theta, r\sin\theta)$.
+4. Multiplica el resultado por el **jacobiano** de la transformación de coordenadas, que en coordenadas polares es $r$, para obtener el elemento de área $dA = r \, dr \, d\theta$.
+5. Integra el producto sobre $\theta$ y $r$.
+
+
+En fórmula, lo que calcula `integral2()` con `sector = TRUE` es:
+
+$$
+  \int_{x_{\min}}^{x_{\max}} \int_{y_{\min}}^{y_{\max}} f(r\cos\theta, r\sin\theta) \cdot r \, dr \, d\theta
+$$
+
+donde $x_{\min}$ y $x_{\max}$ son los límites del ángulo $\theta$, e $y_{\min}$ e $y_{\max}$ son los límites del radio $r$. 
+El factor $r$ que aparece multiplicando al integrando es el jacobiano del cambio de coordenadas, y lo aplica `integral2()` de forma automática. 
+Por eso el usuario **no debe incluirlo** en su función: si lo incluyera, el jacobiano se aplicaría dos veces y el resultado sería incorrecto.
+
+
+El siguiente ejemplo ilustra el uso de `sector = TRUE` para calcular el área del **disco unitario**, es decir, la región del plano definida por $x^2 + y^2 \leq 1$. Sabemos de antemano que el área de esta región es $\pi \approx 3.141593$, lo que nos permite verificar el resultado numérico contra un valor analítico conocido.
+
+El integrando en este caso es la función constante $f(x,y) = 1$, porque el área de una región $D$ se obtiene integrando la función 1 sobre esa región:
+$$
+  \text{Área}(D) = \iint_D 1 \, dA
+$$
+
+En R, esta función se define como un objeto `function` de dos argumentos cartesianos:
+
+```{r}
+## Integrando: f(x, y) = 1
+## Función constante 1 sobre el plano cartesiano.
+f_disco <- function(x, y) 1
+```
+
+Es importante destacar que `f_disco` es una función de **dos variables cartesianas**, `x` e `y`. 
+No es una función del radio ni del ángulo: su cuerpo ignora los argumentos y devuelve 1 para cualquier par $(x,y)$. 
+El nombre de los argumentos (`x`, `y`) es una convención que refleja el papel que cumplen dentro de `integral2()`: cuando la función es evaluada internamente, recibe como primer argumento la coordenada cartesiana $x = r\cos\theta$ y como segundo argumento la coordenada cartesiana $y = r\sin\theta$.
+
+La región de integración, en coordenadas polares, se describe mediante dos condiciones:
+
+- El ángulo $\theta$ recorre el intervalo $[0, 2\pi]$, que corresponde a una vuelta completa alrededor del origen.
+- El radio $r$ recorre el intervalo $[0, 1]$, que corresponde a distancias desde el origen hasta el borde del disco.
+
+Aplicando la convención de `integral2()` con `sector = TRUE`, esto se traduce en los siguientes argumentos:
+
+- `xmin = 0`, `xmax = 2*pi` : límites del ángulo $\theta$.
+- `ymin = 0`, `ymax = 1` : límites del radio $r$.
+
+El siguiente bloque calcula la integral:
+
+```{r}
+## Integral del integrando 1 sobre el disco unitario.
+## La región se describe en coordenadas polares como:
+##   - ángulo theta entre 0 y 2*pi  (xmin, xmax)
+##   - radio r entre 0 y 1          (ymin, ymax)
+## La función integral2() se encarga internamente de convertir cada par
+## (theta, r) a coordenadas cartesianas y de multiplicar por el jacobiano r.
+resultado_disco <- pracma::integral2(
+  f_disco,
+  xmin = 0, xmax = 2 * pi,   # límites del ángulo
+  ymin = 0, ymax = 1,        # límites del radio
+  sector = TRUE
+)
+resultado_disco
+```
+
+
+El valor de `$Q` es `3.141593`, que es el valor de $\pi$ redondeado a seis decimales, y el error estimado es del orden de $10^{-16}$, es decir, prácticamente la precisión de máquina (aproximadamente $2.22 \times 10^{-16}$). Este error extremadamente pequeño confirma que el método de integración ha alcanzado la máxima precisión posible en aritmética de doble precisión, y que la coincidencia con el valor analítico $\pi$ es total dentro de los límites de representación numérica de R.
+
+
+<br>
+Para comprobar el resultado analíticamente, basta con recordar que la integral de la función constante 1 sobre una región es el área de esa región, y que el disco unitario tiene área $\pi$. El mismo resultado se obtiene aplicando la fórmula de la integral doble en coordenadas polares:
+
+$$
+  \iint_D 1 \, dA
+  = \int_0^{2\pi} \int_0^1 1 \cdot r \, dr \, d\theta
+  = \int_0^{2\pi} \left[\frac{r^2}{2}\right]_0^1 d\theta
+  = \int_0^{2\pi} \frac{1}{2} \, d\theta
+  = \pi
+$$
+
+En este desarrollo se aprecia con claridad el papel del jacobiano $r$. Si se omitiera ese factor, la integral sería $\int_0^{2\pi} \int_0^1 1 \, dr \, d\theta = 2\pi$, que no es el área del disco, sino el área del rectángulo $2\pi \times 1$ en el plano $(\theta, r)$. Ese rectángulo no tiene una interpretación geométrica directa en el plano cartesiano; el factor $r$ es precisamente lo que corrige el cambio de coordenadas para que el resultado represente el área real de la región.
+
+La siguiente gráfica muestra el disco unitario con su descripción en coordenadas polares. El radio $r$ se indica con una flecha desde el origen hasta el borde del disco, y el ángulo $\theta$ con un arco desde el eje $x$ positivo:
+
+```{r, echo=FALSE}
+## Forzamos una región de trazado cuadrada
+# par(pty = "s")
+
+## Gráfico del disco unitario
+theta <- seq(0, 2*pi, length.out = 300)
+x <- cos(theta)
+y <- sin(theta)
+
+plot(NA, xlim = c(-1.3, 1.3), ylim = c(-1.3, 1.3),
+     xlab = "x", ylab = "y", asp = 1,
+     main = expression(paste("Disco unitario: ", 0 <= {theta <= 2*pi}, ", ", 0 <= {r <= 1})))
+
+## Rellenamos el disco
+polygon(x, y, col = rgb(0, 0, 1, 0.2), border = NA)
+
+## Contorno del disco
+lines(x, y, col = "darkblue", lwd = 2)
+
+## Ejes
+abline(h = 0, col = "gray", lty = 2)
+abline(v = 0, col = "gray", lty = 2)
+
+## Radio
+arrows(0, 0, cos(pi/4), sin(pi/4), col = "darkred", lwd = 1.5, length = 0.1)
+text(cos(pi/4)/2, sin(pi/4)/2, labels = "r", col = "darkred", pos = 4)
+
+## Ángulo
+arc_theta <- seq(0, pi/4, length.out = 50)
+lines(0.3*cos(arc_theta), 0.3*sin(arc_theta), col = "darkgreen", lwd = 1.5)
+text(0.35, 0.1, labels = expression(theta), col = "darkgreen")
+```
+
+La región sombreada es el conjunto sobre el que se calcula la integral. El ángulo $\theta$ recorre todo el intervalo $[0, 2\pi]$ alrededor del origen, y el radio $r$ recorre el intervalo $[0, 1]$ desde el centro hasta el borde del disco.
+
+
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ CUIDADO: no duplicar el jacobiano</span>**  
+Cuando se usa `sector = TRUE`, <span style="color: #FFD700;">_el integrando debe escribirse en coordenadas cartesianas y sin el factor $r$_</span>. 
+La función `integral2()` se encarga internamente de aplicar el jacobiano del cambio de coordenadas. Si el usuario incluye el factor $r$ en su función, el jacobiano se aplicará dos veces y el resultado será incorrecto.
+
+Un error frecuente consiste en escribir el integrando como una función del radio, por ejemplo `function(r, theta) r`, creyendo que `sector = TRUE` transforma la función a coordenadas polares. 
+Esto no es lo que ocurre: `sector = TRUE` solo transforma la descripción de la **<span style="color: #FFD700;">región</span>**, no el integrando. 
+La función `function(r, theta) r` devuelve el valor de su primer argumento, que en la llamada interna de `integral2()` es la coordenada cartesiana $x = r\cos\theta$, no el radio. 
+El resultado sería la integral de $r\cos\theta \cdot r$ sobre la región, que no representa ninguna magnitud de interés geométrico. La regla es simple: **_<span style="color: #FFD700;">la región se describe en polares, el integrando se escribe en cartesianas, y el jacobiano lo aplica la función</span>_**.
+</div>
+
+
+<br>
+
+##### Integrales triples con `integral3()` {#subsubsec:integral-numerica-pracma-integral3}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.2.4                  -->
+<!-- Integrales triples con integral3() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las integrales triples extienden el concepto de integración a funciones de tres variables. Aparecen de forma natural en el cálculo de volúmenes de sólidos, en el cálculo de masas y centros de masa de cuerpos tridimensionales con densidad variable, en el cálculo de momentos de inercia, y en probabilidad, cuando se trabaja con distribuciones conjuntas de tres variables aleatorias. Al igual que ocurre con las integrales dobles, cuando la integral triple no puede resolverse simbólicamente —porque el integrando carece de primitiva elemental o porque la región de integración no admite una descripción analítica sencilla— se recurre a la integración numérica.
+
+El paquete **`pracma`** proporciona la función `integral3()` para el cálculo numérico de integrales triples. Su sintaxis es análoga a la de `integral2()`, extendida a tres dimensiones:
+
+`integral3(fun, xmin, xmax, ymin, ymax, zmin, zmax, ...)`
+
+donde:
+
+- `fun` : la función a integrar. Debe ser un objeto `function` de R que acepte tres argumentos numéricos —habitualmente `x`, `y` y `z`— y devuelva un valor numérico escalar. Al igual que en `integral2()`, la función debe estar **vectorizada**, es decir, debe poder recibir vectores de valores para cada variable y devolver un vector de resultados de la misma longitud. Si la función no está vectorizada, es necesario envolverla con `Vectorize()` antes de pasarla a `integral3()`.
+
+- `xmin`, `xmax` : los límites inferior y superior de la variable `x`. Pueden ser valores numéricos constantes o funciones de `y` y `z`, en cuyo caso los límites de `x` varían con las otras coordenadas.
+
+- `ymin`, `ymax` : los límites inferior y superior de la variable `y`. Pueden ser constantes o funciones de `x` y `z`.
+
+- `zmin`, `zmax` : los límites inferior y superior de la variable `z`. Pueden ser constantes o funciones de `x` e `y`.
+
+- `...` : permite pasar argumentos adicionales a `fun`, de forma análoga a como se hace con `integrate()` e `integral2()`.
+
+A diferencia de `integral2()`, que devuelve una lista con los componentes `$Q` y `$error`, la función `integral3()` devuelve **únicamente un valor numérico escalar** con el resultado de la integral. No incluye una estimación del error. Este comportamiento asimétrico entre ambas funciones es una característica del paquete `pracma` que conviene tener presente: no es un error, pero sí una diferencia de diseño que puede pasar inadvertida si el usuario asume que ambas funciones devuelven objetos con la misma estructura. Para `integral3()`, la verificación de la precisión debe hacerse comparando con un valor analítico conocido.
+
+La estructura de la llamada refleja el orden natural de las integrales iteradas: primero se especifican los límites de la variable exterior, luego los de la variable intermedia, y finalmente los de la variable interior. Este orden es el mismo que se sigue al escribir la integral triple como tres integrales simples anidadas:
+
+$$
+  \int_{x_{\min}}^{x_{\max}} \int_{y_{\min}}^{y_{\max}} \int_{z_{\min}}^{z_{\max}} f(x,y,z) \, dz \, dy \, dx
+$$
+
+<!-- <br> -->
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Integral triple sobre un cubo** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral triple sobre un cubo -->
+<!-- %%%%%%%%%%%%%% -->
+
+El caso más sencillo de integral triple es aquel en el que la región de integración es un cubo, es decir, un producto cartesiano de tres intervalos. Consideremos la integral triple de la función $f(x,y,z) = x \cdot y \cdot z$ sobre el cubo unitario $[0,1] \times [0,1] \times [0,1]$. Esta integral se puede calcular analíticamente separando las variables, porque el integrando es el producto de una función de $x$ por una función de $y$ por una función de $z$:
+\begin{eqnarray*}
+\int_0^1 \int_0^1 \int_0^1 x \cdot y \cdot z \, dz \, dy \, dx
+  &=& \left(\int_0^1 x \, dx\right) \cdot \left(\int_0^1 y \, dy\right) \cdot \left(\int_0^1 z \, dz\right)
+  = \left(\frac{1}{2}\right)^3 \\
+  &=& \frac{1}{8}
+  = 0.125
+\end{eqnarray*}
+
+El resultado se obtiene aplicando el **teorema de Fubini** en tres dimensiones, que permite calcular la integral triple como tres integrales simples iteradas. Como el integrando es separable y los límites son constantes, cada integral simple puede calcularse de forma independiente, y el producto de los tres resultados da la integral triple.
+
+El siguiente bloque define la función y calcula la integral con `integral3()`. La función `f3d` recibe tres argumentos (`x`, `y`, `z`) y devuelve el producto de los tres. Los límites son todos constantes: el cubo unitario en las tres direcciones.
+
+```{r}
+## Función de tres variables: f(x, y, z) = x * y * z
+f3d <- function(x, y, z) x * y * z
+
+## Integral triple sobre el cubo unitario [0,1] x [0,1] x [0,1].
+## Los límites son constantes en las tres variables.
+resultado3 <- pracma::integral3(f3d,
+                                xmin = 0, xmax = 1,   # límites de x
+                                ymin = 0, ymax = 1,   # límites de y
+                                zmin = 0, zmax = 1)   # límites de z
+resultado3
+```
+
+La salida que devuelve `integral3()` es un único valor numérico escalar: `0.125`. 
+Este valor coincide exactamente con el resultado analítico $1/8$, lo que confirma que `integral3()` maneja correctamente las integrales triples sobre regiones rectangulares. Como la función no devuelve una estimación del error, la verificación contra el valor analítico es la única forma de comprobar la precisión del resultado en este caso. Para funciones suaves y regiones rectangulares, la precisión suele ser alta, pero conviene tener presente que no hay una medida del error disponible de forma automática.
+
+
+
+<br>
+
+###### **Integral triple con límites variables** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral triple con límites variables -->
+<!-- %%%%%%%%%%%%%% -->
+
+Al igual que `integral2()`, la función `integral3()` permite especificar **límites variables**, pasando funciones en lugar de constantes para `xmin`, `xmax`, `ymin`, `ymax`, `zmin` o `zmax`. Este mecanismo es el que permite integrar sobre regiones más complejas que un cubo: tetraedros, conos, esferas y otras figuras tridimensionales.
+
+Consideremos la integral de $f(x,y,z) = 1$ sobre el tetraedro definido por las desigualdades:
+
+$$
+  0 \leq x \leq 1, \qquad 0 \leq y \leq x, \qquad 0 \leq z \leq y
+$$
+
+Esta región está delimitada por los planos coordenados $x = 0$, $y = 0$, $z = 0$, y por los planos $x = 1$, $y = x$ y $z = y$. Geométricamente, es el tetraedro con vértices en $(0,0,0)$, $(1,0,0)$, $(1,1,0)$ y $(1,1,1)$.
+
+La integral de la función constante 1 sobre una región tridimensional es, por definición, el **volumen** de esa región. Por lo tanto, el resultado que esperamos es el volumen del tetraedro. Para calcularlo analíticamente, integramos de dentro hacia fuera, respetando el orden de las variables:
+
+$$
+  V = \int_0^1 \int_0^x \int_0^y 1 \, dz \, dy \, dx
+$$
+
+Primero integramos respecto a $z$, entre $0$ e $y$:
+
+$$
+  \int_0^y 1 \, dz = y
+$$
+
+Luego integramos respecto a $y$, entre $0$ y $x$:
+
+$$
+  \int_0^x y \, dy = \frac{x^2}{2}
+$$
+
+Finalmente integramos respecto a $x$, entre $0$ y $1$:
+
+$$
+  \int_0^1 \frac{x^2}{2} \, dx = \frac{1}{2} \cdot \frac{x^3}{3} \bigg|_0^1 = \frac{1}{6} \approx 0.1666667
+$$
+
+El volumen del tetraedro es $1/6$.
+
+<br>
+
+El siguiente bloque define la función y calcula la integral. La parte clave es la definición de los límites variables como funciones: el límite superior de $y$ es una función de $x$, y el límite superior de $z$ es una función de $x$ e $y$. El orden de los argumentos de estas funciones refleja la jerarquía de las integrales iteradas: la función que define el límite superior de $y$ recibe como argumento $x$, y la función que define el límite superior de $z$ recibe como argumentos $x$ e $y$.
+
+```{r}
+## Integrando: f(x, y, z) = 1
+## Función constante 1 sobre el espacio tridimensional.
+f_tetra <- function(x, y, z) 1
+
+## Definimos los límites variables como funciones:
+##   - El límite superior de y depende de x: y_max(x) = x
+##   - El límite superior de z depende de x e y: z_max(x, y) = y
+ymax_fun <- function(x) x
+zmax_fun <- function(x, y) y
+
+## Integral triple sobre el tetraedro.
+## Límites:
+##   x: de 0 a 1               (constantes)
+##   y: de 0 a ymax_fun(x)     (variable, depende de x)
+##   z: de 0 a zmax_fun(x, y)  (variable, depende de x e y)
+resultado_tetra <- 
+  pracma::integral3(f_tetra,
+                    xmin = 0, xmax = 1,
+                    ymin = 0, ymax = ymax_fun,
+                    zmin = 0, zmax = zmax_fun)
+resultado_tetra
+```
+
+Este valor coincide con el resultado analítico $1/6$ hasta el séptimo decimal, lo que confirma que `integral3()` maneja correctamente los límites variables en tres dimensiones y que el resultado es fiable. La coincidencia con el volumen calculado analíticamente es la verificación de que el orden de las variables y la jerarquía de los límites se han especificado correctamente.
+
+
+<br>
+
+<div id="boxedtext">
+**Observación sobre el orden de los límites variables**  
+<br>
+Cuando se especifican límites variables en `integral3()`, el orden de las funciones debe respetar la jerarquía de las integrales iteradas. En el ejemplo anterior:
+
+- El límite superior de $y$ depende solo de $x$, porque $y$ es la variable intermedia y su intervalo está determinado por el valor que toma $x$.
+- El límite superior de $z$ depende de $x$ e $y$, porque $z$ es la variable interior y su intervalo está determinado por los valores que toman $x$ e $y$.
+
+Este orden refleja el hecho de que la integral exterior se calcula respecto a $x$, la intermedia respecto a $y$, y la interior respecto a $z$. Si se invirtiera el orden de las variables, la región de integración cambiaría y el resultado sería distinto. Por eso conviene pensar siempre en la integral triple como una integral iterada y especificar los límites en el mismo orden en que aparecen en la notación matemática.
+
+La función que define cada límite variable recibe como argumentos las variables "exteriores" a ella, en el orden en que aparecen en la integral. Es decir, `ymax_fun` recibe $x$, y `zmax_fun` recibe $x$ e $y$. Este patrón se generaliza a cualquier número de variables: el límite de la variable $k$-ésima depende de las $k-1$ variables anteriores.
+</div>
+
+---
+
+#### Integración numérica multidimensional con `cubature` {#subsec:integral-numerica-cubature}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.3                                           -->
+<!-- Integración numérica multidimensional con cubature    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las integrales dobles y triples que hemos estudiado en las secciones anteriores cubren las necesidades más frecuentes en un curso de cálculo. Sin embargo, en muchas aplicaciones científicas y técnicas aparecen integrales en dimensiones superiores: en física estadística, para calcular funciones de partición de sistemas con muchos grados de libertad; en finanzas cuantitativas, para valuar opciones sobre múltiples activos subyacentes; en estadística bayesiana, para obtener constantes de normalización de distribuciones posteriores en modelos con varios parámetros; y en aprendizaje automático, para calcular valores esperados en espacios de alta dimensión. Para estas situaciones, el paquete **`cubature`** proporciona algoritmos de integración adaptativa diseñados específicamente para hipercubos de dimensión arbitraria.
+
+El paquete `cubature` implementa dos algoritmos principales: **`hcubature`** (h-adaptativo) y **`pcubature`** (p-adaptativo). Ambos están diseñados para integrar funciones sobre hipercubos, es decir, regiones que son producto cartesiano de intervalos. La diferencia entre ellos radica en la estrategia de adaptación: `hcubature` refina recursivamente la malla de integración, subdividiendo el dominio en regiones cada vez más pequeñas hasta alcanzar la tolerancia deseada; `pcubature` aumenta el grado del polinomio de aproximación en lugar de refinar la malla. 
+En la práctica, `hcubature` es más robusto para funciones con variaciones locales, mientras que `pcubature` puede ser más eficiente para funciones muy suaves, aunque la documentación recomienda su uso solo para dimensiones hasta tres.
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+install.packages("cubature")
+library(cubature)
+```
+
+```{r, echo=FALSE}
+library(cubature)
+```
+
+
+<br>
+
+##### La función `hcubature()` y sus argumentos {#subsubsec:integral-numerica-cubature-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.3.1                  -->
+<!-- La función hcubature() y sus argumentos -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `hcubature()` tiene la siguiente estructura básica:
+
+`hcubature(f, lowerLimit, upperLimit, ..., tol = 1e-05, maxEval = 0, absError = 0, vectorInterface = FALSE, nVec = 1L)`
+
+donde:
+
+- `f` : la función a integrar. A diferencia de `integrate()` e `integral2()`, que esperan funciones de argumentos separados, `hcubature()` requiere que la función acepte **un único argumento vectorial**, donde cada componente del vector representa una variable de integración. Por ejemplo, para una integral doble, `f` debe recibir un vector `x` de longitud 2 y usar `x[1]` y `x[2]` como las coordenadas. Para una integral triple, `f` debe recibir un vector de longitud 3, y así sucesivamente. Este diseño es característico de los algoritmos de integración multidimensional, porque permite escribir la función de forma genérica para cualquier dimensión.
+
+- `lowerLimit`, `upperLimit` : vectores con los límites inferior y superior para cada dimensión. Ambos deben tener la misma longitud, que determina la dimensión de la integral. Por ejemplo, para una integral doble sobre el cuadrado unitario, `lowerLimit = c(0, 0)` y `upperLimit = c(1, 1)`. Los límites pueden ser finitos o infinitos. Cuando son infinitos, `hcubature()` y `pcubature()` transforman automáticamente las variables mediante la función arcotangente, de modo que las rutinas internas trabajan sobre el hipercubo unitario. Esta transformación permite integrar funciones sobre dominios no acotados sin necesidad de cambios de variable manuales.
+
+- `...` : permite pasar argumentos adicionales a `f`, así como parámetros de control específicos del algoritmo. Entre los más utilizados están `tol` (la tolerancia relativa deseada), `maxEval` (el número máximo de evaluaciones de la función) y `absError` (la tolerancia absoluta).
+
+- `tol` : la tolerancia relativa deseada. El algoritmo se detiene cuando el error estimado es menor que `tol` multiplicado por el valor absoluto de la integral. El valor por defecto es `1e-05`.
+
+- `maxEval` : el número máximo de evaluaciones de la función. Si se alcanza este límite antes de que se cumpla la tolerancia, el algoritmo se detiene y devuelve el resultado con un código de retorno distinto de cero. El valor por defecto es `0`, que significa que no hay límite explícito y el algoritmo decide internamente cuándo detenerse.
+
+- `absError` : la tolerancia absoluta deseada. El algoritmo se detiene cuando el error estimado es menor que este valor, independientemente del valor de la integral. Es útil cuando la integral puede ser cercana a cero, caso en el que la tolerancia relativa sería demasiado exigente.
+
+- `vectorInterface` : un valor lógico. Si es `TRUE`, la función `f` debe aceptar una matriz de puntos (con una columna por punto) y devolver un vector de valores. Esta interfaz vectorizada es más eficiente cuando la función se evalúa muchas veces, pero requiere que el usuario escriba la función de forma que maneje matrices en lugar de vectores individuales.
+
+- `nVec` : el número de puntos de vectorización para la interfaz vectorizada. Por defecto es `1`, lo que significa que no hay vectorización.
+
+<br>
+
+`hcubature()` devuelve una lista con los siguientes componentes:
+
+- `$integral`: el valor numérico de la integral.
+- `$error`: una estimación del error absoluto cometido.
+- `$functionEvaluations`: el número de veces que se evaluó la función.
+- `$returnCode`: un código entero que indica el estado de la convergencia. Un valor de `0` significa que el algoritmo alcanzó la tolerancia solicitada. Un valor distinto de `0` indica algún problema: `1` corresponde a un fallo interno grave, y `2` a que se agotó el presupuesto de evaluaciones antes de alcanzar la tolerancia.
+
+La función `pcubature()` tiene la misma sintaxis y devuelve la misma estructura de resultados. La elección entre ambas depende de las características de la función a integrar: `hcubature` es la opción por defecto y la más robusta para funciones con variaciones locales o discontinuidades; `pcubature` puede ser más eficiente para funciones muy suaves en dimensiones bajas.
+
+<br>
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Integral doble con `cubature`** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral doble con `cubature` -->
+<!-- %%%%%%%%%%%%%% -->
+
+Retomemos la integral doble de la función $f(x,y) = \cos(x)\cos(y)$ sobre el cuadrado unitario $[0,1] \times [0,1]$, cuyo valor exacto es $\sin(1)^2 \approx 0.7080734$. Esta integral ya fue calculada con `pracma::integral2()` en la subsección anterior, y ahora la calculamos con `hcubature()` para comparar ambos enfoques.
+
+La diferencia fundamental entre ambas funciones está en la forma de definir el integrando. Mientras que `integral2()` espera una función de dos argumentos separados, `hcubature()` requiere una función de un único argumento vectorial. Por lo tanto, la función `f_cub` recibe un vector `x` y accede a sus componentes con `x[1]` y `x[2]`:
+
+```{r}
+## Función de un único argumento vectorial (requisito de hcubature)
+f_cub <- function(x) {
+  cos(x[1]) * cos(x[2])
+}
+
+## Límites inferior y superior para cada dimensión
+lower <- c(0, 0)
+upper <- c(1, 1)
+
+## Integración con hcubature
+resultado_cub <- hcubature(f_cub, lowerLimit = lower, upperLimit = upper)
+resultado_cub
+```
+
+El objeto `resultado_cub` es una lista con los componentes descritos anteriormente. Para acceder al valor de la integral, al error estimado y al número de evaluaciones:
+
+```{r}
+## Valor de la integral
+resultado_cub$integral
+
+## Error absoluto estimado
+resultado_cub$error
+
+## Número de evaluaciones de la función
+resultado_cub$functionEvaluations
+
+## Código de retorno (0 indica convergencia exitosa)
+resultado_cub$returnCode
+```
+
+El valor de `$integral` es `0.7080734`, que coincide con el valor exacto $\sin(1)^2$ hasta el séptimo decimal. El error estimado es del orden de $10^{-6}$, y el código de retorno es `0`, lo que confirma que el algoritmo alcanzó la tolerancia solicitada. El número de evaluaciones es bajo, lo que refleja la eficiencia del método para funciones suaves.
+
+<br>
+
+###### **Integral triple con `cubature`** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral triple con `cubature` -->
+<!-- %%%%%%%%%%%%%% -->
+
+El mismo enfoque se extiende sin cambios a dimensiones superiores. Consideremos la integral triple de la función $f(x,y,z) = x \cdot y \cdot z$ sobre el cubo unitario $[0,1] \times [0,1] \times [0,1]$, cuyo valor exacto es $1/8 = 0.125$. Esta integral ya fue calculada con `pracma::integral3()` en la subsección anterior.
+
+La función `f_cub3` recibe un vector `x` de longitud 3 y accede a sus componentes con `x[1]`, `x[2]` y `x[3]`. Los límites inferior y superior son vectores de longitud 3:
+
+```{r}
+## Función de tres variables (argumento vectorial de longitud 3)
+f_cub3 <- function(x) {
+  x[1] * x[2] * x[3]
+}
+
+## Límites para cada dimensión
+lower <- c(0, 0, 0)
+upper <- c(1, 1, 1)
+
+## Integración con hcubature
+resultado_cub3 <- hcubature(f_cub3, lowerLimit = lower, upperLimit = upper)
+resultado_cub3
+```
+
+El valor de `$integral` es `0.125`, que coincide exactamente con el valor analítico $1/8$, y el código de retorno es `0`. La estructura de la llamada es idéntica a la del ejemplo bidimensional: solo cambia la longitud de los vectores de límites y el número de componentes que se acceden dentro de la función.
+
+<br>
+
+###### **Función con parámetros adicionales** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Función con parámetros adicionales -->
+<!-- %%%%%%%%%%%%%% -->
+
+Al igual que `integrate()` e `integral2()`, `hcubature()` permite pasar parámetros adicionales a la función integrando a través del argumento `...`. Esto es útil cuando la función depende de constantes que se mantienen fijas durante la integración.
+
+Consideremos la función $f(x,y,a) = a \cdot \cos(x)\cos(y)$, donde $a$ es un parámetro. Para $a = 2$, el valor exacto de la integral sobre el cuadrado unitario es $2 \cdot \sin(1)^2 \approx 1.4161468$. La función `f_cub_param` recibe el vector `x` y el parámetro `a`:
+
+```{r}
+## Función con parámetro 'a'
+f_cub_param <- function(x, a) {
+  a * cos(x[1]) * cos(x[2])
+}
+
+## Pasamos el parámetro 'a' a través de ...
+resultado_param <- hcubature(f_cub_param,
+                             lowerLimit = c(0, 0),
+                             upperLimit = c(1, 1),
+                             a = 2)
+resultado_param
+```
+
+El valor de `$integral` es `1.416147`, que coincide con el valor exacto $2 \cdot \sin(1)^2$. El parámetro `a` se pasa directamente en la llamada a `hcubature()` y se reenvía a la función `f_cub_param`. Este mecanismo permite calcular la integral para distintos valores del parámetro sin redefinir la función, simplemente cambiando el argumento en cada llamada.
+
+<br>
+
+###### **Integral sobre un dominio no acotado** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral sobre un dominio no acotado -->
+<!-- %%%%%%%%%%%%%% -->
+
+Una de las ventajas de `hcubature()` frente a `pracma::integral2()` es el manejo automático de límites infinitos. Para ilustrar esta funcionalidad, consideremos la integral de la función exponencial cuadrática bidimensional $f(x,y) = e^{-x^2-y^2}$ sobre todo el plano $\mathbb{R}^2$. Esta función decae muy rápidamente en todas las direcciones y su integral sobre el plano puede calcularse analíticamente separando las variables:
+\begin{eqnarray*}
+\int_{-\infty}^{\infty} \int_{-\infty}^{\infty} e^{-x^2-y^2} \, dx \, dy
+  = \left(\int_{-\infty}^{\infty} e^{-x^2} \, dx\right) \cdot \left(\int_{-\infty}^{\infty} e^{-y^2} \, dy\right)
+  = \sqrt{\pi} \cdot \sqrt{\pi}
+  = \pi
+  \approx 3.141593
+\end{eqnarray*}
+
+
+La función `f_exp` recibe un vector `x` de longitud 2, y los límites inferior y superior son vectores de longitud 2 con valores infinitos:
+
+```{r}
+## Función exponencial cuadrática bidimensional
+f_exp <- function(x) {
+  exp(-x[1]^2 - x[2]^2)
+}
+
+## Límites infinitos en ambas dimensiones
+lower <- c(-Inf, -Inf)
+upper <- c(Inf, Inf)
+
+## Integración con hcubature
+resultado_exp <- hcubature(f_exp, lowerLimit = lower, upperLimit = upper)
+resultado_exp
+```
+
+El valor de `$integral` es `3.141593`, que coincide con $\pi$ hasta el sexto decimal, y el código de retorno es `0`. La función `hcubature()` transforma internamente las variables para trabajar sobre el cuadrado unitario, de modo que los límites infinitos no representan ningún problema. Esta funcionalidad es especialmente útil en probabilidad y estadística, donde las integrales sobre todo el espacio son frecuentes, y permite calcular constantes de normalización, valores esperados y otras cantidades de interés sin necesidad de recurrir a cambios de variable manuales.
+
+
+
+
+<br>
+
+##### Ventajas y limitaciones de `cubature` {#subsubsec:integral-numerica-cubature-ventajas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.3.2                  -->
+<!-- Ventajas y limitaciones de cubature -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete `cubature` ofrece un conjunto de herramientas robustas para la integración multidimensional, pero como toda herramienta numérica, tiene ventajas y limitaciones que conviene conocer para elegir el método adecuado en cada situación.
+
+
+###### **Ventajas** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ventajas       -->
+<!-- %%%%%%%%%%%%%% -->
+
+- **Precisión y eficiencia.** Los algoritmos `hcubature` y `pcubature` son adaptativos y están implementados en C, lo que los hace muy eficientes para funciones suaves. La adaptación automática permite alcanzar alta precisión con relativamente pocas evaluaciones, incluso en dimensiones moderadas.
+
+- **Soporte para dimensiones arbitrarias.** A diferencia de `integral2()` e `integral3()`, que están limitadas a dos y tres dimensiones respectivamente, `hcubature()` y `pcubature()` funcionan para cualquier número de dimensiones. El límite práctico está dado por la maldición de la dimensionalidad: a medida que la dimensión crece, el número de puntos necesarios para mantener la precisión aumenta exponencialmente. Para dimensiones altas, otros métodos como el muestreo de Monte Carlo pueden ser más adecuados.
+
+- **Manejo de límites infinitos.** Los límites de integración pueden ser infinitos. La función transforma automáticamente las variables para que las rutinas internas trabajen sobre el hipercubo unitario, lo que permite integrar funciones sobre dominios no acotados sin cambios de variable manuales.
+
+- **Interfaz vectorizada.** El argumento `vectorInterface` permite que la función integrando reciba una matriz de puntos en lugar de un vector individual, lo que puede reducir el tiempo de cómputo cuando la función se evalúa muchas veces.
+
+- **Información de diagnóstico.** La función devuelve no solo el valor de la integral y el error estimado, sino también el número de evaluaciones y un código de retorno que indica si el algoritmo convergió correctamente. Esto facilita la verificación de los resultados y la detección de problemas.
+
+
+<br>
+
+###### **Limitaciones** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Limitaciones   -->
+<!-- %%%%%%%%%%%%%% -->
+
+- **Dominio rectangular.** `hcubature()` y `pcubature()` solo integran sobre hipercubos, es decir, regiones que son producto cartesiano de intervalos. Si la región de integración no es un hipercubo, es necesario transformar la integral mediante un cambio de variable que la convierta en una integral sobre un hipercubo, o utilizar otros métodos. Por ejemplo, para integrar sobre una esfera, se puede usar coordenadas esféricas y ajustar los límites de la integral transformada.
+
+- **Requisito de argumento vectorial.** La función integrando debe aceptar un único argumento vectorial, lo que puede resultar menos intuitivo para quienes están acostumbrados a escribir funciones con argumentos separados. Si la función ya está definida con argumentos separados, es necesario envolverla en una función auxiliar que reciba el vector y llame a la función original con los componentes desempaquetados.
+
+- **Funciones no suaves.** Aunque los algoritmos son adaptativos y pueden manejar algunas irregularidades, las funciones con discontinuidades de salto, picos muy estrechos o comportamiento muy oscilatorio pueden requerir muchas evaluaciones y, en algunos casos, no alcanzar la tolerancia solicitada. En esos casos, el código de retorno será distinto de cero y conviene revisar el resultado.
+
+- **Costo computacional en dimensiones altas.** Aunque el método es eficiente para dimensiones moderadas, el número de evaluaciones necesarias crece rápidamente con la dimensión. Para integrales en más de 10 dimensiones, el método puede volverse impracticable, y conviene considerar alternativas como el muestreo de Monte Carlo o los métodos de cuadratura dispersa.
+
+<br>
+
+<div id="boxedtext">
+**Comparación con `integral2()` e `integral3()`**  
+<br>
+El paquete `cubature` no reemplaza a `pracma::integral2()` e `integral3()`, sino que los complementa. Cada uno tiene su ámbito de aplicación:
+
+- **`pracma::integral2()`** e **`integral3()`** son más intuitivos para dimensiones bajas (2 y 3), porque aceptan funciones con argumentos separados y permiten especificar límites variables como funciones. Son la opción natural cuando se trabaja con regiones no rectangulares en dos o tres dimensiones.
+
+- **`cubature::hcubature()`** y **`pcubature()`** son más adecuados para dimensiones superiores, donde la flexibilidad de los límites variables se vuelve menos importante y la eficiencia del algoritmo adaptativo es más relevante. También son la opción preferida cuando se necesitan integrar funciones sobre hipercubos con límites infinitos.
+
+La elección entre ambos paquetes depende del problema concreto: si la región de integración es un rectángulo o un cubo y la dimensión es baja, cualquiera de los dos funciona bien; si la dimensión es mayor que 3, `cubature` es la herramienta adecuada; si la región no es rectangular y la dimensión es 2 o 3, `pracma` ofrece más flexibilidad.
+</div>
+
+---
+
+#### Integración numérica con el paquete `calculus` {#subsec:integral-numerica-calculus}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.4                                           -->
+<!-- Integración numérica con el paquete calculus              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Hasta ahora hemos utilizado dos paquetes para la integración numérica: la función base `integrate()` para integrales unidimensionales, y el paquete `pracma` con sus funciones `integral()`, `integral2()` e `integral3()` para integrales de una, dos y tres dimensiones. En esta sección presentamos el paquete **`calculus`**, que ofrece una interfaz alternativa con una sintaxis uniforme para integrales de cualquier dimensión. A diferencia de `pracma`, que requiere una función distinta para cada número de dimensiones, `calculus` utiliza una única función `integral()` que se adapta al número de variables especificadas en los límites. Esta uniformidad sintáctica simplifica el código cuando se trabaja con integrales de distinta dimensionalidad en un mismo análisis.
+
+El paquete `calculus` está diseñado principalmente para integración **numérica**, aunque también incluye algunas capacidades de cálculo simbólico. Para la integración numérica, si el paquete `cubature` está instalado, `calculus` lo utiliza internamente como motor de cálculo; si no lo está, recurre a un método de Monte Carlo. Esta dependencia opcional es una característica que conviene tener presente al interpretar los resultados: la precisión del método depende del motor que se utilice, y el usuario puede optar por instalar `cubature` para obtener resultados más precisos.
+
+A diferencia de `integrate()`, `integral2()` y `hcubature()`, que aceptan funciones de R definidas con `function(...)`, el paquete `calculus` requiere que el integrando se exprese como un objeto `expression` de R o como una cadena de caracteres. Este requisito lo aleja del flujo de trabajo que hemos seguido en el resto del capítulo, pero su sintaxis uniforme para distintas dimensiones lo convierte en una alternativa interesante para problemas en los que la dimensionalidad varía.
+
+
+###### Instalación y carga {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Instalación y carga -->
+<!-- %%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+install.packages("calculus")
+library(calculus)
+```
+
+```{r, echo=FALSE}
+library(calculus)
+```
+
+<br>
+
+##### La función `integral()` y sus argumentos {#subsubsec:integral-numerica-calculus-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.4.1                  -->
+<!-- La función integral() y sus argumentos -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `integral()` tiene la siguiente estructura básica:
+
+`integral(f, bounds, ...)`
+
+donde:
+
+- `f` : la función a integrar. Debe ser un objeto `expression` de R o una cadena de caracteres que contenga la expresión de la función. Por ejemplo, `expression(x^2)` para la función $f(x) = x^2$, o `expression(x * y)` para $f(x,y) = x \cdot y$. No acepta objetos `function` definidos con `function(x) ...`, lo que constituye una diferencia importante respecto a las funciones de `pracma` y de la base de R.
+
+- `bounds` : una lista que especifica los límites de integración para cada variable. Cada elemento de la lista es un vector de longitud 2 con el límite inferior y el superior. Los nombres de los elementos de la lista corresponden a los nombres de las variables en la expresión. Por ejemplo, para una integral doble de $f(x,y)$ sobre el rectángulo $[0,1] \times [0,2]$, se especifica `bounds = list(x = c(0, 1), y = c(0, 2))`. El número de elementos de la lista determina la dimensionalidad de la integral: una lista con un elemento corresponde a una integral simple, con dos a una integral doble, con tres a una integral triple, y así sucesivamente. Este es el mecanismo que permite que una misma función `integral()` maneje integrales de cualquier dimensión.
+
+- `...` : parámetros adicionales que se pasan a la función interna de integración. Entre ellos se pueden encontrar opciones para controlar la tolerancia, el número máximo de evaluaciones o el método de integración. Conviene consultar la documentación de la función (`?calculus::integral`) para conocer las opciones disponibles en cada versión del paquete.
+
+La función `integral()` devuelve una lista con varios componentes. El más importante es `$value`, que contiene el valor numérico de la integral. Otros componentes, como `$error` o `$evaluations`, pueden estar presentes o no según el motor de cálculo utilizado. Para acceder al valor de la integral, se utiliza el operador `$` sobre el objeto devuelto.
+
+<br>
+
+##### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### **Integral definida simple** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral definida simple -->
+<!-- %%%%%%%%%%%%%% -->
+
+Comenzamos con un ejemplo ya conocido: la integral de $f(x) = x^2$ entre $x = 0$ y $x = 1$, cuyo valor exacto es $1/3 \approx 0.3333333$. Esta integral ya fue calculada con `integrate()` y con `pracma::integral()` en las subsecciones anteriores, y ahora la calculamos con `calculus::integral()` para comparar los resultados.
+
+La diferencia principal respecto a los ejemplos anteriores está en la forma de especificar el integrando. En lugar de definir una función de R con `function(x) ...`, escribimos la expresión directamente como un objeto `expression`:
+
+```{r}
+## Integral definida de x^2 entre 0 y 1.
+## El integrando se especifica como una expression de R.
+## Usamos el prefijo calculus:: para evitar confusiones con pracma::integral().
+resultado_calc <- calculus::integral(expression(x^2),
+                                     bounds = list(x = c(0, 1)))
+resultado_calc
+```
+
+El objeto devuelto es una lista. Para acceder al valor numérico de la integral:
+
+```{r}
+## Valor de la integral
+resultado_calc$value
+```
+
+El valor de `$value` es `0.3333333`, que coincide con el resultado exacto $1/3$ hasta el séptimo decimal. La coincidencia con los resultados obtenidos con `integrate()` y `pracma::integral()` confirma que los tres métodos son coherentes y que el paquete `calculus` calcula correctamente las integrales simples.
+
+<br>
+
+###### **Integral doble** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral doble -->
+<!-- %%%%%%%%%%%%%% -->
+
+La ventaja de `calculus::integral()` frente a `pracma::integral2()` se aprecia mejor en dimensiones superiores. Consideremos la integral doble de $f(x,y) = x \cdot y$ sobre el rectángulo $[0,1] \times [0,2]$. Esta integral se puede calcular analíticamente separando las variables, porque el integrando es el producto de una función de $x$ por una función de $y$:
+
+$$
+  \int_0^1 \int_0^2 x \cdot y \, dy \, dx
+  = \left(\int_0^1 x \, dx\right) \cdot \left(\int_0^2 y \, dy\right)
+  = \frac{1}{2} \cdot 2
+  = 1
+$$
+
+El siguiente bloque calcula esta integral con `calculus::integral()`. La única diferencia respecto al ejemplo anterior es que la lista `bounds` tiene dos elementos, uno para cada variable:
+
+```{r}
+## Integral doble de x*y sobre [0,1] x [0,2].
+## La lista bounds tiene un elemento por cada variable.
+resultado_calc2 <- calculus::integral(expression(x * y),
+                                      bounds = list(x = c(0, 1), y = c(0, 2)))
+resultado_calc2
+
+## Valor de la integral
+resultado_calc2$value
+```
+
+El valor de `$value` es `1`, que coincide exactamente con el resultado analítico. La sintaxis es idéntica a la del ejemplo anterior: solo cambia el contenido de la lista `bounds`. Esta uniformidad es la característica distintiva de `calculus::integral()` frente a `pracma`, que requiere una función distinta para cada dimensión.
+
+<br>
+
+###### **Integral triple** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral triple -->
+<!-- %%%%%%%%%%%%%% -->
+
+El mismo enfoque se extiende sin cambios a tres dimensiones. Consideremos la integral triple de $f(x,y,z) = x \cdot y \cdot z$ sobre el cubo unitario $[0,1] \times [0,1] \times [0,1]$, cuyo valor exacto es $1/8 = 0.125$. Esta integral ya fue calculada con `pracma::integral3()` y con `hcubature()` en las subsecciones anteriores.
+
+La lista `bounds` tiene ahora tres elementos, uno por cada variable:
+
+```{r}
+## Integral triple de x*y*z sobre [0,1] x [0,1] x [0,1].
+resultado_calc3 <- calculus::integral(expression(x * y * z),
+                                      bounds = list(x = c(0, 1),
+                                                    y = c(0, 1),
+                                                    z = c(0, 1)))
+resultado_calc3
+
+## Valor de la integral
+resultado_calc3$value
+```
+
+El valor de `$value` es `0.125`, que coincide exactamente con el resultado analítico $1/8$. La estructura de la llamada es idéntica a la de los ejemplos anteriores: solo cambia el número de elementos de la lista `bounds` y el número de variables en la expresión. Este patrón se generaliza a cualquier número de dimensiones, lo que convierte a `calculus::integral()` en una herramienta especialmente cómoda cuando se trabaja con integrales de dimensionalidad variable.
+
+<br>
+
+###### **Integral de una función sin primitiva elemental** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Integral de una función sin primitiva elemental -->
+<!-- %%%%%%%%%%%%%% -->
+
+Uno de los casos de uso más importantes de la integración numérica es el cálculo de integrales de funciones que no tienen primitiva elemental. Consideremos la función $f(x) = e^{-x^2}$, cuya primitiva no puede expresarse en términos de funciones elementales. Su integral sobre todo el eje real vale $\sqrt{\pi} \approx 1.772454$, como ya vimos en la sección dedicada a `integrate()`. Sin embargo, también podemos calcular su integral sobre un intervalo finito, por ejemplo $[0, 1]$, cuyo valor no tiene una expresión cerrada en términos de funciones elementales:
+
+$$
+  \int_0^1 e^{-x^2} \, dx \approx 0.7468241
+$$
+
+
+$$
+  \int_0^1 e^{-x^2} \, dx = \frac{\sqrt{\pi}}{2} \cdot \mathrm{erf}(1) \approx 0.7468241
+$$
+
+El siguiente bloque calcula esta integral con `calculus::integral()`:
+
+```{r}
+## Integral de e^(-x^2) entre 0 y 1.
+resultado_exp <- calculus::integral(expression(exp(-x^2)),
+                                    bounds = list(x = c(0, 1)))
+resultado_exp$value
+```
+
+El valor de `$value` es `0.7468241`, que coincide con el resultado analítico hasta el séptimo decimal. Este ejemplo muestra que `calculus::integral()` no requiere que la función tenga una primitiva elemental: la integración numérica funciona igual para funciones elementales y para funciones especiales, siempre que la función sea suficientemente suave en el intervalo de integración.
+
+
+<br>
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 Nota sobre la función error</span>**  
+<br>
+El símbolo <span style="color: #FFD700;">$\mathrm{erf}$</span> denota la <span style="color: #FFD700;">**función error** (*error function*)</span>, una función especial que se define mediante la integral:
+
+$$
+  \mathrm{erf}(x) = \frac{2}{\sqrt{\pi}} \int_0^x e^{-t^2} \, dt
+$$
+
+Su nombre proviene de la teoría de errores de medición, donde aparece de forma natural al modelar la acumulación de errores aleatorios. 
+No es una función elemental —no puede expresarse en términos de polinomios, exponenciales, logaritmos o funciones trigonométricas—, sino que se introduce precisamente para poder expresar de forma cerrada las integrales de funciones como $e^{-x^2}$, que tampoco tienen primitiva elemental. 
+En R, la función error está implementada en el paquete base `stats` como `erf()`, y su valor en $x = 1$ es aproximadamente $0.8427008$. 
+Multiplicado por $\sqrt{\pi}/2 \approx 0.8862269$, da el valor de la integral: $0.7468241$.
+
+La función error aparece con frecuencia en física (difusión, conducción de calor), en ingeniería (teoría de señales, comunicaciones) y en probabilidad teórica, donde se relaciona con la función de distribución de la normal estándar mediante la identidad:
+
+$$
+  \Phi(z) = \frac{1}{2} \left[ 1 + \mathrm{erf}\left( \frac{z}{\sqrt{2}} \right) \right]
+$$
+
+Esta relación explica por qué `erf` aparece en algunos contextos probabilísticos, aunque en la práctica estadística se prefiere trabajar directamente con $\Phi$ y con la función `pnorm()` de R, que evitan el cambio de variable intermedio.
+</div>
+
+
+<br>
+
+##### Ventajas y limitaciones de `calculus` {#subsubsec:integral-numerica-calculus-limitaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.4.2                  -->
+<!-- Ventajas y limitaciones de calculus -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete `calculus` ofrece una sintaxis uniforme para la integración numérica de funciones de cualquier número de variables, pero como toda herramienta, tiene ventajas y limitaciones que conviene conocer para elegir el método adecuado en cada situación.
+
+###### **Ventajas** {}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ventajas -->
+<!-- %%%%%%%%%%%%%% -->
+
+- **Sintaxis uniforme para cualquier dimensión.** La misma función `integral()` se utiliza para integrales simples, dobles, triples y de dimensión superior. Solo cambia el número de elementos de la lista `bounds`. Esta uniformidad simplifica el código y evita tener que recordar una función distinta para cada dimensión, como ocurre con `pracma::integral()`, `integral2()` e `integral3()`.
+
+- **Integración de expresiones simbólicas.** El integrando se especifica como un objeto `expression` de R, lo que permite escribir la función de forma compacta y legible. Esta característica es especialmente cómoda para funciones simples, donde la expresión matemática se traduce directamente a código.
+
+- **Dependencia opcional de `cubature`.** Si el paquete `cubature` está instalado, `calculus` lo utiliza internamente como motor de integración numérica, lo que proporciona alta precisión y eficiencia. Si no está instalado, `calculus` recurre a un método de Monte Carlo, que es menos preciso pero no requiere dependencias adicionales. Esta flexibilidad permite adaptar el paquete al entorno disponible.
+
+<br>
+
+###### **Limitaciones** {}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Limitaciones -->
+<!-- %%%%%%%%%%%%%% -->
+
+- **Requiere `expression` o `character`.** A diferencia de `integrate()`, `integral2()`, `integral3()` y `hcubature()`, que aceptan funciones de R definidas con `function(...)`, `calculus::integral()` requiere que el integrando se exprese como un objeto `expression` o como una cadena de caracteres. Esta restricción lo aleja del flujo de trabajo que hemos seguido en el resto del capítulo, donde hemos trabajado con funciones de R. Si el integrando es el resultado de un procedimiento complejo o de una simulación, no puede expresarse fácilmente como una expresión simbólica, lo que limita el uso de `calculus` a funciones que admiten una representación algebraica cerrada.
+
+- **No calcula integrales indefinidas.** La función `integral()` está diseñada para integrales definidas. Si se intenta usar sin especificar los límites en `bounds`, devuelve un error. Para la integración simbólica de primitivas, hay que recurrir a otros paquetes como `mosaicCalc` o `symbolic`, que se estudiaron en la sección de integración simbólica.
+
+- **Cálculo simbólico limitado.** Aunque `calculus` incluye algunas capacidades de cálculo simbólico, su enfoque principal es la integración numérica. Para la manipulación simbólica de expresiones complejas, los paquetes `mosaicCalc` y `symbolic` ofrecen herramientas más completas, aunque con sus propias limitaciones.
+
+- **Precisión dependiente del motor.** La precisión del resultado depende del motor de integración que se utilice. Si `cubature` está instalado, la precisión es alta; si no, el método de Monte Carlo puede dar resultados menos precisos, especialmente en dimensiones altas. Conviene verificar el resultado comparándolo con un valor analítico conocido o con el obtenido mediante otro método cuando sea posible.
+
+<br>
+
+<div id="boxedtext">
+**Comparación con los paquetes anteriores**  
+<br>
+A lo largo de esta sección hemos presentado cuatro enfoques para la integración numérica en R, cada uno con sus propias características:
+
+- **`integrate()`** (R base): integrales simples con funciones de R. Es la opción estándar y la más directa para una variable.
+- **`pracma`**: funciones `integral()`, `integral2()` e `integral3()` para una, dos y tres dimensiones. Acepta funciones de R y permite límites variables. Es la opción natural para dimensiones bajas cuando la región no es rectangular.
+- **`cubature`**: funciones `hcubature()` y `pcubature()` para integrales de cualquier dimensión sobre hipercubos. Acepta funciones de R con argumento vectorial y maneja límites infinitos. Es la opción preferida para dimensiones superiores a tres.
+- **`calculus`**: función `integral()` con sintaxis uniforme para cualquier dimensión. Requiere expresiones simbólicas y depende opcionalmente de `cubature`. Es una opción cómoda cuando el integrando se expresa como una fórmula algebraica y la dimensionalidad varía.
+
+La elección entre estos paquetes depende del problema concreto: la naturaleza del integrando (función de R o expresión), la dimensionalidad de la integral, la forma de la región de integración (rectangular o no) y las dependencias disponibles en el entorno.
+</div>
+
+---
+
+#### Comparación de paquetes para integración numérica {#subsec:integral-numerica-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.5                                           -->
+<!-- Comparación de paquetes para integración numérica         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A lo largo de esta sección hemos presentado cuatro herramientas para la integración numérica en R: la función base `integrate()`, el paquete `pracma` con sus funciones `integral()`, `integral2()` e `integral3()`, el paquete `cubature` con `hcubature()` y `pcubature()`, y el paquete `calculus` con su función `integral()`. Cada una tiene su propio ámbito de aplicación, sus propias ventajas y sus propias limitaciones. La siguiente tabla resume las características principales de cada una, para facilitar la elección del método adecuado en cada situación:
+
+```{r, echo=FALSE}
+tabla.num <- data.frame(
+  Paquete = c("`stats` (base)", "`pracma`", "`cubature`", "`calculus`"),
+  Funcion = c("`integrate()`", "`integral2()`, `integral3()`", "`hcubature()`, `pcubature()`", "`integral()`"),
+  Dimension = c("1D", "2D, 3D", "Cualquier dimensión", "Cualquier dimensión"),
+  `Límites variables` = c("No aplica", "Sí (como funciones)", "No (solo hipercubos)", "No (solo hipercubos)"),
+  `Límites infinitos` = c("Sí", "Sí (solo 1D)", "Sí", "Sí"),
+  `Trabaja con funciones de R` = c("Sí", "Sí", "Sí (argumento vectorial)", "No (requiere `expression`)"),
+  `Estima error` = c("Sí", "Sí (solo 1D y 2D)", "Sí", "Sí"),
+  Disponibilidad = c("Base", "CRAN", "CRAN", "CRAN"),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla.num,
+  col.names = c(
+    "Paquete",
+    "Función",
+    "Dimensión",
+    "Límites variables",
+    "Límites infinitos",
+    "Trabaja con funciones de R",
+    "Estima error",
+    "Disponibilidad"
+  ),
+  align = "l",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 13
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "3.5em" else "8em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "4.2em" else "11em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "3.5em" else "9em") |>
+  kableExtra::column_spec(4, width = if (knitr::is_latex_output()) "3.8em" else "10em") |>
+  kableExtra::column_spec(5, width = if (knitr::is_latex_output()) "3.5em" else "8em") |>
+  kableExtra::column_spec(6, width = if (knitr::is_latex_output()) "4.9em" else "13em") |>
+  kableExtra::column_spec(7, width = if (knitr::is_latex_output()) "3.5em" else "8em") |>
+  kableExtra::column_spec(8, width = if (knitr::is_latex_output()) "3.5em" else "8em")
+```
+
+<br>
+
+A continuación se explican las diferencias más importantes entre los paquetes, columna por columna.
+
+* **Dimensión.** La función base `integrate()` solo resuelve integrales de una variable. El paquete `pracma` cubre hasta tres dimensiones, con una función distinta para cada caso: `integral()` para una, `integral2()` para dos e `integral3()` para tres. Los paquetes `cubature` y `calculus` manejan cualquier número de dimensiones con una misma función, aunque el costo computacional crece rápidamente con la dimensión.
+
+* **Límites variables.** Solo `pracma::integral2()` e `integral3()` permiten que los límites de integración sean funciones de las variables exteriores, lo que los hace adecuados para integrar sobre regiones no rectangulares en dos y tres dimensiones. Los paquetes `cubature` y `calculus` solo integran sobre hipercubos, es decir, regiones definidas por límites constantes. Para integrar sobre regiones no rectangulares con estos paquetes, es necesario hacer un cambio de variable que transforme la región en un hipercubo, o descomponer la integral en varias integrales sobre hipercubos. La función base `integrate()` es un caso especial: como solo hay una variable, no hay límites variables en el sentido multidimensional, aunque los límites sí pueden ser funciones si se pasa un parámetro adicional.
+
+* **Límites infinitos.** `integrate()`, `hcubature()`, `pcubature()` y `calculus::integral()` manejan directamente límites infinitos, porque transforman internamente las variables para trabajar sobre un dominio acotado. `pracma::integral()` también los maneja para integrales simples, pero `pracma::integral2()` e `integral3()` no los soportan directamente, porque están diseñados para regiones acotadas.
+
+* **Trabaja con funciones de R.** `integrate()`, `pracma` y `cubature` aceptan funciones de R definidas con `function(...)`, lo que los hace naturales para el flujo de trabajo que hemos seguido en el resto del capítulo. `cubature`, en particular, requiere que la función acepte un **único argumento vectorial**, no argumentos separados. `calculus::integral()` requiere que el integrando se exprese como un objeto `expression` o como una cadena de caracteres, lo que lo aleja de la sintaxis habitual de R, aunque tiene la ventaja de que la expresión matemática se traduce directamente a código.
+
+* **Estima el error.** `integrate()`, `hcubature()` y `pcubature()` devuelven el valor de la integral junto con una estimación del error absoluto, lo que permite juzgar la fiabilidad del resultado. `pracma::integral2()` devuelve el valor y el error como componentes separados de una lista, mientras que `pracma::integral()` e `integral3()` devuelven solo el valor numérico, sin estimación del error. `calculus::integral()` devuelve una lista con varios componentes, entre ellos el valor de la integral y, en algunos casos, el error estimado, dependiendo del motor de cálculo utilizado. En los casos en los que no hay estimación del error, la verificación debe hacerse comparando con un valor analítico conocido o con el resultado obtenido mediante otro método.
+
+<br>
+
+##### Recomendación {#subsec:integral-numerica-recomendacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3.5.1                  -->
+<!-- Recomendación -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La elección del paquete depende de la dimensionalidad de la integral, la forma de la región de integración, la naturaleza del integrando y la disponibilidad de dependencias en el entorno. La siguiente guía resume las recomendaciones para los casos más frecuentes:
+
+1. **Integrales unidimensionales.** Usar la función base `integrate()`. Es simple, rápida, está disponible sin instalar paquetes adicionales, maneja límites infinitos y devuelve una estimación del error. Es la opción natural para cualquier integral de una variable, salvo que se necesite elegir explícitamente entre distintos métodos de cuadratura, en cuyo caso `pracma::integral()` ofrece esa posibilidad.
+
+2. **Integrales dobles o triples sobre regiones rectangulares.** Usar `cubature::hcubature()`. Aunque `pracma::integral2()` e `integral3()` también funcionan en estos casos, `hcubature()` tiene la ventaja de aceptar límites infinitos, devolver una estimación del error y estar implementada en C con algoritmos adaptativos muy eficientes.
+
+3. **Integrales dobles o triples sobre regiones no rectangulares.** Usar `pracma::integral2()` o `pracma::integral3()`, que permiten especificar los límites variables como funciones de las variables exteriores. Es la única opción entre las presentadas que maneja directamente este tipo de regiones. Si se prefiere usar `cubature`, es necesario hacer un cambio de variable o descomponer la integral en varias integrales sobre regiones rectangulares.
+
+4. **Integrales de dimensión superior a tres.** Usar `cubature::hcubature()` o `cubature::pcubature()`. Son las únicas funciones presentadas que manejan integrales de dimensión arbitraria sobre hipercubos. El costo computacional crece rápidamente con la dimensión, por lo que para dimensiones muy altas (más de 10) conviene considerar alternativas como el muestreo de Monte Carlo.
+
+5. **Integrandos expresados como expresiones simbólicas.** Usar `calculus::integral()`. Es cómoda cuando el integrando se escribe naturalmente como una fórmula algebraica y se quiere una sintaxis uniforme para cualquier dimensión. Si el integrando es el resultado de un procedimiento complejo o de una simulación, esta opción no es viable, porque requiere que el integrando se exprese como un objeto `expression` o como una cadena de caracteres.
+
+<br>
+
+<div id="boxedtext">
+**Recomendación general**  
+<br>
+Para la mayoría de los problemas de integración numérica que aparecen en un curso de cálculo universitario, la combinación de `integrate()` para una variable, `pracma::integral2()` o `integral3()` para dos o tres variables con límites variables, y `cubature::hcubature()` para dimensiones superiores o límites infinitos cubre prácticamente todas las necesidades. El paquete `calculus` es una alternativa útil cuando el integrando se expresa naturalmente como una fórmula algebraica, pero su requisito de trabajar con `expression` en lugar de funciones de R lo aparta del flujo de trabajo que hemos seguido en el resto del capítulo.
+
+En todos los casos, conviene verificar los resultados comparándolos con valores analíticos conocidos o con los obtenidos mediante otro método cuando sea posible. La integración numérica no reemplaza al cálculo simbólico: lo complementa, y su valor principal es permitir el cálculo de integrales que no admiten una primitiva elemental o que surgen de datos o procedimientos numéricos.
+</div>
+
+---
+
+### Aplicaciones {#sec:integral-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Aplicaciones                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las integrales aparecen de forma natural en muchas disciplinas científicas, y su cálculo computacional permite resolver problemas aplicados de forma eficiente. A continuación se presentan aplicaciones en distintas áreas: geometría, física, probabilidad y estadística, economía y biología. En cada caso, el objetivo es mostrar cómo el cálculo de una integral permite responder una pregunta concreta sobre el modelo, y cómo R facilita ese cálculo.
+
+#### Aplicaciones geométricas {#subsec:integral-aplicaciones-geometricas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.1                                           -->
+<!-- Aplicaciones geométricas                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las integrales definidas permiten calcular áreas, volúmenes y longitudes de curvas. Son las aplicaciones más directas del concepto de integral y aparecen en los cursos de Cálculo I y II.
+
+##### Área entre dos curvas {#subsubsec:integral-aplicaciones-geometricas-area}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.1.1                  -->
+<!-- Área entre dos curvas -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El área entre dos curvas $f(x)$ y $g(x)$ en un intervalo $[a, b]$ se calcula como:
+
+$$
+A = \int_a^b |f(x) - g(x)| \, dx
+$$
+
+Si $f(x) \geq g(x)$ en todo el intervalo, la integral se simplifica a $\int_a^b (f(x) - g(x)) \, dx$.
+
+Calculemos el área entre $f(x) = x^2$ y $g(x) = x$ en el intervalo $[0, 1]$. Las curvas se cortan en $x = 0$ y $x = 1$, y en ese intervalo $x \geq x^2$:
+
+```{r}
+## Definimos las funciones
+f <- function(x) x^2
+g <- function(x) x
+
+## Área entre las curvas (g por encima de f en [0,1])
+area <- integrate(function(x) g(x) - f(x), lower = 0, upper = 1)
+area$value
+```
+
+La siguiente gráfica muestra las dos curvas y el área entre ellas:
+
+```{r, echo=FALSE}
+## Gráfico de las curvas y el área entre ellas
+curve(g, from = 0, to = 1, col = "darkblue", lwd = 2,
+      xlab = "x", ylab = "y", main = "Área entre dos curvas")
+curve(f, from = 0, to = 1, col = "darkred", lwd = 2, add = TRUE)
+
+## Rellenamos el área entre las curvas
+x_fill <- seq(0, 1, length.out = 100)
+polygon(c(x_fill, rev(x_fill)),
+        c(g(x_fill), rev(f(x_fill))),
+        col = rgb(0.5, 0.5, 0.5, 0.3), border = NA)
+
+## Leyenda
+legend("topleft", legend = c("g(x) = x", "f(x) = x^2"),
+       col = c("darkblue", "darkred"), lwd = 2, bty = "n")
+```
+
+<br>
+
+##### Longitud de arco {#subsubsec:integral-aplicaciones-geometricas-longitudarco}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.1.2                  -->
+<!-- Longitud de arco -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La longitud de una curva $y = f(x)$ entre $x = a$ y $x = b$ se calcula como:
+
+$$
+L = \int_a^b \sqrt{1 + [f'(x)]^2} \, dx
+$$
+
+Calculemos la longitud de arco de la curva $f(x) = x^2$ entre $x = 0$ y $x = 1$:
+
+```{r}
+## Función y su derivada
+f <- function(x) x^2
+f_prima <- Deriv::Deriv(f, "x")
+
+## Longitud de arco
+longitud <- integrate(function(x) sqrt(1 + f_prima(x)^2), lower = 0, upper = 1)
+longitud$value
+```
+
+<br>
+
+##### Volumen de un sólido de revolución {#subsubsec:integral-aplicaciones-geometricas-volumenrevolucion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.1.3                  -->
+<!-- Volumen de un sólido de revolución -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El volumen del sólido generado al girar la curva $y = f(x)$ alrededor del eje $x$ entre $x = a$ y $x = b$ se calcula como:
+
+$$
+V = \pi \int_a^b [f(x)]^2 \, dx
+$$
+
+Calculemos el volumen del sólido generado al girar $f(x) = \sqrt{x}$ alrededor del eje $x$ entre $x = 0$ y $x = 1$:
+
+```{r}
+## Función
+f <- function(x) sqrt(x)
+
+## Volumen del sólido de revolución
+volumen <- pi * integrate(function(x) f(x)^2, lower = 0, upper = 1)$value
+volumen
+```
+
+---
+
+#### Aplicaciones en física {#subsec:integral-aplicaciones-fisica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.2                                           -->
+<!-- Aplicaciones en física                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En física, las integrales se utilizan para calcular trabajo, centro de masa, momento de inercia y otras cantidades que involucran la acumulación de una variable a lo largo de una distancia.
+
+##### Trabajo realizado por una fuerza variable {#subsubsec:integral-aplicaciones-fisica-trabajo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.2.1                  -->
+<!-- Trabajo realizado por una fuerza variable -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El trabajo realizado por una fuerza variable $F(x)$ que mueve un objeto desde $x = a$ hasta $x = b$ se calcula como:
+
+$$
+W = \int_a^b F(x) \, dx
+$$
+
+Supongamos que la fuerza necesaria para estirar un resorte una distancia $x$ desde su posición de equilibrio está dada por la ley de Hooke, $F(x) = kx$, con $k = 50$ N/m. Calculemos el trabajo necesario para estirar el resorte desde $x = 0$ hasta $x = 0.2$ m:
+
+```{r}
+## Constante del resorte
+k <- 50
+
+## Función de fuerza
+F <- function(x) k * x
+
+## Trabajo realizado
+trabajo <- integrate(F, lower = 0, upper = 0.2)
+trabajo$value
+```
+
+El trabajo realizado es de 1 J (julio).
+
+
+<br>
+
+##### Centro de masa de una varilla {#subsubsec:integral-aplicaciones-centro-masa}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.2.2                  -->
+<!-- Centro de masa de una varilla  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El centro de masa de una varilla de longitud $L$ con densidad lineal variable $\rho(x)$ se calcula como:
+
+$$
+\bar{x} = \frac{\int_0^L x \cdot \rho(x) \, dx}{\int_0^L \rho(x) \, dx}
+$$
+
+Consideremos una varilla de longitud 2 m cuya densidad varía linealmente según $\rho(x) = 1 + 0.5x$ kg/m. Calculemos el centro de masa:
+
+```{r}
+## Densidad lineal
+rho <- function(x) 1 + 0.5 * x
+
+## Momento (numerador)
+momento <- integrate(function(x) x * rho(x), lower = 0, upper = 2)$value
+
+## Masa total (denominador)
+masa <- integrate(rho, lower = 0, upper = 2)$value
+
+## Centro de masa
+centro_masa <- momento / masa
+centro_masa
+```
+
+
+---
+
+#### Aplicaciones en probabilidad y estadística {#subsec:integral-aplicaciones-probabilidad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.3                                           -->
+<!-- Aplicaciones en probabilidad y estadística            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En probabilidad y estadística, las integrales se utilizan para calcular probabilidades, valores esperados y varianzas de variables aleatorias continuas.
+
+##### Valor esperado de una variable aleatoria continua {#subsubsec:integral-aplicaciones-valor-esperado}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.3.1                  -->
+<!-- Valor esperado de una variable aleatoria continua -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El valor esperado (o media) de una variable aleatoria continua $X$ con función de densidad $f(x)$ se define como:
+
+$$
+  \text{E}[X] = \int_{-\infty}^{\infty} x \cdot f(x) \, dx
+$$
+
+Consideremos una variable aleatoria con distribución uniforme en el intervalo $[0, 1]$, cuya densidad es $f(x) = 1$ para $x \in [0, 1]$. Calculemos su valor esperado:
+
+```{r}
+## Función de densidad
+f_dens <- function(x) 1
+
+## Valor esperado
+E_X <- integrate(function(x) x * f_dens(x), lower = 0, upper = 1)$value
+E_X
+```
+
+El valor esperado es 0.5, como era de esperar para una distribución uniforme en $[0, 1]$.
+
+<br>
+
+##### Varianza de una variable aleatoria continua {#subsubsec:integral-aplicaciones-varianza}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.3.2                  -->
+<!-- Varianza de una variable aleatoria continua -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La varianza de una variable aleatoria continua se calcula como:
+
+$$
+\text{var}(X) = \text{E}[X^2] - (\text{E}[X])^2 = \int_{-\infty}^{\infty} x^2 \cdot f(x) \, dx - (\text{E}[X])^2
+$$
+
+Para la misma distribución uniforme en $[0, 1]$:
+
+```{r}
+## Segundo momento
+E_X2 <- integrate(function(x) x^2 * f_dens(x), lower = 0, upper = 1)$value
+
+## Varianza
+varianza <- E_X2 - E_X^2
+varianza
+```
+
+
+<br>
+
+##### Probabilidad de un intervalo {#subsubsec:integral-aplicaciones-probabilidad-intervalo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.3.3                  -->
+<!-- Probabilidad de un intervalo -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La probabilidad de que una variable aleatoria continua tome un valor en el intervalo $[a, b]$ se calcula como:
+
+$$
+  P(a \leq X \leq b) = \int_a^b f(x) \, dx
+$$
+
+Para una variable aleatoria con distribución exponencial de parámetro $\lambda = 2$, cuya densidad es $f(x) = 2e^{-2x}$ para $x \geq 0$, calculemos la probabilidad de que $X$ esté entre 0 y 1:
+
+```{r}
+## Función de densidad exponencial
+f_exp <- function(x) 2 * exp(-2 * x)
+
+## Probabilidad entre 0 y 1
+prob <- integrate(f_exp, lower = 0, upper = 1)
+prob$value
+```
+
+
+---
+
+#### Aplicaciones en economía {#subsec:integral-aplicaciones-economia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.4                                           -->
+<!-- Aplicaciones en economía                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En economía, las integrales se utilizan para calcular excedentes del consumidor y del productor, valor presente de flujos de caja continuos, y otras cantidades acumuladas.
+
+##### Excedente del consumidor {#subsubsec:integral-aplicaciones-excedente-consumidor}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.4.1                  -->
+<!-- Excedente del consumidor -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El excedente del consumidor es el área comprendida entre la curva de demanda y el precio de equilibrio. Si la función de demanda es $D(q) = 100 - 2q$ y el precio de equilibrio es $p^* = 40$, la cantidad de equilibrio es $q^* = 30$. El excedente del consumidor es:
+
+$$
+CS = \int_0^{q^*} D(q) \, dq - p^* \cdot q^*
+$$
+
+```{r}
+## Función de demanda
+D <- function(q) 100 - 2*q
+
+## Precio y cantidad de equilibrio
+p_star <- 40
+q_star <- 30
+
+## Excedente del consumidor
+CS <- integrate(D, lower = 0, upper = q_star)$value - p_star * q_star
+CS
+```
+
+El resultado es $CS = 900 - 1200 = 300$.
+
+<br>
+
+##### Excedente del productor {#subsubsec:integral-aplicaciones-excedente-productor}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.4.2                  -->
+<!-- Excedente del productor -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El excedente del productor es el área comprendida entre el precio de equilibrio y la curva de oferta. Si la función de oferta es $S(q) = 10 + 2q$, con el mismo equilibrio:
+
+$$
+PS = p^* \cdot q^* - \int_0^{q^*} S(q) \, dq
+$$
+
+```{r}
+## Función de oferta
+S <- function(q) 10 + 2*q
+
+## Excedente del productor
+PS <- p_star * q_star - integrate(S, lower = 0, upper = q_star)$value
+PS
+```
+
+<br>
+
+##### Valor presente de un flujo de caja continuo {#subsubsec:integral-aplicaciones-valor-presente}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.4.3                  -->
+<!-- Valor presente de un flujo de caja continuo -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Si una empresa recibe un flujo de caja continuo $f(t)$ durante un período de $T$ años, el valor presente de ese flujo, descontado a una tasa de interés $r$, se calcula como:
+
+$$
+VP = \int_0^T f(t) e^{-rt} \, dt
+$$
+
+Supongamos que el flujo de caja es constante, $f(t) = 1000$ por año, la tasa de descuento es $r = 0.05$ y el período es $T = 10$ años. Calculemos el valor presente:
+
+```{r}
+## Flujo de caja constante
+f <- function(t) 1000
+
+## Tasa de descuento y período
+r <- 0.05
+T <- 10
+
+## Valor presente
+VP <- integrate(function(t) f(t) * exp(-r * t), lower = 0, upper = T)
+VP$value
+```
+
+
+---
+
+#### Aplicaciones en biología {#subsec:integral-aplicaciones-biologia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.5                                           -->
+<!-- Aplicaciones en biología                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En biología, las integrales se utilizan para calcular áreas bajo curvas de crecimiento, volúmenes de células, flujos a través de membranas y otras cantidades acumuladas.
+
+##### Área bajo una curva de crecimiento {#subsubsec:integral-aplicaciones-crecimiento}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.5.1                  -->
+<!-- Área bajo una curva de crecimiento -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Supongamos que el tamaño de una población sigue una curva logística $N(t) = \frac{100}{1 + 9e^{-0.5t}}$, donde $t$ se mide en años. El área bajo la curva entre $t = 0$ y $t = 10$ representa la "acumulación total" de población-año en ese período. Calculemos esa área:
+
+```{r}
+## Función de población
+N <- function(t) 100 / (1 + 9 * exp(-0.5 * t))
+
+## Área bajo la curva entre 0 y 10
+area <- integrate(N, lower = 0, upper = 10)
+area$value
+```
+
+<br>
+
+##### Flujo a través de una membrana {#subsubsec:integral-aplicaciones-membrana}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4.5.2                  -->
+<!-- Flujo a través de una membrana -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La cantidad total de una sustancia que atraviesa una membrana desde $t = 0$ hasta $t = T$ se calcula integrando la tasa de flujo $J(t)$:
+
+$$
+Q = \int_0^T J(t) \, dt
+$$
+
+Supongamos que la tasa de flujo decrece exponencialmente según $J(t) = 5e^{-0.3t}$ (en mg/s). Calculemos la cantidad total que atraviesa la membrana en los primeros 10 segundos:
+
+```{r}
+## Tasa de flujo
+J <- function(t) 5 * exp(-0.3 * t)
+
+## Cantidad total
+Q <- integrate(J, lower = 0, upper = 10)
+Q$value
+```
+
+---
+
+### Advertencias y buenas prácticas {#sec:integral-adv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Advertencias y buenas prácticas                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A lo largo de esta parte del capítulo hemos utilizado dos enfoques complementarios para el cálculo integral: el **simbólico**, con los paquetes `mosaicCalc` y `symbolic`, y el **numérico**, con las funciones `integrate()`, `pracma`, `cubature` y `calculus`. Cada uno tiene sus propias ventajas y limitaciones, y conviene tenerlas presentes para elegir el enfoque adecuado en cada situación y para interpretar correctamente los resultados. En esta sección reunimos las advertencias y buenas prácticas más importantes, organizadas en dos bloques: el cálculo simbólico y el cálculo numérico.
+
+
+#### Sobre el cálculo simbólico {#subsec:integral-adv-simbolico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.1                                           -->
+<!-- Sobre el cálculo simbólico                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+* **No todas las funciones tienen primitiva elemental.** La integración simbólica no es un procedimiento mecánico como la derivación: existen funciones elementales cuya primitiva no puede expresarse en términos de funciones elementales. Los ejemplos clásicos son $e^{-x^2}$, $\sin(x)/x$ y $\sqrt{1+x^4}$. Frente a estas funciones, ningún paquete de cálculo simbólico puede devolver una primitiva exacta, porque matemáticamente no existe en términos de funciones elementales. La única alternativa es la integración numérica. Conviene tener presente esta limitación desde el principio para no perder tiempo intentando obtener una primitiva que no existe.
+
+* **La función devuelta puede recurrir silenciosamente a la integración numérica.** Cuando `mosaicCalc::antiD()` no puede encontrar una primitiva simbólica, devuelve una función basada en integración numérica. Este comportamiento puede pasar inadvertido: la función resultante se evalúa correctamente y devuelve un valor numérico, pero internamente está aproximando la integral en lugar de evaluar una expresión exacta. Para detectar este comportamiento, se puede examinar la estructura de la función devuelta con `str()` o, mejor aún, verificar el resultado contra un valor analítico conocido cuando esté disponible.
+
+* **La forma de la primitiva puede diferir de la esperada.** Los paquetes de integración simbólica delegan el cálculo a sistemas de álgebra computacional que aplican reglas automáticas de simplificación. Como consecuencia, la primitiva devuelta puede aparecer en una forma factorizada, simplificada o de otra manera distinta a la que uno escribiría manualmente. Por ejemplo, `antiD()` puede devolver $x(x^2 - x + 1)$ en lugar de $x^3 - x^2 + x$. Ambas expresiones son algebraicamente equivalentes, pero la primera no es la que aparece habitualmente en los libros de texto. Si se prefiere la forma desarrollada, se puede expandir la expresión con las herramientas del paquete subyacente, o simplemente reconocer que ambas formas son equivalentes.
+
+* **Verificación de la primitiva.** Siempre conviene verificar que la primitiva encontrada es correcta, derivándola y comprobando que coincide con la función original. Para ello se puede usar el paquete `Deriv` para derivación simbólica, o `numDeriv` para derivación numérica. La verificación es especialmente importante cuando la función es compleja o cuando se sospecha que el paquete ha recurrido internamente a la integración numérica.
+
+* **Constante de integración.** Los paquetes de integración simbólica generalmente omiten la constante de integración $C$, devolviendo una de las infinitas primitivas de la función. Es importante recordar que la primitiva no es única: todas las primitivas de una función difieren en una constante aditiva. En `mosaicCalc::antiD()`, la constante se especifica con el argumento `C`, lo que permite obtener la primitiva que pasa por un punto concreto. Este detalle es relevante cuando se necesita una primitiva particular, por ejemplo, para calcular una integral definida con condiciones iniciales.
+
+* **Dependencia del motor simbólico.** Los paquetes `mosaicCalc` y `symbolic` delegan el cálculo simbólico a `Ryacas`, que a su vez utiliza el sistema de álgebra computacional *yacas*. Este motor es menos potente que otros sistemas como SymPy o Mathematica, y como consecuencia algunas integrales que podrían resolverse simbólicamente con otros sistemas pueden no ser resueltas, o pueden devolver expresiones más complicadas de lo necesario. Conviene ser consciente de esta limitación y no asumir que la imposibilidad de encontrar una primitiva con estos paquetes implica que la primitiva no exista.
+
+* **Integrales definidas.** Para calcular una integral definida con los paquetes simbólicos, el procedimiento consiste en obtener primero la primitiva y luego evaluarla en los límites superior e inferior, restando. Este enfoque es el mismo que se enseña en un curso de cálculo y devuelve el valor exacto de la integral. Es importante recordar que la constante de integración se cancela en la resta, por lo que no importa qué primitiva se use: el resultado de la integral definida es independiente de $C$.
+
+
+---
+
+#### Sobre el cálculo numérico {#subsec:integral-adv-numerico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5.2                                           -->
+<!-- Sobre el cálculo numérico                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+* **Verificación de resultados.** La integración numérica no devuelve una expresión exacta, sino una aproximación con una estimación del error. Siempre conviene verificar los resultados, especialmente cuando la función no es suave o tiene singularidades. La verificación puede hacerse de tres formas: comparando con un valor analítico conocido, comparando con el resultado obtenido mediante otro método o paquete, o evaluando la integral en un caso particular cuya solución se conozca de antemano. La verificación es especialmente importante cuando el resultado se va a utilizar para tomar decisiones o para reportar conclusiones.
+
+* **Funciones no suaves.** Si la función tiene discontinuidades, picos muy estrechos o cambios bruscos de pendiente, el algoritmo de integración puede muestrear puntos que no capturan correctamente el comportamiento local de la función y, en consecuencia, subestimar el error o devolver un valor inexacto. En estos casos, conviene dividir la integral en subintervalos donde la función sea suave y aplicar la integración a cada uno por separado, sumando los resultados. Esta estrategia, aunque manual, produce resultados más fiables que aplicar el algoritmo directamente sobre toda la región.
+
+* **Límites infinitos.** `integrate()`, `hcubature()`, `pcubature()` y `calculus::integral()` manejan límites infinitos transformando internamente las variables para trabajar sobre un dominio acotado. Esta transformación es eficiente cuando la función decae rápidamente en las colas, pero puede ser problemática cuando la función decae lentamente o tiene oscilaciones que se prolongan indefinidamente. En estos casos, el error estimado puede ser mayor que en los ejemplos habituales, y conviene verificar el resultado con métodos alternativos o compararlo con una solución analítica cuando sea posible.
+
+* **Control de la precisión.** La precisión de la integración numérica se controla mediante los argumentos de tolerancia (`rel.tol`, `abs.tol`, `tol` según la función). El valor por defecto suele ser suficiente para la mayoría de los casos, pero puede ser necesario ajustarlo cuando la integral es muy pequeña (caso en el que la tolerancia relativa puede ser demasiado exigente) o cuando se necesita una precisión específica. Conviene tener presente que reducir la tolerancia aumenta el tiempo de cómputo, y que valores demasiado pequeños pueden no mejorar significativamente el resultado si la función no es lo suficientemente suave o si el algoritmo ya ha alcanzado el límite de la aritmética de punto flotante.
+
+* **Requisito de vectorización.** Las funciones de integración requieren que el integrando esté vectorizado, es decir, que pueda recibir un vector de valores y devolver un vector de resultados de la misma longitud. Si la función contiene condicionales con `if` o bucles internos, es necesario envolverla con `Vectorize()` antes de pasarla a las funciones de integración. Este requisito es común a `integrate()`, `pracma::integral()`, `pracma::integral2()`, `pracma::integral3()` y `cubature::hcubature()`, aunque en `cubature` la vectorización tiene un formato particular: la función debe aceptar un vector y devolver un escalar, o aceptar una matriz y devolver un vector si se usa `vectorInterface = TRUE`.
+
+* **Paso de parámetros adicionales.** Cuando se pasan parámetros adicionales a la función integrando a través del argumento `...`, conviene asegurarse de que los nombres de esos parámetros no coincidan con los nombres de los argumentos propios de la función de integración. Por ejemplo, si se pasa un parámetro llamado `tol` a `integrate()`, el valor puede interpretarse como la tolerancia en lugar de como un parámetro de la función. La recomendación es usar nombres descriptivos que no coincidan con los argumentos estándar de las funciones de integración, o pasar los parámetros a través de una función auxiliar que los capture explícitamente.
+
+* **Diferentes estructuras de retorno.** Las funciones de integración de los distintos paquetes no devuelven el mismo tipo de objeto. `integrate()` devuelve una lista con `$value` y `$abs.error`. `pracma::integral()` devuelve un valor numérico escalar sin estimación del error. `pracma::integral2()` devuelve una lista con `$Q` y `$error`. `pracma::integral3()` devuelve un valor numérico escalar. `cubature::hcubature()` devuelve una lista con `$integral`, `$error`, `$functionEvaluations` y `$returnCode`. `calculus::integral()` devuelve una lista con `$value` y otros componentes que dependen del motor de cálculo. Esta diversidad de estructuras puede provocar errores si se asume que todas las funciones devuelven el mismo tipo de objeto. Conviene consultar siempre la documentación (`?integrate`, `?integral2`, `?hcubature`, etc.) para conocer la estructura exacta del valor de retorno antes de escribir código que dependa de ella.
+
+* **Coordenadas polares en `pracma::integral2()`.** Cuando se usa el argumento `sector = TRUE` en `pracma::integral2()`, la región de integración se describe en coordenadas polares, pero el integrando **sigue expresándose en coordenadas cartesianas**. La función aplica internamente el jacobiano $r$ de la transformación. Por lo tanto, el usuario **no debe incluir el factor $r$** en el integrando: si lo hace, el jacobiano se aplica dos veces y el resultado es incorrecto. Este es un punto que suele generar confusión, porque muchos usuarios asumen que `sector = TRUE` transforma también el integrando. La regla es simple: **la región se describe en polares, el integrando se escribe en cartesianas, y el jacobiano lo aplica la función**.
+
+* **Coste computacional.** El costo computacional de la integración numérica crece rápidamente con la dimensión del problema y con la precisión solicitada. Para funciones que se evalúan muchas veces, conviene usar tolerancias moderadas y un número de evaluaciones razonable. En dimensiones altas (más de 10), el costo puede volverse prohibitivo, y conviene considerar alternativas como el muestreo de Monte Carlo o los métodos de cuadratura dispersa. Estas alternativas están fuera del alcance de este capítulo, pero el lector interesado puede consultar la bibliografía especializada.
+
+<br>
+
+<div id="boxedtext">
+**Recomendación general**  
+<br>
+La integración simbólica y la integración numérica no son enfoques alternativos, sino complementarios. Siempre que sea posible, conviene intentar primero la integración simbólica, porque devuelve el valor exacto de la integral y permite comprender la estructura de la primitiva. Cuando la integración simbólica no es viable —porque la primitiva no existe en términos de funciones elementales, porque la función solo está disponible a través de datos, o porque la complejidad de la expresión lo hace impracticable—, se recurre a la integración numérica, que aproxima el valor de la integral con una estimación del error.
+
+En todos los casos, conviene verificar los resultados comparándolos con valores analíticos conocidos o con los obtenidos mediante otro método cuando sea posible. La integración, tanto simbólica como numérica, es una herramienta poderosa, pero requiere una comprensión clara de sus limitaciones y un uso cuidadoso de las funciones que la implementan. La práctica recomendada es combinar ambos enfoques: usar la integración simbólica para obtener resultados exactos cuando sea posible, y la integración numérica para verificar, explorar y extender esos resultados a situaciones donde la solución exacta no está disponible.
+</div>
+
+<!-- --- -->
+
+<!-- # Resumen {#sec:integral-resumen} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Resumen                                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- En esta tercera parte del capítulo hemos presentado las principales herramientas que R ofrece para el cálculo integral, organizadas en dos enfoques complementarios: la **integración simbólica** y la **integración numérica**. Cada enfoque tiene su propio ámbito de aplicación, sus propias ventajas y sus propias limitaciones, y la elección entre uno y otro depende de las características de la función a integrar y del problema que se quiera resolver. -->
+
+<!-- ## Integración simbólica {#subsec:integral-resumen-simbolico} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.1                                           -->
+<!-- Integración simbólica                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- La integración simbólica permite encontrar primitivas exactas de funciones cuando estas existen en términos de funciones elementales. A lo largo del capítulo hemos trabajado con dos paquetes principales: -->
+
+<!-- - **`mosaicCalc::antiD()`**, que calcula primitivas a partir de fórmulas de R con la notación `~`. Su sintaxis es intuitiva para quienes ya conocen las fórmulas de R, y devuelve una función que puede evaluarse directamente para obtener integrales definidas. Permite especificar la constante de integración mediante el argumento `C`, y admite funciones de R definidas como objetos `function` dentro de la fórmula. -->
+
+<!-- - **`symbolic::integrate()`**, que convierte funciones de R a expresiones simbólicas mediante `as_symbolic()` y calcula primitivas con `integrate()`. Su enfoque es más flexible para manipular expresiones simbólicas y para trabajar con funciones de varias variables, aunque requiere instalación desde GitHub y su flujo de trabajo es ligeramente menos directo que el de `mosaicCalc`. -->
+
+<!-- Ambos paquetes delegan el cálculo simbólico a `yacas` como motor subyacente. Este detalle tiene dos consecuencias prácticas que conviene recordar: por un lado, algunas integrales que podrían resolverse con otros sistemas de álgebra computacional más potentes pueden no ser resueltas o pueden devolver expresiones más complicadas de lo necesario; por otro, cuando la integración simbólica no es posible, los paquetes pueden recurrir silenciosamente a la integración numérica, devolviendo una función que aproxima la integral sin advertirlo explícitamente. -->
+
+<!-- Un aspecto importante que hemos destacado es que la integración simbólica **no siempre es posible**: existen funciones elementales, como $e^{-x^2}$ o $\sin(x)/x$, cuya primitiva no puede expresarse en términos de funciones elementales. En esos casos, la única alternativa es la integración numérica. Conocer esta limitación desde el principio evita perder tiempo intentando obtener una primitiva que matemáticamente no existe. -->
+
+<!-- --- -->
+
+<!-- ## Integración numérica {#subsec:integral-resumen-numerico} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.2                                           -->
+<!-- Integración numérica                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- La integración numérica aproxima el valor de la integral definida $\int_a^b f(x) \, dx$ mediante métodos de cuadratura que combinan evaluaciones de la función con pesos adecuados. A diferencia de la integración simbólica, no requiere que exista una primitiva elemental y acepta funciones de R sin restricciones. A lo largo del capítulo hemos presentado cuatro herramientas principales: -->
+
+<!-- - **`integrate()` (base de R)**, para integrales unidimensionales. Maneja límites finitos e infinitos, admite parámetros adicionales a través de `...`, devuelve el valor de la integral junto con una estimación del error absoluto, y permite ajustar la tolerancia y el número máximo de subintervalos. Es la opción estándar para una variable. -->
+
+<!-- - **`pracma`**, con sus funciones `integral()`, `integral2()` e `integral3()` para integrales de una, dos y tres dimensiones. Acepta funciones de R y permite especificar límites variables como funciones de las variables exteriores, lo que lo hace especialmente adecuado para integrar sobre regiones no rectangulares en dos y tres dimensiones. `integral()` e `integral2()` devuelven el valor y una estimación del error; `integral3()` devuelve solo el valor numérico. -->
+
+<!-- - **`cubature`**, con sus funciones `hcubature()` y `pcubature()` para integrales de cualquier dimensión sobre hipercubos. Acepta funciones de R con argumento vectorial, maneja límites infinitos, devuelve el valor de la integral junto con una estimación del error y el número de evaluaciones, y proporciona un código de retorno que permite verificar si el algoritmo convergió. Es la opción preferida para dimensiones superiores a tres. -->
+
+<!-- - **`calculus::integral()`**, con una sintaxis uniforme para cualquier dimensión. Requiere que el integrando se exprese como un objeto `expression` o como una cadena de caracteres, y depende opcionalmente de `cubature` como motor de cálculo. Es una opción cómoda cuando el integrando se escribe naturalmente como una fórmula algebraica y la dimensionalidad varía. -->
+
+<!-- Un aspecto central que hemos destacado es que la integración numérica no prueba que el límite o la integral existan: solo aproxima su valor. Por eso, siempre conviene verificar los resultados comparándolos con valores analíticos conocidos o con los obtenidos mediante otro método. La verificación es especialmente importante cuando la función no es suave, cuando tiene singularidades o cuando los límites de integración son infinitos. -->
+
+<!-- --- -->
+
+<!-- ## Aplicaciones {#subsec:integral-resumen-aplicaciones} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.3                                           -->
+<!-- Aplicaciones                                          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- Hemos presentado aplicaciones del cálculo integral en distintas áreas de la ciencia, con el objetivo de mostrar cómo los conceptos y las herramientas que hemos estudiado se utilizan en contextos concretos: -->
+
+<!-- - **Geometría**: cálculo de áreas entre curvas, longitud de arco y volumen de sólidos de revolución. -->
+<!-- - **Física**: cálculo de trabajo realizado por una fuerza variable, centros de masa y momentos de inercia. -->
+<!-- - **Probabilidad y estadística**: cálculo de valores esperados, varianzas y probabilidades asociadas a intervalos de variables aleatorias continuas. -->
+<!-- - **Economía**: cálculo de excedentes del consumidor y del productor, y valor presente de flujos de caja continuos. -->
+<!-- - **Biología**: cálculo del área bajo curvas de crecimiento y del flujo a través de membranas. -->
+
+<!-- En cada caso, el cálculo de la integral permitió responder una pregunta concreta sobre el modelo, y las herramientas de R —tanto simbólicas como numéricas— facilitaron la obtención del resultado. El lector puede adaptar estas aplicaciones a problemas de su propia disciplina, siguiendo el mismo patrón: plantear la integral, elegir el método adecuado y verificar el resultado. -->
+
+<!-- --- -->
+
+<!-- ## Consideraciones finales {#subsec:integral-resumen-consideraciones} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6.4                                           -->
+<!-- Consideraciones finales                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- La integración simbólica y la integración numérica no son enfoques excluyentes, sino complementarios. La práctica recomendada es intentar primero la integración simbólica cuando la función admite una expresión algebraica cerrada y se necesita el valor exacto de la integral o la primitiva como función. Cuando la integración simbólica no es viable —porque la primitiva no existe en términos de funciones elementales, porque la función solo está disponible a través de datos, o porque la complejidad de la expresión lo hace impracticable— se recurre a la integración numérica, que aproxima el valor de la integral con una estimación del error. -->
+
+<!-- A lo largo del capítulo hemos visto que ninguna herramienta es universal. `integrate()` es la opción estándar para una variable; `pracma` ofrece flexibilidad para dos y tres dimensiones con límites variables; `cubature` es la mejor opción para dimensiones superiores y para dominios no acotados; y `calculus` proporciona una sintaxis uniforme cuando el integrando se expresa como una fórmula. Conocer las ventajas y limitaciones de cada paquete permite elegir la herramienta adecuada en cada situación, y combinarlas cuando sea necesario. -->
+
+<!-- Con estas herramientas, el lector está preparado para abordar problemas de integración que aparecen en distintas áreas de la matemática aplicada, para elegir el enfoque y el paquete más adecuado según las características de cada problema, y para verificar los resultados con los recursos que R ofrece. La integración es una de las operaciones fundamentales del cálculo, y su implementación computacional en R proporciona al estudiante y al profesional una herramienta poderosa para resolver problemas reales en ciencias, ingeniería y economía. -->
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

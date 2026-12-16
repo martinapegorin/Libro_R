@@ -1,0 +1,1319 @@
+## Funciones y control de flujo
+
+```{r setup-C3P1, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:flujo-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En los capítulos anteriores hemos aprendido a representar y manipular datos en R: tipos atómicos, vectores, matrices, arrays, listas y data frames. 
+Hemos visto cómo importar datos desde archivos externos, cómo explorarlos y cómo exportar resultados. 
+Sin embargo, hasta ahora hemos escrito código que se ejecuta línea por línea, de forma secuencial, sin tomar decisiones ni repetir operaciones de manera automática.
+
+En la práctica, los problemas reales requieren algo más: necesitamos que el programa **tome decisiones** en función de los datos, que **repita** operaciones sobre conjuntos de elementos y que **organice** el código en unidades reutilizables. 
+Estas capacidades se agrupan bajo el nombre de **control de flujo** y **programación funcional**.
+
+Este capítulo tiene dos partes. 
+La primera se centra en las funciones y las estructuras de control: cómo definir funciones propias, cómo usar condicionales (`if`, `else`, `ifelse`), cómo escribir bucles (`for`, `while`, `repeat`) y cómo controlarlos con `break` y `next`. 
+También veremos por qué, en R, muchas veces es preferible evitar los bucles y usar alternativas vectorizadas. 
+La segunda parte introduce la programación funcional propiamente dicha: el uso de funciones como argumentos, la familia `apply`, las funciones anónimas y otras primitivas funcionales como `Reduce()`, `Filter()` y `Find()`.
+
+A lo largo de todo el capítulo, insistiremos en las buenas prácticas: cuándo conviene usar cada estructura, cómo evitar errores comunes y cómo escribir código legible y eficiente. 
+No usaremos el operador pipe (`|>`), que se introducirá más adelante en el capítulo dedicado a `tidyverse` y `dplyr`. 
+El objetivo es que, al terminar, el lector sea capaz de escribir funciones y estructuras de control propias, comprender el modelo de programación funcional de R y aplicarlo a problemas concretos.
+
+---
+
+### Funciones en R: creación y uso {#sec:flujo-fc}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Funciones en R: creación y uso                                          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una **función** es un bloque de código que realiza una tarea específica y que puede reutilizarse tantas veces como sea necesario. 
+Las funciones son la unidad básica de organización del código en R. 
+De hecho, todo lo que hemos usado hasta ahora —`mean()`, `matrix()`, `read.csv()`— son funciones. 
+Ahora aprenderemos a crear las nuestras.
+
+
+#### Sintaxis de una función {#subsec:flujo-fc-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.1                                         -->
+<!-- Sintaxis de una función                 				       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En R, una función se define con la palabra reservada `function()`, seguida de los argumentos entre paréntesis y del cuerpo de la función entre llaves `{}`. 
+La sintaxis básica es:
+```
+nombre <- function(argumento1, argumento2, ...) {
+  # cuerpo de la función
+  resultado
+}
+```
+La función devuelve el valor de la última expresión evaluada, o el valor especificado explícitamente con `return()`.
+
+```{r}
+## Definimos una función que calcula el cuadrado de un número
+cuadrado <- function(x) {
+  x^2
+  }
+
+## Usamos la función
+cuadrado(5)
+
+cuadrado(c(1, 2, 3, 4))
+```
+
+Como se observa, la función `cuadrado()` es vectorizada de forma natural: al estar formada por operaciones vectorizadas, acepta un vector como argumento y devuelve un vector.
+
+---
+
+
+#### Argumentos y valores por defecto {#subsec:flujo-fc-arg}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.2                                         -->
+<!-- Argumentos y valores por defecto                 		 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los argumentos pueden tener valores por defecto, lo que permite llamar a la función sin especificarlos. 
+Esto es útil cuando un parámetro tiene un valor habitual pero queremos permitir que el usuario lo cambie.
+
+```{r}
+## Función con valor por defecto
+potencia <- function(x, exponente = 2) {
+  x^exponente
+}
+
+## Usamos el valor por defecto
+potencia(3)
+
+## Especificamos otro exponente
+potencia(3, 3)
+potencia(3, exponente = 3)
+```
+
+En R, los argumentos pueden pasarse por **posición** o por **nombre**. 
+Cuando se pasan por posición, R los asigna en el orden en que aparecen en la definición de la función: el primer valor corresponde al primer argumento, el segundo al segundo, y así sucesivamente. 
+Por eso `potencia(3, 3)` es equivalente a `potencia(x = 3, exponente = 3)`. 
+La ventaja de usar nombres es que hace el código más legible y evita errores cuando la función tiene muchos argumentos o cuando no recordamos su orden exacto. 
+La ventaja de usar posiciones es la concisión, pero solo es recomendable cuando la función tiene pocos argumentos y su orden es evidente.
+
+---
+
+
+#### El valor de retorno {#subsec:flujo-fc-retorno}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.3                                         -->
+<!-- El valor de retorno                 		               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El valor que devuelve una función es el resultado de la última expresión evaluada. 
+También se puede usar `return()` de forma explícita para devolver un valor antes de llegar al final del cuerpo. 
+`return()` es especialmente útil cuando se quiere salir de la función anticipadamente, por ejemplo, tras una comprobación de errores.
+
+```{r}
+## Función que usa return() explícito
+es_par <- function(x) {
+  if (x %% 2 == 0) {
+    return(TRUE)
+  }
+  FALSE
+}
+
+es_par(4)
+es_par(7)
+```
+
+
+En el código anterior aparece la expresión `x %% 2 == 0`. 
+El operador `%%` calcula el **resto** de la división entera entre dos números. 
+Por ejemplo, `7 %% 2` devuelve `1`, porque 7 dividido entre 2 da cociente 3 y resto 1. 
+Del mismo modo, `8 %% 2` devuelve `0`, porque 8 es divisible exactamente entre 2. 
+La expresión `x %% 2 == 0` compara ese resto con cero: devuelve `TRUE` si el resto es cero (es decir, si `x` es par) y `FALSE` en caso contrario. 
+Esta es una forma estándar de comprobar si un número es par en programación.
+
+---
+
+
+#### Documentación de funciones {#subsec:flujo-fc-doc}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.4                                         -->
+<!-- Documentación de funciones                 		       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Es buena práctica documentar las funciones propias: describir qué hacen, qué argumentos reciben y qué devuelven. 
+En R, la documentación se escribe en comentarios justo antes de la definición de la función.
+
+```{r}
+## Calcula el área de un círculo
+##
+## Argumentos:
+##   radio: un número o vector numérico con el radio del círculo
+##
+## Devuelve:
+##   El área del círculo (pi * radio^2)
+area_circulo <- function(radio) {
+  pi * radio^2
+}
+
+area_circulo(1)
+area_circulo(c(1, 2, 3))
+```
+
+---
+
+### Ámbito (_scope_) y entornos {#sec:flujo-scope}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Ámbito (scope) y entornos                                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Uno de los conceptos más importantes —y más incomprendidos— al escribir funciones es el de **ámbito** (*scope*). 
+El ámbito determina dónde busca R los valores de las variables cuando ejecuta una función. 
+Comprenderlo es esencial para evitar errores sutiles y para entender por qué una función no puede modificar una variable del entorno global sin una indicación explícita.
+
+#### Entorno global y entorno local {#subsec:flujo-scope-scope}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.1                                         -->
+<!-- Entorno global y entorno local                 		   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando se crea una variable fuera de cualquier función, esta vive en el **entorno global**.
+Cuando se ejecuta una función, R crea un **entorno local** (también llamado entorno de la función) donde viven las variables que se definen dentro de ella. 
+Las variables del entorno local desaparecen cuando la función termina de ejecutarse.
+
+El siguiente bloque de código ilustra este mecanismo. 
+La función define una variable local `x` que "oculta" temporalmente a la `x` global, pero no la modifica:
+
+
+```{r}
+## Variable en el entorno global
+x <- 10
+
+## Función que crea una variable local con el mismo nombre
+f <- function() {
+  x <- 5
+  x
+}
+
+## La función usa su propia x, no la global
+f()
+
+## La x global sigue siendo 10
+x
+```
+
+
+Este comportamiento es correcto y esperado: cada entorno tiene sus propias variables y no interfiere con los demás. 
+Sin embargo, el modelo de entornos también puede ser una fuente importante de errores cuando una función **no define localmente** una variable y **no la recibe como argumento**, pero esa variable **sí existe en el entorno global**. 
+En ese caso, R la buscará fuera y la usará silenciosamente, sin advertir que el resultado de la función depende de algo externo que puede cambiar en cualquier momento.
+
+Veamos un ejemplo. Supongamos que en el entorno global existe una variable `n` con valor 100:
+
+```{r}
+## Definimos una variable global n
+n <- 100
+
+## Función que usa n sin definirla localmente ni recibirla como argumento
+f <- function(x) {
+  x * n
+}
+
+## Llamamos a la función
+f(2)
+```
+
+El resultado es 200, porque R encuentra `n` en el entorno global. 
+El problema es que si más tarde alguien modifica esa `n` global, el resultado de `f()` cambiará sin que la función se haya tocado:
+
+```{r}
+n <- 50
+f(2)
+```
+
+Este tipo de dependencia oculta es especialmente peligrosa en scripts largos o en proyectos compartidos, porque el error no aparece en la función sino en el entorno, y puede pasar inadvertido durante mucho tiempo.
+
+Para evitar este problema, la recomendación es que las funciones sean **autocontenidas**: que todos los datos que necesitan lleguen a través de sus argumentos y que todas las variables auxiliares se definan dentro de la propia función. De este modo, el resultado no depende de lo que haya en el entorno global, y el código es más predecible, más fácil de probar y más fácil de depurar.
+
+
+<br>
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">📌 Observación</span>**  
+	Este mecanismo por el cual R busca una variable primero en el entorno local y, si no la encuentra, en los entornos superiores hasta llegar al global, se conoce como 
+	<span style="color: #FFD700;">búsqueda léxica</span> 
+	(<span style="color: #FFD700;">_lexical scoping_</span>). 
+	Es una de las características que definen el modelo de programación funcional de R, y comprenderlo es lo que permite entender por qué una función puede "ver" variables que no ha recibido como argumento, y por qué eso, como acabamos de ver, puede convertirse en una fuente de errores si no se controla.
+</div>
+
+---
+
+#### El operador `<<-` {#subsec:flujo-scope-op}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.2                                         -->
+<!-- El operador `<<-`                 		                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para modificar una variable del entorno global desde dentro de una función, se utiliza el operador `<<-`. 
+A diferencia de `<-`, que siempre crea o modifica una variable en el entorno local, `<<-` busca la variable en los entornos superiores y la modifica si la encuentra.
+
+```{r}
+## Variable global
+contador <- 0
+
+## Función que incrementa el contador global
+incrementar <- function() {
+  contador <<- contador + 1
+}
+
+incrementar()
+incrementar()
+contador
+```
+
+El uso de `<<-` debe ser excepcional. En la mayoría de los casos, es preferible que una función devuelva un valor en lugar de modificar variables del entorno global, porque esto último hace que el código sea más difícil de seguir y de depurar.
+
+---
+
+### El argumento `...` (puntos suspensivos) {#sec:flujo-puntos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- El argumento `...` (puntos suspensivos)                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El argumento especial `...` (que se lee "puntos suspensivos") es una característica muy particular de R que permite que una función acepte un número arbitrario de argumentos sin necesidad de declararlos uno por uno. 
+Esto resulta extremadamente útil en dos situaciones: cuando no sabemos de antemano cuántos argumentos va a recibir la función, y cuando queremos que nuestra función pase argumentos a otra función sin tener que nombrarlos explícitamente.
+
+A diferencia de los argumentos ordinarios, que se declaran con un nombre (como `x`, `y` o `datos`), `...` es un argumento que puede contener cualquier número de valores, con nombre o sin él. 
+Dentro del cuerpo de la función, esos valores se pueden recuperar y manipular como si fueran una lista.
+
+
+#### Uso básico {#subsec:flujo-puntos-basico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- Uso básico                 		                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La forma más simple de usar `...` es pasarlo directamente a otra función que acepte múltiples argumentos, como `sum()`, `mean()` o `c()`.
+
+```{r}
+## Función que acepta cualquier número de argumentos numéricos
+suma_todo <- function(...) {
+  sum(...)
+}
+
+## Llamadas con distinto número de argumentos
+suma_todo(1, 2, 3)
+suma_todo(1, 2, 3, 4, 5)
+suma_todo(10, 20)
+```
+
+En este ejemplo, la función `suma_todo()` recibe todos los argumentos que se le pasen y los reenvía directamente a `sum()`. No importa cuántos sean: la función se adapta automáticamente. 
+Esta flexibilidad es la razón por la que `...` aparece en muchísimas funciones de R, tanto base como de paquetes.
+
+
+---
+
+#### Reenvío de argumentos {#subsec:flujo-puntos-reenvio}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- Reenvío de argumentos               		               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El uso más habitual de `...` es el **reenvío**: una función recibe argumentos que no utiliza directamente, sino que los pasa a otra función que sí los necesita. 
+Esto es especialmente común en funciones que actúan como "envoltorios" de funciones más generales.
+
+Consideremos, por ejemplo, una función que grafica una curva y que queremos que acepte los mismos argumentos gráficos que `curve()`: color, grosor de línea, tipo de línea, título, etc. En lugar de declarar todos esos argumentos uno por uno, usamos `...`.
+
+```{r}
+## Función que grafica una función y reenvía argumentos gráficos
+graficar <- function(f, desde, hasta, ...) {
+  curve(f, from = desde, to = hasta, ...)
+  }
+
+## Los argumentos col y lwd se reenvían a curve()
+graficar(sin, 0, 2*pi, col = "blue", lwd = 2)
+```
+
+Aquí `graficar()` solo declara tres argumentos: `f`, `desde` y `hasta`. 
+Todo lo demás que el usuario pase (en este caso `col = "blue"` y `lwd = 2`) va a parar a `...` y desde allí se reenvía a `curve()`. 
+De este modo, el usuario puede usar cualquier argumento gráfico que `curve()` acepte sin que tengamos que anticiparlo en la definición de `graficar()`.
+
+Este patrón es tan común en R que muchas funciones lo incorporan por defecto. 
+Por ejemplo, `lapply(X, FUN, ...)` reenvía los argumentos adicionales a `FUN`; `sapply()` hace lo mismo; `plot()` lo usa para pasar argumentos a los métodos específicos de cada tipo de objeto.
+
+
+---
+
+#### Extraer elementos de `...` {#subsec:flujo-puntos-extraer}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.3                                         -->
+<!-- Extraer elementos de `...`          		               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En algunas ocasiones no basta con reenviar `...`, sino que necesitamos inspeccionar su contenido: conocer cuántos argumentos contiene, cuáles son sus nombres o acceder a sus valores. Para ello, `...` puede convertirse en una lista mediante `list(...)`.
+
+```{r}
+## Función que muestra los nombres de los argumentos recibidos
+mostrar_argumentos <- function(...) {
+  args <- list(...)
+  names(args)
+}
+
+mostrar_argumentos(a = 1, b = 2, c = 3)
+
+## También podemos acceder a los valores
+resumir_argumentos <- function(...) {
+  args <- list(...)
+  cat("Número de argumentos:", length(args), "\n")
+  cat("Suma:", sum(unlist(args)), "\n")
+}
+
+resumir_argumentos(1, 2, 3, 4, 5)
+```
+
+Convertir `...` en una lista con `list(...)` es la forma estándar de manipular su contenido. Una vez que tenemos la lista, podemos aplicar cualquiera de las operaciones que ya conocemos sobre listas: `length()`, `names()`, `lapply()`, etc.
+
+---
+
+#### Buenas prácticas {#subsec:flujo-puntos-good}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.4                                         -->
+<!-- Buenas prácticas          		                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El uso de `...` es potente, pero también puede volver el código menos claro si se abusa de él. 
+Algunas recomendaciones:
+
+1. **Documentar bien qué argumentos se esperan.** Como `...` no exige nombres concretos, el lector del código no puede saber a simple vista qué argumentos son válidos. La documentación debe indicarlo.
+
+2. **No usar `...` para ocultar argumentos obligatorios.** Si un argumento es imprescindible para que la función funcione, debe declararse explícitamente y no dejarse dentro de `...`.
+
+3. **Reenviar `...` solo cuando tenga sentido.** Si la función no va a pasar los argumentos a otra, probablemente no necesite `...`.
+
+4. **Cuidado con los nombres duplicados.** Si un argumento va tanto en la función como en `...`, puede producirse un conflicto. Por ejemplo, si `graficar()` tuviera un argumento `col` y además el usuario pasara `col = "red"` dentro de `...`, R daría error por argumento duplicado.
+
+El argumento `...` es, en resumen, una de las herramientas más características de R y una de las razones por las que muchas funciones resultan tan flexibles. Comprenderlo es esencial para leer la documentación de las funciones de paquetes y para escribir funciones propias que se adapten a distintos contextos.
+
+---
+
+### Condicionales: `if`, `else`, `ifelse` {#sec:flujo-condicionales}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Condicionales: `if`, `else`, `ifelse`												           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las estructuras condicionales son uno de los pilares de cualquier lenguaje de programación. Permiten que el programa tome decisiones y ejecute distintas acciones según se cumpla o no una determinada condición. En R, las tres herramientas fundamentales para esto son `if`, `else` e `ifelse()`. 
+Las dos primeras se usan para controlar el flujo del programa en función de un único valor lógico; la tercera es una versión vectorizada que se aplica a vectores completos.
+
+
+#### `if` y `else` {#subsec:flujo-condicionales-ifyelse}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.1                                         -->
+<!-- `if` y `else`                 		                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La estructura básica de un condicional en R es la siguiente:
+```
+if (condición) {
+  # código que se ejecuta si la condición es TRUE
+} else {
+  # código que se ejecuta si la condición es FALSE
+}
+```
+
+La palabra reservada `if` va seguida de una condición entre paréntesis. 
+Esa condición debe ser una expresión que devuelva **un único valor lógico** (`TRUE` o `FALSE`). 
+Si la condición es `TRUE`, se ejecuta el bloque de código entre las primeras llaves; si es `FALSE`, se ejecuta el bloque del `else`. 
+Las llaves `{}` son necesarias cuando el bloque contiene más de una instrucción; si solo hay una, pueden omitirse, aunque por claridad se recomienda usarlas siempre.
+
+```{r}
+## Ejemplo básico de if/else
+x <- 7
+
+if (x > 5) {
+  print("x es mayor que 5")
+} else {
+  print("x es menor o igual que 5")
+}
+```
+
+En este ejemplo, como `x` vale 7, la condición `x > 5` es `TRUE`, por lo que se ejecuta la primera rama y se imprime `"x es mayor que 5"`. Si `x` hubiera valido 3, se habría ejecutado la segunda rama.
+
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ Importante</span>**
+La condición debe devolver un único valor lógico. 
+Si se pasa un vector de valores lógicos, R produce un error (`the condition has length > 1`) y el programa se detiene. 
+Esto es así a propósito, para evitar que el programa tome una decisión basada silenciosamente en el primer elemento del vector.
+
+```{r, eval=FALSE}
+## Esto produce una advertencia porque la condición devuelve un vector
+x <- c(1, 6, 8)
+if (x > 5) {
+  print("al menos uno es mayor que 5")
+}
+# Error en if (x > 5) {: the condition has length > 1
+```
+</div>
+
+
+En casos como este, lo correcto es usar una función de agregación como `any()` o `all()`, que reducen el vector a un único valor lógico.
+
+```{r}
+## any() devuelve TRUE si al menos un elemento cumple la condición
+if (any(x > 5)) {
+  print("al menos uno es mayor que 5")
+}
+
+## all() devuelve TRUE si todos los elementos cumplen la condición
+if (all(x > 5)) {
+  print("todos son mayores que 5")
+} else {
+  print("no todos son mayores que 5")
+}
+```
+
+
+---
+
+#### `else if` {#subsec:flujo-condicionales-elseif}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.2                                         -->
+<!-- `else if`                 		                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cuando se tienen más de dos alternativas, se encadenan condiciones con `else if`. Cada `else if` añade una nueva condición que se evalúa solo si las anteriores han sido falsas.
+
+```{r}
+## Clasificar un número según su signo
+clasificar <- function(x) {
+  if (x < 0) {
+    "negativo"
+  } else if (x == 0) {
+    "cero"
+  } else {
+    "positivo"
+  }
+}
+
+clasificar(-3)
+clasificar(0)
+clasificar(7)
+```
+
+La función `clasificar()` evalúa primero si `x < 0`; si es falso, evalúa si `x == 0`; si también es falso, ejecuta el bloque final del `else`. Este patrón es muy común y resulta claro mientras el número de casos sea pequeño. 
+Si hay muchos casos posibles, conviene considerar `switch()`, ver @sec-flujo-switch, que es más legible.
+
+
+---
+
+#### `ifelse()` {#sec-subsec-flujo-condicionales-ifelse}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.3                                         -->
+<!-- `ifelse()`                 		                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `ifelse()` es la versión vectorizada del condicional. Mientras que `if` y `else` actúan sobre un único valor lógico, `ifelse()` actúa sobre un vector completo y devuelve un vector de la misma longitud. Su sintaxis es:
+
+`ifelse(test, yes, no)`
+
+donde:
+
+- `test` : un vector lógico.
+- `yes` : el valor (o vector) que se devuelve cuando `test` es `TRUE`.
+- `no` : el valor (o vector) que se devuelve cuando `test` es `FALSE`.
+
+```{r}
+## ifelse() aplicado a un vector
+x <- c(-2, -1, 0, 1, 2)
+ifelse(x < 0, "negativo", "no negativo")
+
+## ifelse() para transformar valores
+ifelse(x > 0, x, 0)
+```
+
+En el primer ejemplo, `ifelse()` recorre el vector `x` y, para cada elemento, decide si es negativo o no. En el segundo, sustituye por cero todos los valores no positivos, dejando intactos los positivos. Este tipo de transformación es muy habitual en el análisis de datos.
+
+<br>
+
+###### Limitación de `ifelse()`: el reciclaje se aplica al vector completo {-} 
+<!-- %%%%%%%%%%%%%% -->
+<!-- Limitación de `ifelse()`: el reciclaje se aplica al vector completo -->
+<!-- %%%%%%%%%%%%%% -->
+
+R tiene un comportamiento general llamado **reciclaje**: cuando se opera con dos vectores de distinta longitud, el más corto se repite hasta igualar la longitud del más largo. 
+Por ejemplo, `c(1, 2, 3, 4) + c(10, 20)` devuelve `11, 22, 13, 24`, porque el segundo vector se recicla. 
+Esto es normal y ocurre en toda operación vectorizada.
+
+`ifelse()` también recicla, pero lo hace de una forma que puede resultar contraintuitiva. 
+Cuando se llama a `ifelse(test, yes, no)`, R **primero** recicla `yes` y `no` hasta la longitud de `test`, y **después** selecciona los elementos según `test`. 
+Es decir, el reciclaje se aplica al vector completo, no a las posiciones que finalmente van a usarse.
+
+Veamos un ejemplo donde esto produce un resultado realmente sorprendente:
+
+```{r}
+test <- c(TRUE, FALSE, TRUE, FALSE, TRUE)  # longitud 5
+yes  <- c("A", "B")                        # longitud 2
+no   <- c("C", "D")                        # longitud 2
+ifelse(test, yes, no)
+```
+
+Lo que muchos esperarían es que `yes` se reparta entre las tres posiciones `TRUE` (dando "A", "B", "A") y `no` entre las dos posiciones `FALSE` (dando "C", "D"), produciendo `"A" "C" "B" "D" "A"`. Pero lo que hace R es distinto:
+
+1. Recicla `yes` hasta longitud 5: `"A", "B", "A", "B", "A"`.
+2. Recicla `no` hasta longitud 5: `"C", "D", "C", "D", "C"`.
+3. Toma de `yes` las posiciones donde `test` es `TRUE` (1, 3, 5): `"A", "A", "A"`.
+4. Toma de `no` las posiciones donde `test` es `FALSE` (2, 4): `"D", "D"`.
+5. Resultado: `"A" "D" "A" "D" "A"`.
+
+
+El valor `"B"` nunca aparece en el resultado, aunque estaba en `yes`. Y el valor `"C"` tampoco aparece, aunque estaba en `no`. Este es el problema: el usuario puede esperar que `yes` y `no` se repartan entre las posiciones que les corresponden, pero R los recicla sobre el vector completo antes de seleccionar. R no emite ningún aviso.
+
+Para evitar este tipo de sorpresas, existen alternativas más estrictas como `dplyr::if_else()` o `data.table::fifelse()`, que exigen que `yes` y `no` tengan la misma longitud que `test` y fallan si no es así. Se verán más adelante, en el capítulo dedicado a `tidyverse` y `dplyr.`
+
+---
+
+
+### `switch()` {#sec-flujo-switch}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- `switch()`   												  							                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `switch()` permite seleccionar una acción entre varias alternativas basándose en el valor de una expresión. 
+Es una alternativa más limpia y legible que una cadena larga de `if/else if` cuando se tienen múltiples casos discretos.
+
+Su sintaxis es:
+
+`switch(EXPR, caso1 = valor1, caso2 = valor2, ..., defecto)`
+
+donde:
+
+- `EXPR` : la expresión que se evalúa. Habitualmente es un carácter o un número entero.
+- `caso1`, `caso2`, ... : los valores posibles que puede tomar `EXPR`, con el valor que devuelve la función en cada caso.
+- `defecto` : el valor que se devuelve si `EXPR` no coincide con ninguno de los casos. Si se omite y no hay coincidencia, `switch()` devuelve `NULL` silenciosamente.
+
+```{r}
+## switch con un argumento de tipo carácter
+operacion <- function(x, y, tipo) {
+  switch(tipo,
+         "suma" = x + y,
+         "resta" = x - y,
+         "producto" = x * y,
+         "division" = x / y,
+         "Operación no reconocida")
+}
+
+operacion(10, 5, "suma")
+operacion(10, 5, "producto")
+operacion(10, 5, "potencia")
+```
+
+En este ejemplo, la función `operacion()` recibe dos números y un tipo de operación. Según el valor del carácter `tipo`, `switch()` selecciona la operación correspondiente. 
+Si el tipo no coincide con ninguno de los casos, devuelve el mensaje `"Operación no reconocida"`, que actúa como valor por defecto.
+
+Si el valor de `EXPR` es un número entero, `switch()` selecciona el argumento en esa posición (empezando por 1). Si el número es menor que 1 o mayor que el número de casos, devuelve `NULL`.
+
+```{r}
+## switch con un argumento numérico
+opcion <- 2
+switch(opcion,
+       "primera opción",
+       "segunda opción",
+       "tercera opción")
+
+## Si el número está fuera de rango, no se devuelve nada
+switch(5,
+       "primera opción",
+       "segunda opción",
+       "tercera opción")
+```
+
+`switch()` es especialmente útil cuando se tiene una función que debe comportarse de forma distinta según un argumento de tipo carácter, por ejemplo, el tipo de gráfico, el método de cálculo o el formato de salida. 
+Es una herramienta muy común en funciones de paquetes y conviene familiarizarse con ella.
+
+
+---
+
+
+### Bucles for: sintaxis, acumulación de resultados, buenas prácticas {#sec:flujo-bucles}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- `Bucles for: sintaxis, acumulación de resultados, buenas prácticas      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Un bucle `for` repite un bloque de código un número determinado de veces, recorriendo los elementos de un vector, una lista u otra estructura iterable. 
+Es la estructura de repetición más común en R y, aunque en muchos casos puede sustituirse por operaciones vectorizadas, sigue siendo indispensable para ciertos algoritmos.
+
+
+###### Sintaxis {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Sintaxis       -->
+<!-- %%%%%%%%%%%%%% -->
+
+La estructura básica de un bucle `for` es:
+```
+for (variable in secuencia) {
+  # cuerpo del bucle
+}
+```
+
+En cada iteración, la `variable` toma el valor de uno de los elementos de la `secuencia`, y el cuerpo del bucle se ejecuta con ese valor. 
+La secuencia puede ser un vector numérico, un vector de caracteres, una lista o cualquier objeto iterable.
+
+```{r}
+## Bucle for que imprime los cuadrados del 1 al 5
+for (i in 1:5) {
+  print(i^2)
+}
+```
+
+En este ejemplo, `i` toma sucesivamente los valores 1, 2, 3, 4 y 5, y en cada iteración se imprime su cuadrado. 
+La variable `i` sigue existiendo después del bucle y conserva el último valor que tomó.
+
+---
+
+#### Acumulación de resultados {#subsec:flujo-bucles-acumulacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.1                                         -->
+<!-- Acumulación de resultados                		         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Uno de los usos más habituales de los bucles es acumular resultados en un vector o una lista.
+Sin embargo, en R, **crecer un vector dentro de un bucle es muy ineficiente**, y la razón principal es el **tiempo de ejecución**, ya que cada vez que se añade un elemento, R crea una copia completa del vector. 
+Por ejemplo, supongamos que queremos calcular los cuadrados de los números del 1 al 1000 y guardarlos en un vector.
+Una forma intuitiva de hacerlo es empezar con un vector vacío e ir añadiendo elementos en cada iteración:
+
+```{r}
+## Mala práctica: crecer el vector en cada iteración
+resultado <- c()
+for (i in 1:1000) {
+  resultado <- c(resultado, i^2)
+}
+```
+
+La práctica recomendada es distinta: **preasignar** el vector con la longitud final y luego rellenarlo en cada iteración.
+Esto evita las copias sucesivas y hace el bucle mucho más rápido.
+
+```{r}
+## Buena práctica: preasignar el vector
+n <- 1000
+resultado <- numeric(n)
+for (i in 1:n) {
+  resultado[i] <- i^2
+}
+```
+
+
+Ambas versiones producen el mismo resultado, pero la primera es **mucho más ineficiente**.
+La razón es que R no "añade" un elemento al vector existente en la instrucción `resultado <- c(resultado, i^2)`.
+Lo que hace es:
+
+1. Reservar memoria para un vector nuevo, de longitud una unidad mayor que la actual.
+2. Copiar todos los elementos del vector antiguo al nuevo.
+3. Copiar el nuevo elemento en la última posición.
+4. Liberar el vector antiguo.
+
+
+En la iteración `i`, se copian `i-1` elementos. Sumando sobre todas las iteraciones, el número total de copias es:
+\begin{eqnarray*}
+1 + 2 + 3 + \ldots + (n-1) 
+  = \sum_{i=1}^{n-1} i 
+  = \frac{n(n-1)}{2}.
+\end{eqnarray*}
+Es decir, el costo total crece como $O(n^2)$, mientras que con preasignación el costo es $O(n)$. 
+Para valores grandes de `n`, la diferencia es enorme.
+
+<br>
+
+###### Comparación de tiempos de ejecución {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Comparación de tiempos de ejecución -->
+<!-- %%%%%%%%%%%%%% -->
+
+Podemos comprobar esta diferencia de tiempo con la función `system.time()`, que mide cuánto tarda en ejecutarse un bloque de código. Para que la diferencia sea visible, usamos `n = 10000`.
+
+```{r}
+## Mala práctica: crecer el vector en cada iteración
+system.time({
+  resultado <- c()
+  for (i in 1:10000) {
+    resultado <- c(resultado, i^2)
+  }
+})
+
+## Buena práctica: preasignar el vector
+system.time({
+  n <- 10000
+  resultado <- numeric(n)
+  for (i in 1:n) {
+    resultado[i] <- i^2
+  }
+})
+```
+
+La función `system.time()` devuelve tres valores: el tiempo de usuario (*user*), el tiempo de sistema (*system*) y el tiempo transcurrido (*elapsed*). 
+El que nos interesa es el tercero, que es el tiempo real que tarda en ejecutarse el bloque. 
+Los valores exactos dependen del equipo, pero la diferencia entre ambos bloques es notable: el que crece el vector tarda mucho más porque realiza del orden de $n^2/2$ copias de elementos, mientras que el preasignado realiza del orden de $n$ operaciones.
+
+<br>
+
+Lo mismo se aplica a las listas: cuando se quiere acumular resultados en una lista, es mejor preasignarla con `vector("list", n)` y luego rellenarla con `[[i]]`.
+
+```{r}
+## Preasignar una lista
+resultados <- vector("list", 3)
+for (i in 1:3) {
+  resultados[[i]] <- 1:i
+}
+resultados
+```
+
+
+
+<br>
+
+##### ¿Qué significa $O(n^2)$ y $O(n)$? {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- ¿Qué significa $O(n^2)$ y $O(n)$ -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La notación $O(\cdot)$ (llamada "notación O grande") describe cómo crece el tiempo de ejecución de un algoritmo a medida que crece el tamaño de la entrada $n$.
+Se usa para comparar la eficiencia de distintos algoritmos sin depender de los detalles específicos de la computadora ni de las constantes ocultas.
+
+- $O(n)$ significa que el número de operaciones crece **linealmente** con $n$. 
+    * Si $n$ se duplica, las operaciones se duplican.
+    * Si $n$ se multiplica por 10, las operaciones se multiplican por 10.
+
+
+- $O(n^2)$ significa que el número de operaciones crece **cuadráticamente** con $n$. 
+    * Si $n$ se duplica, las operaciones se multiplican por 4. 
+    * Si $n$ se multiplica por 10, las operaciones se multiplican por 100.
+
+En nuestro caso, el número total de copias es:
+$\frac{n(n-1)}{2} = \frac{n^2 - n}{2} = \frac{n^2}{2} - \frac{n}{2}$. 
+Cuando $n$ es grande, el término $\frac{n^2}{2}$ domina completamente sobre el término $\frac{n}{2}$. 
+Por eso decimos que el costo es $O(n^2)$: porque el término cuadrático es el que manda. 
+
+<br>
+
+###### La diferencia en la práctica {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- La diferencia en la práctica -->
+<!-- %%%%%%%%%%%%%% -->
+
+Para distintos valores de $n$, la diferencia entre ambas versiones es la siguiente:
+
+```{r, echo=FALSE}
+tabla <- data.frame(
+  n = c(100, 1000, 10000, 100000),
+  `Versión que crece (O(n²))` = c(
+    "$\\approx$ 5 000 copias",
+    "$\\approx$ 500 000 copias",
+    "$\\approx$ 50 000 000 copias",
+    "$\\approx$ 5 000 000 000 copias"
+  ),
+  `Versión preasignada (O(n))` = c(
+    "100 operaciones",
+    "1 000 operaciones",
+    "10 000 operaciones",
+    "100 000 operaciones"
+  ),
+  Factor = c(50, 500, 5000, 50000),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla,
+  col.names = c(
+    "$n$",
+    "Versión que crece $O(n^2)$",
+    "Versión preasignada $O(n)$",
+    "Factor"
+  ),
+  align = "r",
+  escape = FALSE,
+   format.args = list(scientific = FALSE)
+) |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = !knitr::is_latex_output(),
+    position = "center",
+    font_size = 14
+  ) |>
+  row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  )
+```
+
+
+La primera columna crece mucho más rápido que la segunda. Mientras que la versión preasignada multiplica su costo por 10 cuando $n$ pasa de 1.000 a 10.000, la versión que crece lo multiplica por 100.
+Eso es precisamente lo que significa $O(n^2)$ frente a $O(n)$: no es que la versión que crece sea "un poco" más costosa, sino que la brecha entre ambas **se ensancha a medida que $n$ crece**.
+Para $n = 10000$, la primera es unas 5000 veces más costosa; para $n = 100000$, es unas 50000 veces más costosa.
+Por eso, en bucles grandes, la versión que crece el vector puede tardar segundos o minutos, mientras que la preasignada tarda milisegundos.
+
+---
+
+#### Recorrer los elementos de un vector {#subsec:flujo-bucles-recorrer}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.2                                         -->
+<!-- Recorrer los elementos de un vector                	 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Es importante entender que el bucle `for` en R recorre **los elementos** de una secuencia, no sus índices. 
+Si se necesitan los índices, se puede usar `seq_along()` o `1:length()`.
+
+```{r}
+## Recorrer los elementos directamente
+palabras <- c("uno", "dos", "tres")
+for (p in palabras) {
+  print(nchar(p))
+}
+
+## Recorrer los índices
+for (i in seq_along(palabras)) {
+  print(paste(i, palabras[i]))
+}
+```
+
+La función `seq_along()` devuelve una secuencia de índices de la misma longitud que el objeto. Es preferible a `1:length()` porque funciona correctamente incluso cuando el objeto está vacío (longitud 0), caso en el que `1:length()` produciría una secuencia `1:0` con dos elementos, lo cual es un error muy común.
+
+
+
+#### Buenas prácticas {#subsec:flujo-bucles-good}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.3                                         -->
+<!-- Buenas prácticas                	                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+1. **Preasignar** el vector o la lista de resultados antes del bucle, con la longitud final conocida.
+
+2. **Evitar** modificar el tamaño de los objetos dentro del bucle. Cada modificación de tamaño implica una copia completa.
+
+3. **Considerar alternativas vectorizadas** cuando sea posible (lo veremos en la sección 3.1.9). En R, muchas operaciones que en otros lenguajes requieren un bucle se pueden expresar de forma vectorizada.
+
+4. **No usar `for` para recorrer data frames fila por fila**. En su lugar, usar operaciones vectorizadas o la familia `apply`. Recorrer un data frame fila por fila con `for` es extremadamente ineficiente y casi nunca es necesario.
+
+5. **Mantener el cuerpo del bucle lo más simple posible**. Si el cuerpo es complejo, conviene extraerlo a una función para facilitar la lectura y las pruebas.
+
+6. **Usar `seq_along()` en lugar de `1:length()`** cuando se necesiten los índices, para evitar problemas con objetos vacíos.
+
+---
+
+
+### Bucles `while` y `repeat` {#sec:flujo-bucles2}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Bucles `while` y `repeat`                                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Además del bucle `for`, R ofrece dos estructuras de repetición basadas en condiciones: `while` y `repeat`. 
+A diferencia de `for`, que recorre una secuencia predeterminada, estos bucles repiten mientras se cumpla una condición o hasta que se indique explícitamente una salida.
+
+---
+
+#### `while` {#subsec:flujo-bucles2-while}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.1                                         -->
+<!-- `while`                		                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El bucle `while` repite un bloque de código mientras se cumpla una condición. 
+La condición se evalúa **antes** de cada iteración, de modo que si es `FALSE` desde el principio, el cuerpo del bucle no se ejecuta ni una sola vez. 
+Su sintaxis básica es:
+
+```
+while (condición) {
+  # cuerpo del bucle
+}
+```
+
+Consideremos un ejemplo en el que se generan las potencias de 2 hasta superar 100:
+
+```{r}
+## Bucle while que calcula potencias de 2 hasta superar 1000
+x <- 1
+while (x < 100) {
+  print(x)
+  x <- x * 2
+}
+```
+
+En este ejemplo, `x` comienza en 1 y se duplica en cada iteración. 
+El bucle continúa mientras `x` sea menor que 100, y se detiene en cuanto la condición deja de cumplirse.
+
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ PRECAUCIÓN</span>**  
+	Si la condición nunca se vuelve falsa, el bucle se ejecuta indefinidamente y el programa se queda bloqueado. 
+	Es responsabilidad del programador asegurarse de que alguna instrucción dentro del bucle modifique las variables que intervienen en la condición.
+
+```{r, eval=FALSE}
+## Bucle infinito: nunca se modifica x, la condición siempre es TRUE
+x <- 1
+while (x < 100) {
+  print(x)
+}
+```
+</div>
+
+
+<br>
+
+El bucle `while` es especialmente útil cuando no se sabe de antemano cuántas iteraciones serán necesarias. 
+Por ejemplo, en un algoritmo iterativo que se detiene cuando la diferencia entre dos aproximaciones sucesivas es menor que una tolerancia.
+
+Un caso clásico es el método de Newton para aproximar la raíz cuadrada de 2, es decir, para resolver $x^2 - 2 = 0$. 
+El método de Newton establece que, dada una aproximación $x_n$, la siguiente aproximación es:
+\begin{eqnarray*}
+x_{n+1} 
+  = x_n - \frac{f(x_n)}{f'(x_n)}.
+\end{eqnarray*}
+Para $f(x) = x^2 - 2$, la derivada es $f'(x) = 2x$. 
+Sustituyendo:
+\begin{eqnarray*}
+x_{n+1} 
+  = x_n - \frac{x_n^2 - 2}{2x_n}
+  = \frac{2x_n^2 - x_n^2 + 2}{2x_n}
+  = \frac{x_n^2 + 2}{2x_n}
+  = \frac{x_n + \frac{2}{x_n}}{2}.
+\end{eqnarray*}
+
+En el código, esa última expresión se escribe `(x + 2/x) / 2`, y el bucle se detiene cuando $|x^2 - 2| < 10^{-10}$ donde $10^{-10}$ es la tolerancia que hemos elegido como criterio de detención.
+
+
+```{r}
+## Aproximación de la raíz cuadrada de 2 por el método de Newton
+x <- 1
+while (abs(x^2 - 2) > 1e-10) {
+  x <- (x + 2/x) / 2
+}
+x
+```
+
+
+---
+
+#### `repeat` {#subsec:flujo-bucles2-repeat}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.2                                         -->
+<!-- `repeat`                		                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El bucle `repeat` repite un bloque de código indefinidamente hasta que se encuentra una instrucción `break`. 
+A diferencia del `while`, que evalúa una condición en cada iteración, el bucle `repeat` carece de una condición de salida en su encabezado: su única forma de terminar es mediante una instrucción `break` dentro del cuerpo del bucle. 
+Esto lo hace útil cuando la decisión de continuar o detenerse depende de un cálculo que se realiza en medio de la iteración, y no al comienzo. 
+Su sintaxis básica es:
+
+```
+repeat {
+  # cuerpo del bucle
+  if (condición) break
+}
+```
+
+Veamos un ejemplo en el que se multiplica un valor por 3 en cada iteración hasta superar 100:
+
+```{r}
+## Bucle repeat que se detiene cuando x supera 100
+x <- 1
+repeat {
+  x <- x * 3
+  if (x > 100) break
+  print(x)
+}
+```
+
+En este ejemplo, `x` se multiplica por 3 en cada iteración y se imprime su valor, pero el bucle se detiene en cuanto `x` supera 100. La instrucción `break` es la única forma de salir del bucle.
+
+Un detalle importante: en el ejemplo anterior aparece la instrucción `break`, que interrumpe el bucle y sale de él. Hasta ahora la hemos usado sin explicarla en detalle. Lo haremos en la sección siguiente, dedicada precisamente al control de bucles mediante `break` y `next`.
+
+
+---
+
+---
+
+#### `repeat` vs `while` {#subsec:flujo-bucles2-repeatvswhile}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.3                                         -->
+<!-- ``repeat` vs `while`                		               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La ventaja del `repeat` sobre el `while` aparece cuando la condición de salida depende de un cálculo que se realiza dentro del bucle. 
+En un `while`, ese cálculo tiene que hacerse antes del bucle para que la condición pueda evaluarse la primera vez, lo que obliga a inventar un valor inicial artificial. 
+Veamos un ejemplo: generar números aleatorios hasta obtener uno mayor que 0.9.
+
+Con `while`, necesitamos inicializar `x` con un valor ficticio antes del bucle:
+
+```{r}
+## Con while: inicialización artificial
+x <- 0
+while (x <= 0.9) {
+  x <- runif(1)
+}
+x
+```
+
+Con `repeat`, no hace falta esa inicialización: el cálculo se hace dentro y la condición se comprueba después.
+
+```{r}
+## Con repeat: sin inicialización artificial
+repeat {
+  x <- runif(1)
+  if (x > 0.9) break
+}
+x
+```
+
+En el primer caso, `x <- 0` no tiene ningún significado; solo está ahí para que el bucle pueda empezar. 
+En el segundo, el código refleja de forma natural lo que queremos hacer: generar un número, comprobar si cumple la condición, y repetir si no.
+
+---
+
+### Control de bucles: `break` y `next` {#sec:flujo-bucles3}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Control de bucles: `break` y `next` 													           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En ocasiones, el flujo normal de un bucle (recorrer todos los elementos de la secuencia y ejecutar el cuerpo completo en cada iteración) no es el adecuado. 
+Puede ser necesario interrumpir el bucle antes de que termine, o saltar algunas iteraciones sin ejecutar el resto del cuerpo. 
+Para ello, R proporciona dos instrucciones: `break` y `next`.
+
+- **`break`** : interrumpe la ejecución del bucle y sale de él inmediatamente. El programa continúa con la instrucción siguiente al bucle.
+- **`next`** : salta a la siguiente iteración, ignorando el resto del cuerpo del bucle para la iteración actual.
+
+<br>
+
+Veamos un ejemplo de cada una. En el primero, el bucle se detiene en cuanto `i` alcanza el valor 5; en el segundo, se saltan los números pares y solo se imprimen los impares.
+
+```{r}
+## break: detener el bucle al encontrar un valor
+for (i in 1:10) {
+  if (i == 5) break
+  print(i)
+}
+
+## next: saltar los números pares
+for (i in 1:10) {
+  if (i %% 2 == 0) next
+  print(i)
+}
+```
+
+
+En el primer ejemplo, el bucle se detiene cuando `i` llega a 5, por lo que se imprimen los números 1, 2, 3 y 4. 
+En el segundo, se saltan los números pares y solo se imprimen los impares.
+
+Estas instrucciones deben usarse con moderación, ya que pueden hacer que el flujo del programa sea más difícil de seguir. 
+En muchos casos, una condición bien escrita o una función auxiliar son alternativas más claras. 
+Por ejemplo, en lugar de usar `next` para saltar los pares, se podría recorrer directamente el subconjunto de impares.
+
+```{r}
+## Alternativa a next: recorrer directamente los impares
+for (i in seq(1, 10, by = 2)) {
+  print(i)
+}
+```
+
+---
+
+### Alternativas vectorizadas para evitar bucles {#sec:flujo-alter}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 9                                                               -->
+<!-- Alternativas vectorizadas para evitar bucles									           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una de las características más importantes de R es su capacidad de **vectorización**: muchas operaciones se aplican a todos los elementos de un vector de forma simultánea, sin necesidad de escribir bucles. 
+Esto no solo hace el código más conciso y legible, sino también mucho más eficiente, porque las operaciones vectorizadas están implementadas en C y se ejecutan a bajo nivel.
+
+<br>
+
+###### Ejemplo comparativo {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ejemplo comparativo  -->
+<!-- %%%%%%%%%%%%%% -->
+
+Supongamos que queremos calcular el cuadrado de cada número del 1 al 1000. 
+La versión con bucle y la versión vectorizada son las siguientes:
+
+
+```{r}
+## Versión con bucle
+n <- 1000
+resultado_bucle <- numeric(n)
+for (i in 1:n) {
+  resultado_bucle[i] <- i^2
+}
+
+## Versión vectorizada
+resultado_vec <- (1:n)^2
+
+# Comprobamos que son iguales
+identical(resultado_bucle, resultado_vec)
+```
+
+La versión vectorizada es más corta, más clara y mucho más rápida. 
+En R, siempre que sea posible, se recomienda usar operaciones vectorizadas en lugar de bucles.
+
+<br>
+
+###### Funciones vectorizadas {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Funciones vectorizadas  -->
+<!-- %%%%%%%%%%%%%% -->
+
+Muchas funciones de R están vectorizadas de forma nativa. Algunos ejemplos son:
+
+```{r}
+## Operaciones vectorizadas
+x <- c(1, 4, 9, 16, 25)
+sqrt(x)
+log(x)
+round(x / 3, digits = 2)
+```
+
+Otras funciones vectorizadas útiles son:
+- `pmin()` y `pmax()`: devuelven el mínimo o el máximo elemento a elemento entre dos o más vectores.
+- `abs()`: valor absoluto.
+- `exp()`: exponencial.
+- `ceiling()` y `floor()`: redondeo hacia arriba o hacia abajo.
+- `trunc()`: truncamiento hacia cero.
+
+```{r}
+## pmin y pmax
+a <- c(1, 5, 3)
+b <- c(4, 2, 6)
+
+pmin(a, b)
+pmax(a, b)
+```
+
+
+<br>
+
+###### `ifelse()` como alternativa vectorizada {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- `ifelse()` como alternativa vectorizada -->
+<!-- %%%%%%%%%%%%%% -->
+
+Como vimos en la @sec-subsec-flujo-condicionales-ifelse, `ifelse()` es la versión vectorizada del condicional. Permite aplicar una condición a todos los elementos de un vector sin necesidad de un bucle.
+
+
+```{r}
+## Clasificar números como positivos o no positivos
+x <- c(-2, -1, 0, 1, 2)
+ifelse(x > 0, "positivo", "no positivo")
+```
+
+
+<br>
+
+###### Cuándo no se puede evitar el bucle {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Cuándo no se puede evitar el bucle -->
+<!-- %%%%%%%%%%%%%% -->
+
+No siempre es posible evitar los bucles. 
+En particular, cuando cada iteración depende del resultado de la anterior (como en una serie recurrente o un algoritmo iterativo), el bucle es inevitable. Algunos ejemplos típicos son:
+
+- Cálculo de una sucesión definida por recurrencia: $a_n = a_{n-1} + a_{n-2}$.
+- Algoritmos iterativos que se detienen cuando se alcanza una tolerancia.
+- Simulaciones de Monte Carlo con dependencia temporal.
+
+En esos casos, hay que asegurarse de escribir bucles eficientes: preasignar, evitar crecer objetos y mantener el cuerpo simple. 
+Además, si el bucle es muy costoso, se puede considerar reescribirlo en `C++` con el paquete **Rcpp**. 
+Esta alternativa queda fuera del alcance de este libro, pero el lector interesado, o quien tenga conocimientos previos de C++, puede explorarla por su cuenta.
+
+---
+
+
+
+### `Vectorize()` {#sec:flujo-vectorize}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 10                                                              -->
+<!-- `Vectorize()`									                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `Vectorize()` permite convertir una función que no está vectorizada en una que sí lo está. 
+Es útil cuando se trabaja con funciones que contienen condicionales o bucles internos y se quiere aplicarlas a vectores.
+
+Su sintaxis es:
+
+`Vectorize(FUN, vectorize.args = arg.names, SIMPLIFY = TRUE)`
+
+donde:
+
+- `FUN` : la función a vectorizar.
+- `vectorize.args` : un vector de caracteres con los nombres de los argumentos que deben vectorizarse. Por defecto, todos los argumentos.
+- `SIMPLIFY` : si es `TRUE`, intenta simplificar el resultado a un vector o matriz.
+
+```{r}
+## Función no vectorizada (usa if)
+clasificar_manual <- function(x) {
+  if (x > 0) {
+    "positivo"
+  } else {
+    "no positivo"
+  }
+}
+
+## Esta función falla con un vector
+# clasificar_manual(c(-1, 0, 1))  # Error
+
+# La vectorizamos
+clasificar_vec <- Vectorize(clasificar_manual)
+clasificar_vec(c(-1, 0, 1))
+```
+
+En este ejemplo, `clasificar_manual()` no está vectorizada porque contiene un `if` que espera un único valor lógico. 
+Al aplicarla a un vector, produce un error. `Vectorize()` la convierte en una función que aplica `clasificar_manual()` a cada elemento del vector de entrada, devolviendo un vector de resultados.
+
+`Vectorize()` es una herramienta útil, pero no es una solución mágica: internamente sigue recorriendo los elementos uno por uno, por lo que no es más eficiente que un bucle bien escrito. 
+Su ventaja es la comodidad y la claridad del código: permite usar funciones que no son vectorizadas en contextos donde sí se necesita vectorización, sin tener que reescribirlas.
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

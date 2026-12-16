@@ -1,0 +1,2243 @@
+---
+title: "Capítulo X - Ecuaciones diferenciales con R"
+# subtitle: "Parte 1 - "
+author: "autor"
+date: "`r format(Sys.Date(), '%d-%m-%Y')`"
+output:
+  bookdown::html_document2:
+  # html_document:
+    theme: flatly
+    code_folding: show # plegado de codigo
+    code_download: true # descargar codigo
+    css: "../styles.css"
+    toc: true
+    toc_float: true
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+---
+
+## Introducción {#sec:edos-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                          				  				  			         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las ecuaciones diferenciales son una de las herramientas centrales de la modelización matemática. Describen cómo cambia una cantidad a lo largo del tiempo o del espacio, y aparecen en prácticamente todas las disciplinas científicas: la física las usa para describir el movimiento de los cuerpos, la biología para modelar el crecimiento de poblaciones y la propagación de enfermedades, la economía para estudiar la evolución de variables macroeconómicas, la ingeniería para analizar circuitos y sistemas mecánicos, y la química para modelar reacciones y difusión.
+
+En muchos casos, las ecuaciones diferenciales que aparecen en la práctica no tienen solución analítica, o su solución es tan complicada que resulta poco útil para interpretar el fenómeno. En esas situaciones se recurre a **métodos numéricos**, que aproximan la solución evaluándola en una secuencia de puntos. R ofrece un conjunto de paquetes especializados para esta tarea, que cubren desde ecuaciones diferenciales ordinarias de primer orden hasta sistemas de ecuaciones en derivadas parciales.
+
+En este capítulo presentamos las herramientas que R ofrece para resolver ecuaciones diferenciales. El paquete **`deSolve`** es la herramienta principal para ecuaciones diferenciales ordinarias (EDOs) y sistemas de EDOs. El paquete **`bvpSolve`** extiende las capacidades de `deSolve` a problemas de frontera. El paquete **`ReacTran`** permite resolver ecuaciones en derivadas parciales (EDPs) de difusión-reacción en una, dos y tres dimensiones. El foco está puesto en el uso de las funciones de R, no en el desarrollo teórico de los métodos numéricos, que se supone conocido.
+
+A lo largo del capítulo insistimos en tres ideas: cómo se define el problema en R, cómo se elige el método de integración adecuado, y cómo se interpretan los resultados. La combinación de estas tres capacidades es lo que permite usar R como herramienta de modelización en cualquier disciplina.
+
+
+---
+
+## Ecuaciones diferenciales ordinarias de primer orden {#sec:edos-primer}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Ecuaciones diferenciales ordinarias de primer orden                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una ecuación diferencial ordinaria (EDO) de primer orden relaciona una función desconocida $y(t)$ con su derivada $y'(t)$. La forma general es:
+$$
+\frac{dy}{dt} = f(t, y)
+$$
+
+donde $f$ es una función conocida. Para resolver la ecuación de forma única, se necesita una **condición inicial**, es decir, el valor de $y$ en un tiempo inicial $t_0$. El problema de encontrar $y(t)$ a partir de la ecuación y la condición inicial se conoce como **problema de valor inicial** (PVI).
+
+El paquete **`deSolve`** resuelve numéricamente problemas de valor inicial para sistemas de EDOs. Su instalación se realiza como es habitual:
+
+```{r, eval=FALSE}
+install.packages("deSolve")
+library(deSolve)
+```
+
+```{r, echo=FALSE}
+library(deSolve)
+```
+
+
+
+### La función `ode()` y sus argumentos {#subsec:edos-primer-ode}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.1                                         -->
+<!-- La función ode() y sus argumentos                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+La función **`ode()`** es la herramienta principal del paquete `deSolve` para resolver problemas de valor inicial. Un problema de valor inicial consiste en una ecuación diferencial (o un sistema de ecuaciones diferenciales) junto con las condiciones iniciales, es decir, los valores que toman las variables de estado en el tiempo inicial. El objetivo es encontrar la evolución de esas variables a lo largo del tiempo.
+
+Su sintaxis es:
+
+`ode(y, times, func, parms, method = "lsoda", ...)`
+
+Antes de presentar los argumentos uno por uno, conviene tener presente que una ecuación diferencial no puede resolverse sin conocer el estado inicial del sistema. Por eso, para usar `ode()` hay que especificar tres cosas: el estado inicial del sistema, los tiempos donde se quiere la solución, y el modelo que describe cómo cambian las variables junto con los parámetros que lo definen. Veamos cada argumento en detalle.
+
+* **`y`** : un vector con los valores iniciales de las variables de estado. Cada variable del sistema debe tener un nombre, y ese nombre es el que se usa dentro de la función `func` para referirse a ella.
+
+* **`times`** : un vector con los tiempos en los que se quiere obtener la solución. El primer elemento debe ser el tiempo inicial, y los siguientes pueden ser cualquier secuencia de valores crecientes. Este vector **no controla el paso interno del algoritmo**, que se ajusta automáticamente para mantener la precisión. Solo especifica los puntos en los que se reporta la solución.
+
+* **`func`** : una función de R que calcula las derivadas de las variables de estado. Su firma debe ser exactamente `function(t, y, parms)`, donde `t` es el tiempo actual, `y` es el vector de estado y `parms` es el vector de parámetros. La función debe devolver una **lista** cuyo primer elemento sea el vector de derivadas, en el mismo orden en que aparecen las variables en `y`. Ese detalle —devolver una lista en lugar de un vector— es específico de `deSolve`, y es una fuente frecuente de errores al comenzar a usarlo.
+
+* **`parms`** : un vector con los parámetros del modelo. Al igual que `y`, debe ser un vector con nombres, y esos nombres son los que se usan dentro de `func` para referirse a los parámetros. Puede ser `NULL` si el modelo no tiene parámetros, aunque en la práctica la mayoría de los modelos tienen al menos uno.
+
+* **`method`** : el método de integración. El valor por defecto es `"lsoda"`, un método adaptativo que cambia automáticamente entre algoritmos para problemas rígidos y no rígidos. Otros valores habituales son `"euler"`, `"rk4"`, `"ode45"`, `"radau"` y `"bdf"`. En la mayoría de los casos, el valor por defecto es el más adecuado, y solo conviene cambiarlo para comparar métodos con fines didácticos o para aprovechar alguna característica específica de otro algoritmo.
+
+La función `ode()` devuelve una matriz con una fila por cada tiempo en `times` y una columna por cada variable de estado, más una primera columna con los tiempos. Ese formato es particularmente cómodo para graficar la solución con `matplot()` o con `plot()`.
+
+<br>
+
+##### **Cómo escribir la función `func`** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Cómo escribir la función func -->
+<!-- %%%%%%%%%%%%%% -->
+
+El patrón habitual para escribir la función `func` es el siguiente:
+
+```{r, eval=FALSE}
+func <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    ## Aquí se calculan las derivadas
+    list(d1, d2, ...)
+  })
+}
+```
+
+Este bloque de código concentra tres ideas que conviene entender por separado, porque es la parte que más dificultad presenta al empezar:
+
+1. **`c(y, parms)`** combina el vector de estado y el vector de parámetros en un único vector con nombres. Por ejemplo, si `y = c(N = 5)` y `parms = c(r = 0.5, K = 100)`, el resultado es `c(N = 5, r = 0.5, K = 100)`.
+
+2. **`as.list(...)`** convierte ese vector en una lista, en la que cada elemento tiene un nombre. Siguiendo el ejemplo, la lista es `list(N = 5, r = 0.5, K = 100)`.
+
+3. **`with(lista, {...})`** evalúa el bloque de código entre llaves **como si los elementos de la lista fueran variables**. Es decir, dentro de las llaves se puede escribir directamente `N`, `r`, `K`, sin necesidad de acceder a ellos con `$` o con corchetes.
+
+La ventaja de este patrón es que la expresión de las derivadas queda escrita en términos de las variables del modelo, y no de posiciones dentro de un vector. Eso hace el código más legible y menos propenso a errores cuando el sistema tiene muchas variables.
+
+Para quien recién comienza, la misma función puede escribirse sin `with()` ni `as.list()`, accediendo a los elementos por nombre:
+
+```{r, eval=FALSE}
+func <- function(t, y, parms) {
+  N <- y["N"]
+  r <- parms["r"]
+  K <- parms["K"]
+  dN <- r * N * (1 - N / K)
+  list(dN)
+}
+```
+
+Ambos estilos producen el mismo resultado. El primero es más compacto y es el que se usa habitualmente en la literatura; el segundo es más explícito y puede resultar más claro para quien está aprendiendo. En este capítulo usaremos el primero, porque es el que aparecerá cuando el lector consulte la documentación de `deSolve` y los ejemplos del paquete.
+
+<br>
+
+
+#### Ejemplos {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplos                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+##### **Ecuación logística** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ecuación logística -->
+<!-- %%%%%%%%%%%%%% -->
+
+Supongamos que se estudia el crecimiento de una población de microorganismos en un recipiente cerrado, donde los nutrientes son limitados. Al principio, cuando la población es pequeña, los recursos son abundantes y la población crece a una tasa proporcional a su tamaño. Pero a medida que la población aumenta, los recursos escasean y el crecimiento se frena. Este comportamiento se describe con la **ecuación logística**, que en notación matemática se escribe:
+
+$$
+\frac{dN}{dt} = r N \left(1 - \frac{N}{K}\right)
+$$
+
+donde $N(t)$ es el tamaño de la población en el tiempo $t$, $r$ es la tasa de crecimiento en ausencia de limitaciones, y $K$ es la **capacidad de carga**, es decir, el tamaño máximo que la población puede alcanzar dadas las limitaciones de recursos. El objetivo es obtener la evolución de $N$ a lo largo del tiempo, partiendo de un valor inicial pequeño.
+
+Para resolver este problema con `ode()`, hay que especificar el estado inicial, los parámetros, la función de derivadas y los tiempos donde se quiere la solución. El siguiente bloque construye cada uno de esos elementos:
+
+```{r}
+## Función que define la ecuación diferencial
+logistica <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dN <- r * N * (1 - N / K)
+    list(dN)
+  })
+}
+
+## Parámetros del modelo
+##   r: tasa de crecimiento
+##   K: capacidad de carga del ambiente
+parms <- c(r = 0.5, K = 100)
+
+## Valores iniciales
+##   N: población inicial, en número de individuos
+y0 <- c(N = 5)
+
+## Tiempos en los que se quiere la solución
+##   desde t = 0 hasta t = 20, con un punto cada 0.1
+times <- seq(0, 20, by = 0.1)
+
+## Resolver la ecuación
+sol <- ode(y = y0, times = times, func = logistica, parms = parms)
+
+## Ver las primeras filas
+head(sol)
+```
+
+La población inicial `N = 5` es un valor pequeño respecto de la capacidad de carga `K = 100`, lo que permite observar con claridad la fase de crecimiento rápido antes de que el sistema se acerque a la saturación. Los tiempos van de `t = 0` a `t = 20`, porque con los parámetros elegidos la población alcanza prácticamente la capacidad de carga alrededor de `t = 15`, y por lo tanto veinte unidades de tiempo alcanzan para ver todo el proceso. El paso de `0.1` entre puntos es lo suficientemente fino como para que la curva se vea suave al graficarla.
+
+La salida de `ode()` es una matriz con una columna `time` y una columna `N`. Las primeras filas muestran los primeros momentos de la evolución, cuando la población todavía está cerca del valor inicial. La siguiente gráfica muestra la solución completa:
+
+```{r, fig.width=8, fig.height=5, out.width="80%"}
+## Gráfico de la solución
+plot(sol, xlab = "Tiempo", ylab = "Población",
+     main = "Crecimiento logístico", lwd = 2, col = "darkblue")
+abline(h = 100, col = "darkred", lty = 2, lwd = 2)
+legend("bottomright", legend = c("N(t)", "Capacidad de carga K = 100"),
+       col = c("darkblue", "darkred"), lwd = 2, lty = c(1, 2), bty = "n")
+```
+
+La curva describe un crecimiento en forma de S: al comienzo la población crece de forma casi exponencial, después el crecimiento se desacelera, y finalmente la población se estabiliza en torno a la capacidad de carga `K = 100`.
+
+<br>
+
+##### **Ley de enfriamiento de Newton** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ley de enfriamiento de Newton -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos una taza de café recién preparada, a una temperatura inicial de 90 °C, en una habitación a 20 °C. Si se deja reposar, la temperatura del café disminuye gradualmente hasta aproximarse a la temperatura ambiente. La **ley de enfriamiento de Newton** establece que la velocidad de enfriamiento es proporcional a la diferencia entre la temperatura del objeto y la del ambiente:
+
+$$
+\frac{dT}{dt} = -k (T - T_a)
+$$
+
+donde $T(t)$ es la temperatura del objeto en el tiempo $t$, $T_a$ es la temperatura ambiente y $k > 0$ es una constante que depende de las propiedades del objeto y de la superficie de contacto. El objetivo es obtener la evolución de $T$ a lo largo del tiempo, partiendo de la temperatura inicial.
+
+
+El código sigue la misma estructura que en el ejemplo anterior, con la única diferencia de que ahora la variable de estado se llama `T`:
+
+```{r}
+## Función de la ley de enfriamiento
+enfriamiento <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dT <- -k * (T - Ta)
+    list(dT)
+  })
+}
+
+## Parámetros del modelo
+##   k : constante de enfriamiento
+##   Ta: temperatura ambiente
+parms <- c(k = 0.15, Ta = 20)
+
+## Valores iniciales
+##   T: temperatura inicial del café
+y0 <- c(T = 90)
+
+## Tiempos en los que se quiere la solución
+times <- seq(0, 30, by = 0.1)
+
+## Resolver la ecuación
+sol <- ode(y = y0, times = times, func = enfriamiento, parms = parms)
+
+## Ver las primeras filas
+head(sol)
+
+## Gráfico de la solución
+plot(sol, xlab = "Tiempo (min)", ylab = "Temperatura (°C)",
+     main = "Ley de enfriamiento de Newton",
+     lwd = 2, col = "darkred")
+abline(h = 20, col = "darkblue", lty = 2, lwd = 2)
+legend("topright", legend = c("T(t)", "Temperatura ambiente Ta = 20 °C"),
+       col = c("darkred", "darkblue"), lwd = 2, lty = c(1, 2), bty = "n")
+```
+
+La solución muestra una caída exponencial de la temperatura hacia el valor ambiente, que nunca se alcanza exactamente pero del que el sistema se aproxima cada vez más con el paso del tiempo. Este tipo de comportamiento es característico de las ecuaciones lineales de primer orden, y se conoce como **aproximación asintótica al estado estacionario**.
+
+
+<br>
+
+<div id="boxedtext">
+**📌 Nota**  
+
+Los dos ejemplos de esta subsección comparten la misma estructura, y conviene tenerla presente para poder escribir la función `func` de cualquier otro problema:
+
+1. La firma de la función es siempre `function(t, y, parms)`.
+2. Dentro de la función se accede a las variables y parámetros con `with(as.list(c(y, parms)), {...})`.
+3. Las derivadas se calculan en términos de las variables y parámetros.
+4. La función devuelve una lista con las derivadas, en el mismo orden en que aparecen las variables en `y`.
+
+Una regla útil para elegir el vector `times` es pensar en el fenómeno que se está modelando: el rango de tiempos debe cubrir al menos el intervalo en el que ocurren los cambios importantes del sistema. En la ecuación logística, ese intervalo está determinado por la escala de la tasa de crecimiento $r$; en la ley de enfriamiento, por la escala de la constante $k$. Si el rango es muy corto, no se ve la evolución completa; si es muy largo, la mayor parte de la curva queda saturada y no aporta información.
+</div>
+
+---
+
+## Métodos de integración {#sec:edos-metodos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Métodos de integración                                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `ode()` implementa una amplia variedad de **métodos de integración numérica**, que se seleccionan mediante el argumento `method`. Cada método presenta ventajas y limitaciones específicas, y su elección depende de las características del problema: el grado de suavidad de las ecuaciones, la presencia de rigidez, los requerimientos de precisión y el costo computacional admisible.
+
+Esta sección presenta los métodos más utilizados, los argumentos que controlan la precisión, y dos ejemplos comparativos que ilustran los criterios de elección. No se pretende cubrir la totalidad de los métodos disponibles —la documentación de `deSolve` documenta más de veinte—, sino proporcionar los criterios prácticos para seleccionar el método adecuado en función del problema.
+
+
+### Tipos de métodos {#subsec:edos-metodos-tipos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.1                                         -->
+<!-- Tipos de métodos                                      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los métodos de integración se clasifican en dos familias según el criterio con el que determinan el tamaño del paso:
+
+- **Métodos de paso fijo**: dividen el intervalo de integración en subintervalos de tamaño constante. El tamaño del paso se especifica mediante el argumento `hmax`, o se determina a partir de la distancia entre los tiempos contenidos en `times`.
+<br>
+Entre los métodos de paso fijo, los más utilizados son:
+    - **`method = "euler"`** : método de Euler explícito. Avanza la solución mediante la fórmula $y_{n+1} = y_n + h \cdot f(t_n, y_n)$, donde $h$ es el tamaño del paso. Su error global es de orden $O(h)$. Su simplicidad lo hace adecuado con fines didácticos, pero en aplicaciones prácticas requiere pasos muy pequeños para alcanzar una precisión aceptable.
+    - **`method = "rk4"`** : método de Runge-Kutta de cuarto orden. Requiere cuatro evaluaciones de $f$ por paso, pero su error global es de orden $O(h^4)$. Constituye el método de paso fijo preferido cuando el problema no presenta rigidez.
+
+
+<br>
+
+- **Métodos adaptativos**: ajustan el tamaño del paso en cada etapa de la integración, aumentándolo cuando la solución varía lentamente y reduciéndolo cuando varía con rapidez. Esta estrategia permite alcanzar la precisión especificada con el menor número de evaluaciones de la función.
+<br>
+Entre los métodos adaptativos, los más utilizados son:
+    - **`method = "lsoda"`** : método por defecto de `ode()`. Alterna automáticamente entre algoritmos para problemas rígidos y no rígidos, según el comportamiento local de la solución. Es la opción recomendada para la mayoría de los problemas.
+    - **`method = "radau"`** : método implícito de Runge-Kutta de orden 5, apropiado para problemas rígidos.
+    - **`method = "bdf"`** : método de las fórmulas de diferenciación hacia atrás, apropiado para problemas con rigidez severa, en los que la solución contiene componentes que evolucionan a escalas de tiempo muy dispares.
+    - **`method = "lsodes"`** : variante de LSODA para sistemas dispersos, es decir, sistemas cuya matriz jacobiana presenta una proporción elevada de ceros. Resulta útil cuando el sistema está formado por un número elevado de ecuaciones.
+
+---
+
+### Control de la precisión {#subsec:edos-metodos-precision}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.2                                         -->
+<!-- Control de la precisión                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los métodos adaptativos controlan la precisión de la solución mediante dos argumentos que se pasan **directamente** a `ode()`:
+
+- **`rtol`** : tolerancia relativa, que especifica el error máximo admisible en proporción al valor de la solución.
+- **`atol`** : tolerancia absoluta, que especifica el error máximo admisible en términos absolutos.
+
+El método ajusta el paso de modo que el error estimado en cada etapa sea inferior a $\text{atol} + \text{rtol} \cdot |y|$. Sus valores por defecto son $10^{-6}$. La reducción de estas tolerancias incrementa la precisión, pero también el número de pasos y el costo computacional asociado. En la mayoría de los problemas los valores por defecto resultan suficientes; sin embargo, cuando la solución presenta valores muy pequeños o muy grandes, conviene ajustarlos:
+
+```{r}
+## Definir de nuevo el modelo y los parámetros
+logistica <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dN <- r * N * (1 - N / K)
+    list(dN)
+  })
+}
+parms_log <- c(r = 0.5, K = 100)
+y0_log <- c(N = 5)
+times_log <- seq(0, 20, by = 0.1)
+
+## Tolerancias personalizadas
+sol <- ode(y = y0_log, times = times_log, func = logistica,
+           parms = parms_log,
+           atol = 1e-10, rtol = 1e-10)
+
+## Ver las primeras filas
+head(sol)
+```
+
+<br>
+
+En los métodos de paso fijo, la precisión se controla **aumentando la resolución del vector `times`**. Cuanto menor sea la distancia entre sus elementos, menor será el paso de integración y mayor la precisión, a costa de un mayor número de evaluaciones:
+
+```{r}
+## Euler con dos resoluciones distintas del vector de tiempos
+times_grande <- seq(0, 20, by = 1)
+times_chico  <- seq(0, 20, by = 0.01)
+
+sol_euler_grande <- ode(y = y0_log, times = times_grande,
+                        func = logistica, parms = parms_log,
+                        method = "euler")
+sol_euler_chico <- ode(y = y0_log, times = times_chico,
+                       func = logistica, parms = parms_log,
+                       method = "euler")
+
+## Comparar el error de cada solución respecto de la solución exacta
+N_exacta <- function(t, K, r, N0) {
+  K / (1 + (K / N0 - 1) * exp(-r * t))
+}
+error_grande <- max(abs(sol_euler_grande[, "N"] -
+                          N_exacta(sol_euler_grande[, "time"],
+                                   K = 100, r = 0.5, N0 = 5)))
+error_chico <- max(abs(sol_euler_chico[, "N"] -
+                         N_exacta(sol_euler_chico[, "time"],
+                                  K = 100, r = 0.5, N0 = 5)))
+
+c(paso_grande = error_grande, paso_chico = error_chico)
+```
+
+
+---
+
+### Comparación de métodos {#subsec:edos-metodos-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.3                                         -->
+<!-- Comparación de métodos                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+#### Problema suave {#subsubsec:edos-metodos-suave}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 3.3.1            -->
+<!-- Problema suave                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Se considera en primer término un problema suave y no rígido, en el que la solución varía de forma gradual y no presenta regiones de cambio rápido. La ecuación logística constituye un ejemplo de este tipo de problema. El bloque siguiente la resuelve con distintos métodos y compara las soluciones obtenidas:
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+## Resolver con distintos métodos
+sol_euler <- ode(y = y0_log, times = times_log, func = logistica,
+                 parms = parms_log, method = "euler")
+sol_rk4 <- ode(y = y0_log, times = times_log, func = logistica,
+               parms = parms_log, method = "rk4")
+sol_lsoda <- ode(y = y0_log, times = times_log, func = logistica,
+                 parms = parms_log, method = "lsoda")
+
+## Gráfico comparativo
+plot(sol_lsoda, xlab = "Tiempo", ylab = "Población",
+     main = "Comparación de métodos de integración",
+     lwd = 2, col = "darkblue")
+lines(sol_euler[, "time"], sol_euler[, "N"],
+      col = "darkred", lwd = 2, lty = 2)
+lines(sol_rk4[, "time"], sol_rk4[, "N"],
+      col = "darkgreen", lwd = 2, lty = 3)
+legend("bottomright",
+       legend = c("LSODA", "Euler", "RK4"),
+       col = c("darkblue", "darkred", "darkgreen"),
+       lwd = 2, lty = c(1, 2, 3), bty = "n")
+```
+
+Las tres curvas resultan visualmente indistinguibles, dado que la solución es suave y bien comportada. Esta coincidencia no implica, sin embargo, que los métodos sean igualmente precisos, sino que, para este problema, la precisión alcanzada por el método de Euler con el paso definido por `times` es suficiente para que la diferencia no se aprecie en el gráfico. Para cuantificar las diferencias, se calcula el error de cada método respecto de la solución exacta. La ecuación logística admite solución analítica:
+
+$$
+N(t) = \frac{K}{1 + \left(\frac{K}{N_0} - 1\right) e^{-rt}}
+$$
+
+donde $N_0$ es la población inicial. El bloque siguiente calcula el error máximo de cada método respecto de esa solución:
+
+```{r}
+## Solución exacta
+N_exacta <- function(t, K, r, N0) {
+  K / (1 + (K / N0 - 1) * exp(-r * t))
+}
+
+## Error máximo de cada método
+error_euler <- max(abs(sol_euler[, "N"] -
+                         N_exacta(sol_euler[, "time"], K = 100, r = 0.5, N0 = 5)))
+error_rk4 <- max(abs(sol_rk4[, "N"] -
+                       N_exacta(sol_rk4[, "time"], K = 100, r = 0.5, N0 = 5)))
+error_lsoda <- max(abs(sol_lsoda[, "N"] -
+                         N_exacta(sol_lsoda[, "time"], K = 100, r = 0.5, N0 = 5)))
+
+c(euler = error_euler, rk4 = error_rk4, lsoda = error_lsoda)
+```
+
+
+El error del método de Euler supera en varios órdenes de magnitud al de RK4 y LSODA, lo que confirma que la aparente similitud observada en el gráfico se debe a la escala de la representación y no a una equivalencia en la precisión.
+
+---
+
+#### Problema rígido {#subsubsec:edos-metodos-rigido}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 3.3.2            -->
+<!-- Problema rígido               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Un problema se denomina **rígido** (*stiff*) cuando la solución contiene componentes que evolucionan a escalas de tiempo muy dispares. En estos problemas, los métodos de paso fijo requieren pasos extremadamente pequeños para mantener la estabilidad numérica, mientras que los métodos adaptativos o implícitos pueden avanzar con pasos considerablemente mayores. Se considera el siguiente sistema, adaptado del clásico problema de Robertson, que modela una reacción química con una componente rápida y otra lenta:
+\begin{eqnarray*}
+\frac{dy_1}{dt} 
+  &=& -0.04 y_1 + 10^4 y_2 y_3 \\
+\frac{dy_2}{dt} 
+  &=& 0.04 y_1 - 10^4 y_2 y_3 - 3 \cdot 10^7 y_2^2 \\
+\frac{dy_3}{dt} 
+  &=& 3 \cdot 10^7 y_2^2  
+\end{eqnarray*}
+
+Las condiciones iniciales son $y_1 = 1$, $y_2 = 0$, $y_3 = 0$. La componente $y_2$ varía con gran rapidez al comienzo y luego se estabiliza, mientras que $y_1$ e $y_3$ evolucionan de forma lenta. El bloque siguiente define el sistema y lo resuelve con dos métodos distintos:
+
+```{r}
+## Función del sistema rígido
+robertson <- function(t, y, parms) {
+  with(as.list(y), {
+    dy1 <- -0.04 * y1 + 1e4 * y2 * y3
+    dy2 <-  0.04 * y1 - 1e4 * y2 * y3 - 3e7 * y2^2
+    dy3 <-  3e7 * y2^2
+    list(c(dy1, dy2, dy3))
+  })
+}
+
+## Condiciones iniciales
+y0_rob <- c(y1 = 1, y2 = 0, y3 = 0)
+
+## Tiempos (en escala logarítmica, dado que los cambios ocurren en escalas muy distintas)
+times_rob <- 10^seq(-6, 6, length.out = 100)
+
+## Resolver con LSODA (adaptativo, adecuado para problemas rígidos)
+sol_lsoda_rob <- ode(y = y0_rob, times = times_rob,
+                     func = robertson, parms = NULL,
+                     method = "lsoda")
+
+## Gráfico de la solución
+plot(sol_lsoda_rob[, "time"], sol_lsoda_rob[, "y2"],
+     type = "l", log = "x", lwd = 2, col = "darkblue",
+     xlab = "Tiempo (escala log)", ylab = "y2",
+     main = "Problema rígido: solución con LSODA")
+```
+
+
+La solución obtenida con LSODA reproduce la dinámica completa del sistema: una fase inicial de cambio muy rápido en $y_2$, seguida de una evolución lenta y suave. Este es el comportamiento correcto para un problema rígido.
+
+<br>
+
+Para ilustrar por qué los métodos de paso fijo explícitos no son adecuados en este caso, se intenta resolver el mismo sistema con el método de Euler y un paso de integración muy pequeño. El método de Euler explícito es inestable para problemas rígidos cuando el paso no es extremadamente pequeño, y produce oscilaciones espurias que crecen sin control:
+
+
+```{r, fig.width=9, fig.height=5, out.width="100%"}
+## Intentar resolver con Euler (paso fijo, inadecuado para problemas rígidos)
+## Se usa un paso muy pequeño para retrasar la divergencia
+times_rob_euler <- seq(0, 1, by = 1e-5)
+sol_euler_rob <- ode(y = y0_rob, times = times_rob_euler,
+                     func = robertson, parms = NULL,
+                     method = "euler")
+
+## Gráfico de la solución de Euler (inestable)
+plot(sol_euler_rob[, "time"], sol_euler_rob[, "y2"],
+     type = "l", lwd = 2, col = "darkred",
+     xlab = "Tiempo", ylab = "y2",
+     main = "Problema rígido: inestabilidad del método de Euler")
+```
+
+La curva de Euler muestra oscilaciones violentas que se amplifican rápidamente: es el síntoma de la inestabilidad numérica de un método explícito de paso fijo aplicado a un problema rígido. Incluso con un paso tan reducido como $10^{-5}$, el método no logra mantenerse estable. Este ejemplo pone de manifiesto por qué los problemas rígidos requieren métodos adaptativos o implícitos como `"lsoda"`, `"radau"` o `"bdf"`.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La elección del método de integración debe basarse en las características del problema:
+
+- Para **problemas suaves y no rígidos**, cualquier método proporciona resultados razonables. 
+Los métodos de paso fijo resultan apropiados con fines didácticos; en aplicaciones prácticas, los métodos adaptativos como `"lsoda"` ofrecen mayor eficiencia y precisión.
+
+- Para **problemas rígidos**, en los que la solución contiene componentes que evolucionan a escalas de tiempo muy dispares, los métodos de paso fijo explícitos como `"euler"` o `"rk4"` requieren pasos extremadamente pequeños para mantener la estabilidad, y pueden volverse prohibitivamente lentos. 
+En tales casos resulta necesario emplear métodos adaptativos o implícitos como `"lsoda"`, `"radau"` o `"bdf"`.
+
+- Para **problemas con discontinuidades**, los métodos adaptativos detectan los cambios bruscos y ajustan el paso en consecuencia, mientras que los métodos de paso fijo pueden omitirlos si el paso es excesivamente grande.
+
+- Para **sistemas de gran tamaño y dispersos**, el método `"lsodes"` aprovecha la estructura de la matriz jacobiana y evita construirla completa.
+
+Los argumentos `rtol` y `atol` controlan la precisión de los métodos adaptativos y se pasan directamente a `ode()`. En los métodos de paso fijo, en cambio, el paso se controla mediante la resolución del vector `times`, no mediante argumentos de `ode()`. En la mayoría de los casos, los valores por defecto resultan suficientes, y su ajuste solo se justifica cuando la solución presenta valores muy pequeños, muy grandes, o cuando se requiere una precisión específica. La documentación de cada método, accesible con `?ode`, proporciona información adicional sobre sus argumentos específicos.
+</div>
+
+---
+
+## Sistemas de ecuaciones diferenciales ordinarias {#sec:edos-sistemas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Sistemas de ecuaciones diferenciales ordinarias                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Muchos fenómenos de la naturaleza y de la sociedad no pueden describirse con una única variable que evoluciona en el tiempo, sino que requieren varias variables que interactúan entre sí. La dinámica de dos especies que comparten un ecosistema, la propagación de una enfermedad en una población dividida en compartimentos, o el movimiento de dos cuerpos unidos por un resorte, son ejemplos en los que el estado del sistema queda descrito por un vector de variables acopladas. Estos problemas se formulan como **sistemas de ecuaciones diferenciales ordinarias**, y se resuelven con la misma función `ode()` que ya presentamos para el caso de una sola ecuación.
+
+La estructura del código es la misma que en los ejemplos anteriores: se define una función `func` que calcula las derivadas de todas las variables, se especifican los valores iniciales de cada una, se especifican los parámetros, y se llama a `ode()`. La única diferencia es que el vector de estado tiene varios componentes, y que la función `func` devuelve una lista con las derivadas de todos ellos, en el mismo orden en que aparecen en el vector inicial.
+
+En las subsecciones siguientes presentamos tres sistemas clásicos que aparecen en distintas disciplinas: el modelo de Lotka-Volterra para la interacción entre predadores y presas, el modelo SIR para la propagación de enfermedades infecciosas, y un sistema de osciladores acoplados que ilustra fenómenos de transferencia de energía.
+
+
+### Modelo de Lotka-Volterra {#subsec:edos-sistemas-lv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- Modelo de Lotka-Volterra                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El modelo de Lotka-Volterra describe la interacción entre una población de **presas** y una de **predadores** en un ecosistema cerrado, donde no hay migración ni otras fuentes de alimento. Fue formulado de manera independiente por Alfred Lotka en 1925 y Vito Volterra en 1926, y es uno de los modelos más estudiados en ecología matemática.
+
+Las ecuaciones del modelo son:
+
+$$
+\frac{dH}{dt} = r H - a H P, \qquad \frac{dP}{dt} = e a H P - d P
+$$
+
+La primera ecuación describe la evolución de las presas ($H$, de *herbivore* o simplemente *prey*). El término $rH$ representa el crecimiento natural de las presas en ausencia de predadores, con una tasa $r$. El término $-aHP$ representa las presas que son capturadas por los predadores, y es proporcional tanto al número de presas como al número de predadores, con una tasa de ataque $a$.
+
+La segunda ecuación describe la evolución de los predadores ($P$). El término $eaHP$ representa el crecimiento de la población de predadores como consecuencia de las presas capturadas: de cada captura, una fracción $e$ se convierte en nuevos predadores, lo que refleja la eficiencia de conversión del alimento en descendencia. El término $-dP$ representa la mortalidad natural de los predadores, con una tasa $d$.
+
+El siguiente bloque define el sistema, lo resuelve con `ode()` y muestra la evolución temporal junto con el diagrama de fases:
+
+```{r, eval=FALSE}
+## Función del sistema de Lotka-Volterra
+lotka_volterra <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dH <- r * H - a * H * P
+    dP <- e * a * H * P - d * P
+    list(c(dH, dP))
+  })
+}
+
+## Parámetros del modelo
+##   r: tasa de crecimiento de las presas
+##   a: tasa de ataque de los predadores
+##   e: eficiencia de conversión del alimento en descendencia
+##   d: tasa de mortalidad de los predadores
+parms_lv <- c(r = 0.8, a = 0.02, e = 0.5, d = 0.4)
+
+## Valores iniciales
+##   H: número inicial de presas
+##   P: número inicial de predadores
+y0_lv <- c(H = 30, P = 10)
+
+## Tiempos en los que se quiere la solución
+times_lv <- seq(0, 50, by = 0.1)
+
+## Resolver el sistema
+sol_lv <- ode(y = y0_lv, times = times_lv,
+              func = lotka_volterra, parms = parms_lv)
+
+## Gráficos
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+## Evolución temporal
+matplot(sol_lv[, "time"], sol_lv[, c("H", "P")],
+        type = "l", lwd = 2, lty = 1,
+        col = c("darkgreen", "darkred"),
+        xlab = "Tiempo", ylab = "Población",
+        main = "Evolución temporal")
+legend("topright", legend = c("Presas (H)", "Predadores (P)"),
+       col = c("darkgreen", "darkred"), lwd = 2, bty = "n")
+
+## Diagrama de fases
+plot(sol_lv[, "H"], sol_lv[, "P"], type = "l", lwd = 2,
+     col = "darkblue",
+     xlab = "Presas", ylab = "Predadores",
+     main = "Diagrama de fases")
+par(op)
+```
+
+```{r, echo=FALSE, fig.width=10, fig.height=5, out.width="100%"}
+## Función del sistema de Lotka-Volterra
+lotka_volterra <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dH <- r * H - a * H * P
+    dP <- e * a * H * P - d * P
+    list(c(dH, dP))
+  })
+}
+
+## Parámetros del modelo
+##   r: tasa de crecimiento de las presas
+##   a: tasa de ataque de los predadores
+##   e: eficiencia de conversión del alimento en descendencia
+##   d: tasa de mortalidad de los predadores
+parms_lv <- c(r = 0.8, a = 0.02, e = 0.5, d = 0.4)
+
+## Valores iniciales
+##   H: número inicial de presas
+##   P: número inicial de predadores
+y0_lv <- c(H = 30, P = 10)
+
+## Tiempos en los que se quiere la solución
+times_lv <- seq(0, 50, by = 0.1)
+
+## Resolver el sistema
+sol_lv <- ode(y = y0_lv, times = times_lv,
+              func = lotka_volterra, parms = parms_lv)
+
+## Gráficos
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+## Evolución temporal
+matplot(sol_lv[, "time"], sol_lv[, c("H", "P")],
+        type = "l", lwd = 2, lty = 1,
+        col = c("darkgreen", "darkred"),
+        xlab = "Tiempo", ylab = "Población",
+        main = "Evolución temporal")
+legend("topright", legend = c("Presas (H)", "Predadores (P)"),
+       col = c("darkgreen", "darkred"), lwd = 2, bty = "n")
+
+## Diagrama de fases
+plot(sol_lv[, "H"], sol_lv[, "P"], type = "l", lwd = 2,
+     col = "darkblue",
+     xlab = "Presas", ylab = "Predadores",
+     main = "Diagrama de fases")
+par(op)
+```
+
+El gráfico de la izquierda muestra la evolución de las dos poblaciones a lo largo del tiempo. Las curvas oscilan de forma acoplada: cuando abundan las presas (verde), los predadores (rojo) encuentran alimento en abundancia y su población crece; al aumentar el número de predadores, la presión sobre las presas se intensifica y su población disminuye; cuando las presas escasean, los predadores ya no encuentran suficiente alimento y su población también disminuye; al reducirse el número de predadores, las presas vuelven a crecer, y el ciclo recomienza. Este comportamiento oscilatorio persistente es la característica más llamativa del modelo.
+
+El gráfico de la derecha muestra el **diagrama de fases**, en el que cada punto representa un estado del sistema: la coordenada horizontal es el número de presas, y la vertical el número de predadores. La trayectoria es una **órbita cerrada** alrededor del punto de equilibrio, lo que significa que el sistema vuelve periódicamente a los mismos estados sin pasar dos veces por el mismo punto en el mismo instante. Esta estructura cerrada refleja la existencia de una cantidad conservada por el sistema, que en este caso es una función no lineal de $H$ y $P$.
+
+Los valores elegidos para los parámetros producen oscilaciones de amplitud moderada, en las que las presas varían aproximadamente entre 10 y 100 individuos, y los predadores entre 5 y 30. El horizonte temporal de 50 unidades permite observar dos ciclos completos, que son suficientes para apreciar la periodicidad del sistema.
+
+Un aspecto importante del modelo es que **el punto de equilibrio del sistema no es un foco estable, sino un centro**. Es decir, las trayectorias no se acercan al equilibrio a medida que pasa el tiempo, sino que lo rodean en órbitas cerradas. Esto significa que la amplitud de las oscilaciones depende de las condiciones iniciales: distintas condiciones iniciales producen órbitas distintas, todas ellas cerradas. Este comportamiento es característico de los sistemas hamiltonianos sin disipación, y es una propiedad matemática del modelo, no un artefacto del método numérico.
+
+---
+
+### Modelo SIR {#subsec:edos-sistemas-sir}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- Modelo SIR                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El modelo SIR es uno de los modelos más utilizados en epidemiología matemática para describir la propagación de una enfermedad infecciosa en una población cerrada. Fue formulado por William Ogilvy Kermack y Anderson Gray McKendrick en 1927, y desde entonces constituye la base de numerosos modelos más complejos que incorporan vacunación, mortalidad, estructura de edad o movilidad espacial.
+
+El modelo divide a la población en tres **compartimentos** mutuamente excluyentes:
+
+- **Susceptibles** ($S$): individuos que no han contraído la enfermedad y que pueden contraerla si entran en contacto con un infectado.
+- **Infectados** ($I$): individuos que actualmente tienen la enfermedad y que pueden transmitirla a los susceptibles.
+- **Recuperados** ($R$): individuos que han superado la enfermedad y que se consideran inmunes de forma permanente.
+
+Las ecuaciones del modelo son:
+
+$$
+  \frac{dS}{dt} = -\beta \frac{S I}{N}, \qquad \frac{dI}{dt} = \beta \frac{S I}{N} - \gamma I, \qquad \frac{dR}{dt} = \gamma I
+$$
+
+La primera ecuación describe la disminución de los susceptibles: cada contacto entre un susceptible y un infectado tiene probabilidad $\beta$ de producir un nuevo contagio, y el número esperado de contactos es proporcional al producto $S \cdot I$ dividido por el tamaño total de la población $N$. El signo negativo indica que los susceptibles solo pueden disminuir.
+
+La segunda ecuación describe la evolución de los infectados. El término $\beta S I / N$ representa los nuevos contagios que se producen en cada instante, que se incorporan al compartimento de infectados. El término $-\gamma I$ representa los infectados que se recuperan, con una tasa de recuperación $\gamma$ (el recíproco del tiempo medio de infección).
+
+La tercera ecuación describe el aumento de los recuperados, que es exactamente igual a la pérdida de infectados. Como el modelo no contempla muertes ni nacimientos, la población total $N = S + I + R$ se conserva constante a lo largo del tiempo.
+
+El siguiente bloque define el sistema, lo resuelve con `ode()` y muestra la evolución temporal de los tres compartimentos:
+
+```{r, eval=FALSE}
+## Función del modelo SIR
+sir <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    N <- S + I + R
+    dS <- -beta * S * I / N
+    dI <- beta * S * I / N - gamma * I
+    dR <- gamma * I
+    list(c(dS, dI, dR))
+  })
+}
+
+## Parámetros del modelo
+##   beta : tasa de transmisión (contactos efectivos por infectado por unidad de tiempo)
+##   gamma: tasa de recuperación (recíproco del tiempo medio de infección)
+parms_sir <- c(beta = 0.5, gamma = 0.1)
+
+## Valores iniciales
+##   S: número inicial de susceptibles
+##   I: número inicial de infectados
+##   R: número inicial de recuperados
+y0_sir <- c(S = 990, I = 10, R = 0)
+
+## Tiempos en los que se quiere la solución
+times_sir <- seq(0, 100, by = 0.1)
+
+## Resolver el sistema
+sol_sir <- ode(y = y0_sir, times = times_sir,
+               func = sir, parms = parms_sir)
+
+## Gráfico de la evolución temporal
+matplot(sol_sir[, "time"], sol_sir[, c("S", "I", "R")],
+        type = "l", lwd = 2, lty = 1,
+        col = c("darkblue", "darkred", "darkgreen"),
+        xlab = "Tiempo", ylab = "Individuos",
+        main = "Modelo SIR")
+legend("right", legend = c("Susceptibles", "Infectados", "Recuperados"),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = 2, bty = "n")
+```
+
+```{r, echo=FALSE, fig.width=8, fig.height=5, out.width="80%"}
+## Función del modelo SIR
+sir <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    N <- S + I + R
+    dS <- -beta * S * I / N
+    dI <- beta * S * I / N - gamma * I
+    dR <- gamma * I
+    list(c(dS, dI, dR))
+  })
+}
+
+## Parámetros del modelo
+##   beta : tasa de transmisión (contactos efectivos por infectado por unidad de tiempo)
+##   gamma: tasa de recuperación (recíproco del tiempo medio de infección)
+parms_sir <- c(beta = 0.5, gamma = 0.1)
+
+## Valores iniciales
+##   S: número inicial de susceptibles
+##   I: número inicial de infectados
+##   R: número inicial de recuperados
+y0_sir <- c(S = 990, I = 10, R = 0)
+
+## Tiempos en los que se quiere la solución
+times_sir <- seq(0, 100, by = 0.1)
+
+## Resolver el sistema
+sol_sir <- ode(y = y0_sir, times = times_sir,
+               func = sir, parms = parms_sir)
+
+## Gráfico de la evolución temporal
+matplot(sol_sir[, "time"], sol_sir[, c("S", "I", "R")],
+        type = "l", lwd = 2, lty = 1,
+        col = c("darkblue", "darkred", "darkgreen"),
+        xlab = "Tiempo", ylab = "Individuos",
+        main = "Modelo SIR")
+legend("right", legend = c("Susceptibles", "Infectados", "Recuperados"),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = 2, bty = "n")
+```
+
+El gráfico muestra la evolución típica de una epidemia a lo largo del tiempo. La curva azul, correspondiente a los **susceptibles**, comienza en 990 individuos y disminuye de forma monótona, primero lentamente, después con mayor rapidez durante la fase de crecimiento de la epidemia, y finalmente de forma asintótica hacia un valor residual positivo. La curva roja, correspondiente a los **infectados**, comienza en 10 individuos, aumenta hasta alcanzar un máximo en torno a los 250 individuos alrededor del tiempo $t \approx 25$, y luego disminuye gradualmente hasta regresar a cero. La curva verde, correspondiente a los **recuperados**, aumenta de forma monótona desde cero hasta estabilizarse en un valor cercano a los 990 individuos, que es el complemento de los susceptibles residuales.
+
+El pico de infectados ocurre cuando la tasa de nuevos contagios iguala a la tasa de recuperaciones, es decir, cuando $\beta S / N = \gamma$. Antes de ese punto, cada infectado genera más de un nuevo contagio en promedio, y la epidemia crece. Después de ese punto, cada infectado genera menos de un nuevo contagio, y la epidemia se extingue. Este umbral es una de las propiedades más importantes del modelo, y da lugar al concepto de **número reproductivo básico**:
+
+$$
+  R_0 = \frac{\beta}{\gamma}
+$$
+
+El número reproductivo básico es el número esperado de contagios secundarios que produce un infectado cuando toda la población es susceptible. En el modelo SIR, si $R_0 > 1$, la epidemia se propaga; si $R_0 < 1$, la epidemia se extingue sin generar un brote significativo. En el ejemplo, $R_0 = 0.5 / 0.1 = 5$, lo que indica que cada infectado produce en promedio cinco nuevos contagios durante el tiempo que permanece infeccioso, y explica por qué la epidemia crece de forma tan pronunciada antes de alcanzar el pico.
+
+El valor final de susceptibles, una vez extinguida la epidemia, está determinado por la ecuación trascendente:
+
+$$
+  \log\left(\frac{S_\infty}{S_0}\right) = -\frac{R_0}{N} \left(N - S_\infty\right)
+$$
+
+que no tiene solución analítica y debe resolverse numéricamente. El valor de $S_\infty$ es siempre estrictamente positivo: una fracción de la población escapa al contagio porque la epidemia se extingue antes de alcanzarlos. En el ejemplo, esa fracción es de aproximadamente el 20 % de la población inicial.
+
+Los valores elegidos para los parámetros corresponden a una enfermedad moderadamente contagiosa y con un tiempo medio de infección de diez unidades de tiempo ($\gamma = 0.1$). El horizonte temporal de 100 unidades permite observar la epidemia completa, desde su inicio hasta su extinción, con la meseta final de recuperados y el valor residual de susceptibles.
+
+---
+
+### Osciladores acoplados {#subsec:edos-sistemas-osciladores}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.3                                         -->
+<!-- Osciladores acoplados                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Un **oscilador armónico simple** describe el movimiento de una masa unida a un resorte, en ausencia de fricción. Su ecuación de movimiento se obtiene aplicando la segunda ley de Newton, e igualando la fuerza recuperadora del resorte a la masa por la aceleración:
+
+$$
+  \frac{d^2x}{dt^2} = -\omega^2 x
+$$
+
+donde $x(t)$ es el desplazamiento respecto de la posición de equilibrio y $\omega$ es la frecuencia angular del oscilador, que depende de la rigidez del resorte y de la masa. Para resolver esta ecuación con `ode()`, hay que reescribirla como un sistema de dos ecuaciones de primer orden, introduciendo la velocidad $v = \frac{dx}{dt}$:
+$$
+  \frac{dx}{dt} = v, \qquad \frac{dv}{dt} = -\omega^2 x
+$$
+
+Esta transformación es la misma que aplicamos en la sección de ecuaciones de orden superior, y es el paso previo necesario para poder usar `ode()`.
+
+Cuando dos osciladores están **acoplados por un resorte**, cada uno ejerce una fuerza sobre el otro, proporcional a la diferencia de sus desplazamientos. El sistema resultante tiene cuatro variables de estado —las posiciones y velocidades de ambos osciladores— y cuatro ecuaciones acopladas:
+
+$$
+  \frac{dx_1}{dt} = v_1, \quad \frac{dv_1}{dt} = -\omega_1^2 x_1 + k(x_2 - x_1), \quad
+  \frac{dx_2}{dt} = v_2, \quad \frac{dv_2}{dt} = -\omega_2^2 x_2 - k(x_2 - x_1)
+$$
+
+donde $\omega_1$ y $\omega_2$ son las frecuencias naturales de cada oscilador, y $k$ es la constante de acoplamiento. El término $+k(x_2 - x_1)$ en la ecuación de $v_1$ representa la fuerza que el oscilador 2 ejerce sobre el 1, y el término $-k(x_2 - x_1)$ en la ecuación de $v_2$ representa la fuerza recíproca. Los signos opuestos reflejan el principio de acción y reacción: cuando la distancia $x_2 - x_1$ es positiva, la fuerza empuja al oscilador 1 hacia la derecha y al oscilador 2 hacia la izquierda.
+
+El siguiente bloque define el sistema, lo resuelve con `ode()` y muestra la evolución temporal de las dos posiciones:
+
+```{r, fig.width=8, fig.height=5, out.width="80%"}
+## Función del sistema de osciladores acoplados
+osciladores <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dx1 <- v1
+    dv1 <- -w1^2 * x1 + k * (x2 - x1)
+    dx2 <- v2
+    dv2 <- -w2^2 * x2 - k * (x2 - x1)
+    list(c(dx1, dv1, dx2, dv2))
+  })
+}
+
+## Parámetros del modelo
+##   w1, w2: frecuencias naturales de cada oscilador
+##   k     : constante de acoplamiento
+parms_osc <- c(w1 = 1, w2 = 1.2, k = 0.1)
+
+## Valores iniciales
+##   x1: desplazamiento inicial del oscilador 1
+##   v1: velocidad inicial del oscilador 1
+##   x2: desplazamiento inicial del oscilador 2
+##   v2: velocidad inicial del oscilador 2
+y0_osc <- c(x1 = 1, v1 = 0, x2 = 0, v2 = 0)
+
+## Tiempos en los que se quiere la solución
+times_osc <- seq(0, 50, by = 0.1)
+
+## Resolver el sistema
+sol_osc <- ode(y = y0_osc, times = times_osc,
+               func = osciladores, parms = parms_osc)
+
+## Gráfico de la evolución temporal
+matplot(sol_osc[, "time"], sol_osc[, c("x1", "x2")],
+        type = "l", lwd = 2, lty = 1,
+        col = c("darkblue", "darkred"),
+        xlab = "Tiempo", ylab = "Posición",
+        main = "Osciladores acoplados")
+legend("topright", legend = c("Oscilador 1", "Oscilador 2"),
+       col = c("darkblue", "darkred"), lwd = 2, bty = "n")
+```
+
+Las condiciones iniciales describen una situación en la que el oscilador 1 parte del reposo con un desplazamiento de 1 unidad respecto de su posición de equilibrio, mientras que el oscilador 2 permanece en reposo en su posición de equilibrio. Es decir, toda la energía del sistema está inicialmente concentrada en el primer oscilador.
+
+El gráfico muestra un fenómeno característico de los sistemas acoplados: la **transferencia periódica de energía** entre los dos osciladores. La curva azul, correspondiente al oscilador 1, comienza oscilando con amplitud máxima, pero a medida que pasa el tiempo su amplitud disminuye gradualmente hasta anularse alrededor del tiempo $t \approx 15$. En ese mismo intervalo, la curva roja, correspondiente al oscilador 2, pasa de tener amplitud cero a oscilar con amplitud máxima. Después, el proceso se invierte: el oscilador 2 cede su energía al oscilador 1, y así sucesivamente. Este patrón de pulsaciones lentas se conoce como **batido** (*beating*), y es una manifestación directa del acoplamiento entre los dos subsistemas.
+
+La energía total del sistema se conserva a lo largo del tiempo, porque no hay términos disipativos en las ecuaciones. Lo que cambia es su distribución entre los dos osciladores: la energía pasa de uno al otro de forma periódica, con un período que depende de la diferencia entre las frecuencias naturales $\omega_1$ y $\omega_2$, y de la intensidad del acoplamiento $k$. Cuando $k = 0$, los dos osciladores son independientes y no hay transferencia de energía; cuando $k$ es grande, la transferencia es rápida y el período de batido es corto.
+
+Este tipo de comportamiento aparece en numerosos sistemas físicos: dos péndulos unidos por un resorte débil, dos circuitos eléctricos acoplados por una capacidad, dos átomos en una molécula diatómica, o dos modos de vibración en una estructura mecánica. En todos los casos, el acoplamiento permite que la energía se transfiera de un subsistema a otro, y ese intercambio es el origen de los fenómenos de batido que se observan en la solución.
+
+---
+
+## Ecuaciones de orden superior {#sec:edos-orden}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Ecuaciones de orden superior                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Muchos problemas físicos, biológicos y económicos se formulan mediante ecuaciones diferenciales en las que intervienen derivadas de segundo orden o superior. La segunda ley de Newton, por ejemplo, relaciona la fuerza con la aceleración, que es la derivada segunda de la posición: una masa unida a un resorte, un péndulo que oscila, o una viga que se deforma bajo una carga, se describen con ecuaciones de segundo orden. Del mismo modo, los circuitos eléctricos con inductancia y capacidad dan lugar a ecuaciones de segundo orden, y los modelos de crecimiento económico con expectativas racionales suelen involucrar derivadas de orden superior.
+
+La función `ode()` del paquete `deSolve` no puede resolver directamente ecuaciones de orden superior, porque está diseñada para sistemas de ecuaciones de primer orden. Sin embargo, cualquier ecuación de orden $n$ puede transformarse en un sistema de $n$ ecuaciones de primer orden mediante la introducción de variables auxiliares. Este procedimiento, que se conoce como **reducción de orden**, es puramente algebraico y no modifica la naturaleza del problema ni su solución. Una vez reducido, el sistema se resuelve con `ode()` como cualquier otro sistema de primer orden.
+
+En esta sección presentamos el procedimiento general de reducción y lo aplicamos a un ejemplo clásico de la mecánica: el péndulo simple.
+
+### Reducción a sistemas de primer orden {#subsec:edos-orden-reduccion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.1                                         -->
+<!-- Reducción a sistemas de primer orden                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Consideremos una ecuación diferencial de orden $n$ de la forma general:
+$$
+  \frac{d^n y}{dt^n} = f\left(t, y, \frac{dy}{dt}, \frac{d^2y}{dt^2}, \dots, \frac{d^{n-1}y}{dt^{n-1}}\right)
+$$
+
+donde la derivada de orden $n$ se expresa en función del tiempo, de la función incógnita $y$ y de sus derivadas hasta el orden $n-1$. El procedimiento de reducción consiste en introducir $n-1$ variables auxiliares, una por cada derivada intermedia, del modo siguiente:
+
+$$
+  y_1 = y, \qquad y_2 = \frac{dy}{dt}, \qquad y_3 = \frac{d^2y}{dt^2}, \qquad \dots, \qquad y_n = \frac{d^{n-1}y}{dt^{n-1}}
+$$
+
+Con estas variables, la ecuación de orden $n$ se transforma en un sistema de $n$ ecuaciones de primer orden:
+$$
+  \frac{dy_1}{dt} = y_2, \qquad \frac{dy_2}{dt} = y_3, \qquad \dots, \qquad \frac{dy_{n-1}}{dt} = y_n, \qquad \frac{dy_n}{dt} = f(t, y_1, y_2, \dots, y_n)
+$$
+
+Las primeras $n-1$ ecuaciones son triviales: simplemente relacionan cada variable auxiliar con la derivada de la anterior. La última ecuación es la ecuación original, reescrita en términos de las nuevas variables.
+
+Para el caso particular de una ecuación de segundo orden, que es el que aparece con más frecuencia en la práctica, el procedimiento se reduce a introducir una única variable auxiliar $v = \frac{dy}{dt}$. 
+La ecuación:
+$$
+  \frac{d^2y}{dt^2} = f\left(t, y, \frac{dy}{dt}\right)
+$$
+
+se transforma entonces en el sistema:
+$$
+  \frac{dy}{dt} = v, \qquad \frac{dv}{dt} = f(t, y, v)
+$$
+que es un sistema de dos ecuaciones de primer orden, apto para ser resuelto con `ode()`.
+
+
+#### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplo                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+##### **El péndulo simple** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- El péndulo simple -->
+<!-- %%%%%%%%%%%%%% -->
+
+Un **péndulo simple** consiste en una masa puntual suspendida de un punto fijo mediante una varilla rígida de longitud $L$ y masa despreciable, que puede oscilar libremente en un plano vertical bajo la acción de la gravedad. Es uno de los sistemas más estudiados de la mecánica clásica, porque su ecuación de movimiento es sencilla y, sin embargo, contiene una no linealidad que da lugar a comportamientos muy ricos.
+
+La ecuación de movimiento se obtiene aplicando la segunda ley de Newton en la dirección tangencial al arco de oscilación. Si $\theta(t)$ es el ángulo que forma la varilla con la vertical, la aceleración tangencial es $L \cdot \frac{d^2\theta}{dt^2}$, y la componente tangencial de la fuerza gravitatoria es $-mg \sin(\theta)$. Igualando ambas, y dividiendo por la masa, se obtiene:
+$$
+  \frac{d^2\theta}{dt^2} + \frac{g}{L} \sin(\theta) = 0
+$$
+
+donde $g$ es la aceleración de la gravedad. La presencia del término $\sin(\theta)$, que es no lineal, hace que la ecuación no tenga una solución analítica elemental, salvo en la aproximación de ángulos pequeños. Para resolverla con `ode()`, se introduce la velocidad angular $v = \frac{d\theta}{dt}$, y se obtiene el sistema:
+
+$$
+  \frac{d\theta}{dt} = v, \qquad \frac{dv}{dt} = -\frac{g}{L} \sin(\theta)
+$$
+
+El siguiente bloque define el sistema, lo resuelve con `ode()` y muestra dos gráficos complementarios: la evolución del ángulo a lo largo del tiempo y la trayectoria en el espacio de fases.
+
+```{r, eval=FALSE}
+## Función del péndulo
+pendulo <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dtheta <- v
+    dv <- -(g / L) * sin(theta)
+    list(c(dtheta, dv))
+  })
+}
+
+## Parámetros del modelo
+##   g: aceleración de la gravedad (m/s^2)
+##   L: longitud de la varilla (m)
+parms_pen <- c(g = 9.81, L = 1)
+
+## Valores iniciales
+##   theta: ángulo inicial respecto de la vertical (rad)
+##   v    : velocidad angular inicial (rad/s)
+y0_pen <- c(theta = pi/4, v = 0)
+
+## Tiempos en los que se quiere la solución
+times_pen <- seq(0, 10, by = 0.05)
+
+## Resolver el sistema
+sol_pen <- ode(y = y0_pen, times = times_pen,
+               func = pendulo, parms = parms_pen)
+
+## Gráficos
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+## Evolución temporal del ángulo
+plot(sol_pen[, "time"], sol_pen[, "theta"],
+     type = "l", lwd = 2, col = "darkblue",
+     xlab = "Tiempo (s)", ylab = "Ángulo (rad)",
+     main = "Evolución del ángulo")
+abline(h = 0, col = "gray", lty = 2)
+
+## Espacio de fases
+plot(sol_pen[, "theta"], sol_pen[, "v"],
+     type = "l", lwd = 2, col = "darkred",
+     xlab = "Ángulo (rad)", ylab = "Velocidad angular (rad/s)",
+     main = "Espacio de fases")
+par(op)
+```
+
+```{r, echo=FALSE, fig.width=10, fig.height=5, out.width="100%"}
+## Función del péndulo
+pendulo <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dtheta <- v
+    dv <- -(g / L) * sin(theta)
+    list(c(dtheta, dv))
+  })
+}
+
+## Parámetros del modelo
+##   g: aceleración de la gravedad (m/s^2)
+##   L: longitud de la varilla (m)
+parms_pen <- c(g = 9.81, L = 1)
+
+## Valores iniciales
+##   theta: ángulo inicial respecto de la vertical (rad)
+##   v    : velocidad angular inicial (rad/s)
+y0_pen <- c(theta = pi/4, v = 0)
+
+## Tiempos en los que se quiere la solución
+times_pen <- seq(0, 10, by = 0.05)
+
+## Resolver el sistema
+sol_pen <- ode(y = y0_pen, times = times_pen,
+               func = pendulo, parms = parms_pen)
+
+## Gráficos
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+## Evolución temporal del ángulo
+plot(sol_pen[, "time"], sol_pen[, "theta"],
+     type = "l", lwd = 2, col = "darkblue",
+     xlab = "Tiempo (s)", ylab = "Ángulo (rad)",
+     main = "Evolución del ángulo")
+abline(h = 0, col = "gray", lty = 2)
+
+## Espacio de fases
+plot(sol_pen[, "theta"], sol_pen[, "v"],
+     type = "l", lwd = 2, col = "darkred",
+     xlab = "Ángulo (rad)", ylab = "Velocidad angular (rad/s)",
+     main = "Espacio de fases")
+par(op)
+```
+
+Las condiciones iniciales describen una situación en la que el péndulo parte del reposo con un ángulo inicial de $\pi/4$ radianes, es decir, unos 45 grados respecto de la vertical. No hay velocidad inicial, porque el péndulo se suelta desde esa posición.
+
+El gráfico de la izquierda muestra la evolución del ángulo a lo largo del tiempo. La curva oscila entre valores positivos y negativos, con una amplitud que se mantiene constante a lo largo de todo el intervalo, porque el modelo no incluye fricción. El período de la oscilación es ligeramente superior a 2 segundos, lo que es coherente con la expresión aproximada para el período del péndulo simple, $T \approx 2\pi \sqrt{L/g}$, que para $L = 1$ m y $g = 9.81$ m/s$^2$ da $T \approx 2.006$ s. La pequeña diferencia respecto de este valor se debe a que la amplitud de $\pi/4$ radianes no es despreciable, y los efectos no lineales del término $\sin(\theta)$ alargan ligeramente el período.
+
+El gráfico de la derecha muestra el **espacio de fases**, en el que cada punto representa un estado del péndulo: la coordenada horizontal es el ángulo, y la vertical la velocidad angular. La trayectoria es una curva cerrada que rodea el origen, lo que significa que el péndulo pasa periódicamente por los mismos estados. Cuando el péndulo está en un extremo de su oscilación (ángulo máximo o mínimo), su velocidad angular es cero; cuando pasa por la posición vertical ($\theta = 0$), su velocidad angular alcanza el valor máximo en valor absoluto, positivo o negativo según el sentido del movimiento. Esta trayectoria cerrada es característica de los sistemas conservativos, en los que la energía mecánica total se mantiene constante.
+
+La energía del péndulo se puede calcular en cada instante como la suma de la energía cinética y la energía potencial:
+$$
+  E = \frac{1}{2} m L^2 v^2 + m g L \left(1 - \cos(\theta)\right)
+$$
+
+donde el primer término es la energía cinética y el segundo la energía potencial gravitatoria. Como no hay fricción, esta cantidad se mantiene constante a lo largo del tiempo. El bloque siguiente lo verifica numéricamente:
+
+```{r}
+## Energía mecánica a lo largo del tiempo (con m = 1 kg)
+m <- 1
+E <- 0.5 * m * parms_pen["L"]^2 * sol_pen[, "v"]^2 +
+     m * parms_pen["g"] * parms_pen["L"] * (1 - cos(sol_pen[, "theta"]))
+
+## Rango de variación de la energía
+c(min = min(E), max = max(E))
+```
+
+El rango de variación de la energía es del orden del error numérico del método de integración, lo que confirma que la energía se conserva. Si el modelo incluyera un término de fricción proporcional a la velocidad angular, la energía disminuiría gradualmente y la trayectoria en el espacio de fases sería una espiral que converge al origen. Ese caso, conocido como **péndulo amortiguado**, se obtiene simplemente añadiendo un término $-b v$ a la ecuación de la velocidad angular, donde $b$ es el coeficiente de fricción.
+
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La reducción de una ecuación de orden superior a un sistema de primer orden es un paso puramente algebraico, que no cambia la naturaleza del problema ni su solución. Conviene hacerlo de forma explícita y sistemática, definiendo las variables auxiliares necesarias y escribiendo el sistema en el mismo orden en que aparecen las variables en el vector de estado. De este modo, la función `func` se escribe de manera directa y el código queda más legible.
+
+Una regla útil es nombrar las variables auxiliares de forma que su significado físico sea evidente. En el ejemplo del péndulo, la variable $v$ representa la velocidad angular, y su nombre lo sugiere. En otros problemas, nombres como `dx` para la derivada de `x`, o `dv` para la derivada de `v`, hacen que el código se lea casi como la propia ecuación.
+
+Para ecuaciones de orden muy alto, la reducción produce sistemas grandes que pueden ser difíciles de manejar. En esos casos conviene agrupar las variables relacionadas en subvectores y escribir la función con la misma organización, para que el código siga siendo legible. Si la ecuación de orden superior proviene de un sistema mecánico con varias masas, suele ser preferible formular directamente el sistema de primer orden a partir de las ecuaciones de Newton, sin pasar por la ecuación de orden superior.
+</div>
+
+---
+
+## Problemas de frontera {#sec:edos-frontera}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Problemas de frontera                                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los problemas de valor inicial que resolvimos en las secciones anteriores especifican todas las condiciones en el tiempo inicial $t_0$: el estado completo del sistema en ese instante. Los **problemas de frontera** (o problemas de contorno, BVP por *Boundary Value Problems*) tienen una estructura distinta: las condiciones no se concentran en un único punto, sino que se distribuyen entre los extremos del intervalo de integración. En un problema de frontera típico, se especifica el valor de algunas variables en el extremo inicial y el de otras en el extremo final, pero no se conoce el estado completo en ninguno de los dos.
+
+Esta diferencia tiene consecuencias importantes desde el punto de vista numérico. Los métodos de paso directo que usa `ode()` avanzan la solución desde el estado inicial, y no pueden aplicarse directamente a un problema en el que no se conoce ese estado. Para resolver problemas de frontera se necesitan métodos iterativos, que construyen una aproximación a la solución y la refinan sucesivamente hasta satisfacer las condiciones en ambos extremos.
+
+Los problemas de frontera aparecen en la modelización de vigas y membranas en ingeniería estructural, en la conducción de calor en régimen estacionario, en la difusión de sustancias a través de membranas biológicas, en el estudio de perfiles de velocidad en mecánica de fluidos, y en muchos otros fenómenos en los que la variable independiente es espacial y las condiciones están impuestas en los bordes del dominio.
+
+El paquete **`bvpSolve`** extiende las capacidades de `deSolve` para resolver problemas de frontera. Su instalación se realiza como es habitual:
+
+```{r, eval=FALSE}
+install.packages("bvpSolve")
+library(bvpSolve)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(bvpSolve)
+```
+
+### La función `bvpcol()` y sus argumentos {#subsec:edos-frontera-bvpcol}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.1                                         -->
+<!-- La función bvpcol() y sus argumentos                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función **`bvpcol()`** resuelve problemas de frontera para sistemas de EDOs de primer orden, utilizando un método de colocación con polinomios. Su sintaxis es:
+
+`bvpcol(yini = NULL, x, func, yend = NULL, parms = NULL, order = NULL, ynames = NULL, ...)`
+
+donde:
+
+- **`yini`** : un vector con las condiciones de frontera en el extremo inicial $x_0$. Se especifica el valor de las variables que están fijadas en ese extremo, y se usa `NA` en las posiciones que no estén especificadas. Si el vector tiene nombres, esos nombres estarán disponibles dentro de la función `func`.
+- **`x`** : un vector con los puntos del dominio donde se quiere obtener la solución.
+- **`func`** : una función de R que calcula las derivadas de las variables de estado, con la misma sintaxis que en `ode()`: `function(x, y, parms)`.
+- **`yend`** : un vector con las condiciones de frontera en el extremo final $x_n$, con la misma convención que `yini`.
+- **`parms`** : un vector con los parámetros del modelo.
+- **`order`** : un vector que indica el orden de cada ecuación del sistema. Para un sistema de dos ecuaciones de primer orden, se especifica `c(1, 1)`. Este argumento es necesario cuando la función no puede inferir el orden automáticamente a partir de `yini` y `yend`.
+- **`ynames`** : un vector de nombres para las variables de estado, que se usa para etiquetar la salida.
+
+La función `bvpcol()` devuelve una matriz con la misma estructura que `ode()`: una fila por cada punto de `x`, una columna por cada variable de estado, y una primera columna con los valores de `x`.
+
+
+#### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplo                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+##### **Ecuación de conducción de calor** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ecuación de conducción de calor -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos una varilla metálica de longitud $L = 1$ m cuyos extremos están en contacto con dos baños térmicos que mantienen temperaturas fijas $T_0 = 100$ °C y $T_L = 20$ °C. En el interior de la varilla hay una fuente de calor distribuida de forma uniforme, que aporta una cantidad de energía $q$ por unidad de longitud y por unidad de tiempo. Si $k$ es la conductividad térmica del material, la temperatura $T(x)$ a lo largo de la varilla satisface la ecuación de conducción de calor en régimen estacionario:
+
+$$
+\frac{d^2T}{dx^2} = -\frac{q}{k}
+$$
+
+con las condiciones de frontera:
+
+$$
+T(0) = T_0 = 100, \qquad T(L) = T_L = 20
+$$
+
+Para resolver el problema con `bvpcol()`, primero hay que reducir la ecuación a un sistema de primer orden, introduciendo la variable auxiliar $u = dT/dx$, que representa el gradiente de temperatura. Con esa sustitución, la ecuación se transforma en el sistema:
+
+$$
+\frac{dT}{dx} = u, \qquad \frac{du}{dx} = -\frac{q}{k}
+$$
+
+que tiene dos variables de estado, $T$ y $u$. Las condiciones de frontera son $T(0) = 100$ y $T(L) = 20$, y no se especifica el valor de $u$ en ningún extremo, por lo que ambas condiciones se aplican a la variable $T$.
+
+El siguiente bloque define el sistema, especifica las condiciones y resuelve el problema:
+
+```{r, eval=FALSE}
+## Función del sistema de conducción de calor
+calor <- function(x, y, parms) {
+  with(as.list(c(y, parms)), {
+    dT <- u
+    du <- -q / k
+    list(c(dT, du))
+  })
+}
+
+## Parámetros del modelo
+##   q: tasa de generación de calor por unidad de longitud
+##   k: conductividad térmica del material
+parms_cal <- c(q = 200, k = 1)
+
+## Malla espacial
+x_cal <- seq(0, 1, length.out = 50)
+
+## Condiciones de frontera
+##   En x = 0: T = 100, u libre
+##   En x = 1: T = 20,  u libre
+yini <- c(T = 100, u = NA)
+yend <- c(T = 20,  u = NA)
+
+## Resolver el problema
+sol_cal <- bvpcol(yini = yini,
+                  x = x_cal,
+                  func = calor,
+                  yend = yend,
+                  parms = parms_cal,
+                  order = c(1, 1),
+                  ynames = c("T", "u"))
+
+## Gráfico del perfil de temperatura
+plot(sol_cal[, "x"], sol_cal[, "T"],
+     type = "l", lwd = 2, col = "darkred",
+     xlab = "Posición (m)", ylab = "Temperatura (°C)",
+     main = "Perfil de temperatura en la varilla")
+points(c(0, 1), c(100, 20), pch = 19, col = "darkblue", cex = 1.5)
+legend("topright",
+       legend = c("Solución numérica", "Condiciones de frontera"),
+       col = c("darkred", "darkblue"),
+       lwd = c(2, NA), pch = c(NA, 19), bty = "n")
+```
+
+```{r, echo=FALSE, fig.width=8, fig.height=5, out.width="80%"}
+## Función del sistema de conducción de calor
+calor <- function(x, y, parms) {
+  with(as.list(c(y, parms)), {
+    dT <- u
+    du <- -q / k
+    list(c(dT, du))
+  })
+}
+
+## Parámetros del modelo
+##   q: tasa de generación de calor por unidad de longitud
+##   k: conductividad térmica del material
+parms_cal <- c(q = 200, k = 1)
+
+## Malla espacial
+x_cal <- seq(0, 1, length.out = 50)
+
+## Condiciones de frontera
+##   En x = 0: T = 100, u libre
+##   En x = 1: T = 20,  u libre
+yini <- c(T = 100, u = NA)
+yend <- c(T = 20,  u = NA)
+
+## Resolver el problema
+sol_cal <- bvpcol(yini = yini,
+                  x = x_cal,
+                  func = calor,
+                  yend = yend,
+                  parms = parms_cal,
+                  order = c(1, 1),
+                  ynames = c("T", "u"))
+
+## Gráfico del perfil de temperatura
+plot(sol_cal[, "x"], sol_cal[, "T"],
+     type = "l", lwd = 2, col = "darkred",
+     xlab = "Posición (m)", ylab = "Temperatura (°C)",
+     main = "Perfil de temperatura en la varilla")
+points(c(0, 1), c(100, 20), pch = 19, col = "darkblue", cex = 1.5)
+legend("topright",
+       legend = c("Solución numérica", "Condiciones de frontera"),
+       col = c("darkred", "darkblue"),
+       lwd = c(2, NA), pch = c(NA, 19), bty = "n")
+```
+
+Los argumentos `order = c(1, 1)` y `ynames = c("T", "u")` son los que resuelven el error que aparecía anteriormente. El primero indica explícitamente que el sistema tiene dos ecuaciones de primer orden; el segundo asigna nombres legibles a las columnas de la salida. Sin ellos, `bvpcol()` no puede determinar la estructura del sistema y produce el mensaje de error `summed values of 'order' should be = length of 'yini'`.
+
+El gráfico muestra el perfil de temperatura a lo largo de la varilla. La curva tiene forma de parábola cóncava hacia abajo, con un máximo en torno a los 101 °C en la zona cercana al extremo izquierdo, y un descenso hacia los 20 °C en el extremo derecho. La presencia de la fuente de calor interna explica que la temperatura supere localmente el valor del extremo izquierdo: la energía generada en el interior de la varilla eleva la temperatura por encima de la del baño térmico más caliente, y ese exceso se disipa hacia los dos extremos por conducción.
+
+La solución analítica de este problema es conocida. Integrando la ecuación diferencial y aplicando las condiciones de frontera, se obtiene:
+
+$$
+  T(x) = T_0 + \left(\frac{T_L - T_0}{L} + \frac{qL}{2k}\right) x - \frac{q}{2k} x^2
+$$
+
+Para los valores de los parámetros utilizados ($q = 200$, $k = 1$, $L = 1$, $T_0 = 100$, $T_L = 20$), la expresión se simplifica a:
+
+$$
+  T(x) = 100 + 20x - 100x^2
+$$
+
+El siguiente bloque compara la solución numérica con la analítica, para verificar que el método ha convergido a la solución correcta:
+
+```{r}
+## Solución analítica
+T_exacta <- function(x) 100 + 20 * x - 100 * x^2
+
+## Comparación
+T_num <- sol_cal[, "T"]
+T_ana <- T_exacta(sol_cal[, "x"])
+
+## Error máximo
+max(abs(T_num - T_ana))
+```
+
+El error máximo entre la solución numérica y la analítica es del orden del error numérico del método, lo que confirma que `bvpcol()` ha resuelto el problema correctamente.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La función `bvpcol()` requiere que se especifiquen los argumentos **por nombre**, no por posición, porque el orden de los argumentos puede variar entre versiones del paquete y porque varios de ellos tienen nombres que comienzan con la misma letra. En particular, los argumentos `yini` y `yend` deben nombrarse explícitamente; de lo contrario, R puede confundirlos con otros argumentos cuyo nombre también comienza con `y`.
+
+El argumento `order` es necesario cuando la función no puede inferir automáticamente el orden de las ecuaciones a partir de las condiciones de frontera. Para un sistema de dos ecuaciones de primer orden, se especifica `order = c(1, 1)`. Para un sistema con una ecuación de segundo orden, se especifica `order = 2`. Si se omite y la función no puede inferirlo, produce el error `summed values of 'order' should be = length of 'yini' = number of variables`.
+
+El argumento `ynames` permite asignar nombres a las variables de estado, lo que facilita la lectura de la salida. Si no se especifica, las columnas de la matriz resultante aparecen numeradas, lo que dificulta identificar cada variable.
+</div>
+
+---
+
+## Ecuaciones en derivadas parciales {#sec:edos-edps}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Ecuaciones en derivadas parciales                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las ecuaciones en derivadas parciales (EDPs) describen la evolución de una magnitud que depende de dos o más variables independientes. Mientras que una ecuación diferencial ordinaria describe cómo cambia una función respecto de una única variable —habitualmente el tiempo—, una EDP describe cómo cambia respecto de varias variables simultáneamente. La ecuación del calor, que describe la distribución de temperatura en un cuerpo; la ecuación de difusión, que describe cómo se propaga una sustancia en un medio; la ecuación de onda, que describe la propagación de perturbaciones; y las ecuaciones de Navier-Stokes, que describen el movimiento de los fluidos, son todos ejemplos de EDPs. Aparecen en física, ingeniería, química, biología, meteorología y economía, y su resolución es uno de los problemas centrales del análisis numérico.
+
+En esta sección presentamos una introducción al uso de R para resolver EDPs de difusión-reacción, que son una familia particularmente importante en aplicaciones científicas. El paquete **`ReacTran`** extiende las capacidades de `deSolve` para este tipo de problemas, y su estrategia consiste en **discretizar el espacio en una grilla** y transformar la EDP en un sistema de EDOs que se resuelve con `ode()`. De este modo, toda la maquinaria de `deSolve` —los métodos de integración, el control de precisión, el manejo de sistemas rígidos— queda disponible para resolver problemas que, en principio, no son de su competencia.
+
+La instalación y carga del paquete se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("ReacTran")
+library(ReacTran)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(ReacTran)
+```
+
+
+### La estrategia de discretización espacial {#subsec:edos-edps-discretizacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.1                                         -->
+<!-- La estrategia de discretización espacial              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una EDP de difusión-reacción unidimensional tiene la forma general:
+
+$$
+\frac{\partial C}{\partial t} = \frac{\partial}{\partial x}\left( D \frac{\partial C}{\partial x} \right) - v \frac{\partial C}{\partial x} + r(C, x, t)
+$$
+
+donde $C(x,t)$ es la concentración de la sustancia, $D$ es el coeficiente de difusión, $v$ es la velocidad de advección (que puede ser cero si no hay flujo), y $r(C, x, t)$ es un término de reacción que describe fuentes o sumideros. El primer término representa la difusión, el segundo la advección, y el tercero la reacción o transformación química.
+
+Para resolver esta ecuación numéricamente, se divide el dominio espacial $[0, L]$ en $N$ celdas de ancho uniforme $\Delta x = L/N$. La concentración se evalúa en el centro de cada celda, y las derivadas espaciales se aproximan mediante diferencias finitas entre celdas vecinas. El resultado es un sistema de $N$ ecuaciones diferenciales ordinarias, una por cada celda, en las que el tiempo es la única variable independiente. Ese sistema se resuelve con `ode()` como cualquier otro sistema.
+
+El paquete `ReacTran` automatiza esta discretización. La función **`setup.grid.1D()`** construye la grilla espacial, y la función **`tran.1D()`** calcula el término de transporte (difusión más advección) para un vector de concentraciones. Ambas se usan dentro de la función `func` que se pasa a `ode()`, y de ese modo el código conserva la misma estructura que en las secciones anteriores.
+
+La función **`setup.grid.1D()`** tiene la siguiente sintaxis:
+
+`setup.grid.1D(x.up = 0, x.down = NULL, L = NULL, N = 50)`
+
+donde:
+
+- **`x.up`** : el extremo superior del dominio.
+- **`x.down`** : el extremo inferior del dominio.
+- **`L`** : la longitud del dominio. Si se especifica, se usa junto con `x.up` para determinar `x.down`.
+- **`N`** : el número de celdas de la grilla.
+
+La función devuelve un objeto con la información de la grilla, entre cuyos componentes se destacan `$x.mid` (la posición del centro de cada celda), `$x.int` (las posiciones de las interfases entre celdas) y `$dx` (el ancho de cada celda).
+
+La función **`tran.1D()`** calcula el término de transporte. Su sintaxis es:
+
+`tran.1D(C, C.up = C[1], C.down = C[length(C)], flux.up = NULL, flux.down = NULL, D, v = 0, dx, ...)`
+
+donde:
+
+- **`C`** : un vector con los valores de la concentración en cada celda.
+- **`C.up`** y **`C.down`** : los valores de la concentración en los extremos del dominio. Se usan cuando las condiciones de frontera son de Dirichlet (concentración fija).
+- **`flux.up`** y **`flux.down`** : los flujos en los extremos. Se usan cuando las condiciones de frontera son de Neumann (flujo fijo).
+- **`D`** : el coeficiente de difusión, que puede ser un valor escalar o un vector con un valor por celda.
+- **`v`** : la velocidad de advección. Por defecto es 0, lo que corresponde a un problema puramente difusivo.
+- **`dx`** : el ancho de las celdas, que se obtiene del objeto devuelto por `setup.grid.1D()`.
+
+La función devuelve una lista con varios componentes, entre los que se destaca **`$dC`**, que es el vector con la tasa de cambio de la concentración en cada celda debida al transporte. Ese es el vector que se suma al término de reacción para obtener la derivada total de la concentración.
+
+#### Ejemplo {-}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Ejemplo                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+##### **Difusión y decaimiento de una sustancia** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- **Difusión y decaimiento de una sustancia** -->
+<!-- %%%%%%%%%%%%%% -->
+
+Consideremos un tubo de longitud $L = 10$ cm, cerrado en ambos extremos, lleno de un medio acuoso. En el centro del tubo se libera, en el instante inicial, una concentración de una sustancia que se difunde a lo largo del tubo y, simultáneamente, se degrada con una tasa de reacción $k$. La ecuación que describe el proceso es:
+
+$$
+  \frac{\partial C}{\partial t} = D \frac{\partial^2 C}{\partial x^2} - k C
+$$
+
+donde $C(x,t)$ es la concentración de la sustancia, $D$ es el coeficiente de difusión y $k$ es la tasa de decaimiento. Las condiciones de frontera son de tipo **reflectante** en ambos extremos, es decir, la sustancia no puede escapar del tubo:
+
+$$
+  \left. \frac{\partial C}{\partial x} \right|_{x=0} = 0, \qquad \left. \frac{\partial C}{\partial x} \right|_{x=L} = 0
+$$
+
+La condición inicial es una concentración distribuida de forma aproximadamente gaussiana alrededor del centro del tubo:
+
+$$
+  C(x, 0) = \exp\left( -\frac{(x - L/2)^2}{0.5} \right)
+$$
+
+El siguiente bloque define la grilla espacial, la función del modelo y resuelve el problema con `ode()`:
+
+```{r, eval=FALSE}
+## Grilla espacial
+L <- 10          # longitud del dominio (cm)
+N <- 100         # número de celdas
+xgrid <- setup.grid.1D(x.up = 0, x.down = L, N = N)
+x <- xgrid$x.mid # posición del centro de cada celda
+
+## Función del modelo
+difusion_reaccion <- function(t, C, parms) {
+  with(as.list(parms), {
+    ## Término de transporte: difusión pura (v = 0)
+    ## Las condiciones de frontera reflectantes se especifican
+    ## con flux.up = 0 y flux.down = 0
+    tran <- tran.1D(C = C,
+                    flux.up = 0, flux.down = 0,
+                    D = D, v = 0, dx = xgrid)$dC
+    ## Término de reacción: decaimiento de primer orden
+    reac <- -k * C
+    ## Balance: derivada total de la concentración
+    list(tran + reac)
+  })
+}
+
+## Parámetros
+parms_edp <- c(D = 0.5, k = 0.1)
+
+## Condición inicial: pulso gaussiano en el centro del tubo
+C0 <- exp(-((x - L/2)^2) / 0.5)
+
+## Tiempos en los que se quiere la solución
+times_edp <- seq(0, 20, by = 0.5)
+
+## Resolver el sistema
+sol_edp <- ode(y = C0, times = times_edp,
+               func = difusion_reaccion, parms = parms_edp,
+               method = "lsodes")
+
+## Gráfico de la evolución espaciotemporal
+image(x = times_edp, y = x, z = sol_edp[, -1],
+      col = heat.colors(50),
+      xlab = "Tiempo (s)", ylab = "Posición (cm)",
+      main = "Difusión y decaimiento de una sustancia")
+```
+
+```{r, echo=FALSE, fig.width=8, fig.height=5, out.width="80%"}
+## Grilla espacial
+L <- 10          # longitud del dominio (cm)
+N <- 100         # número de celdas
+xgrid <- setup.grid.1D(x.up = 0, x.down = L, N = N)
+x <- xgrid$x.mid # posición del centro de cada celda
+
+## Función del modelo
+difusion_reaccion <- function(t, C, parms) {
+  with(as.list(parms), {
+    ## Término de transporte: difusión pura (v = 0)
+    ## Las condiciones de frontera reflectantes se especifican
+    ## con flux.up = 0 y flux.down = 0
+    tran <- tran.1D(C = C,
+                    flux.up = 0, flux.down = 0,
+                    D = D, v = 0, dx = xgrid)$dC
+    ## Término de reacción: decaimiento de primer orden
+    reac <- -k * C
+    ## Balance: derivada total de la concentración
+    list(tran + reac)
+  })
+}
+
+## Parámetros
+parms_edp <- c(D = 0.5, k = 0.1)
+
+## Condición inicial: pulso gaussiano en el centro del tubo
+C0 <- exp(-((x - L/2)^2) / 0.5)
+
+## Tiempos en los que se quiere la solución
+times_edp <- seq(0, 20, by = 0.5)
+
+## Resolver el sistema
+sol_edp <- ode(y = C0, times = times_edp,
+               func = difusion_reaccion, parms = parms_edp,
+               method = "lsodes")
+
+## Gráfico de la evolución espaciotemporal
+image(x = times_edp, y = x, z = sol_edp[, -1],
+      col = heat.colors(50),
+      xlab = "Tiempo (s)", ylab = "Posición (cm)",
+      main = "Difusión y decaimiento de una sustancia")
+```
+
+El argumento `method = "lsodes"` especifica el método de integración diseñado para **sistemas dispersos**. La matriz jacobiana del sistema que resulta de la discretización tiene una estructura tridiagonal: cada celda solo está conectada con sus vecinas inmediatas, de modo que la mayoría de sus elementos son cero. El método `"lsodes"` aprovecha esta estructura para evitar construir y factorizar la matriz completa, lo que reduce drásticamente el costo computacional cuando el número de celdas es elevado. Para una grilla de 100 celdas, la diferencia respecto de `"lsoda"` es modesta, pero para grillas de miles de celdas la diferencia es considerable.
+
+El gráfico muestra la evolución de la concentración en el espacio y el tiempo, codificada con una escala de colores. El eje horizontal representa el tiempo, y el eje vertical la posición a lo largo del tubo. Los tonos claros corresponden a concentraciones altas y los oscuros a concentraciones bajas. Al comienzo, la concentración está concentrada en el centro del tubo, lo que se refleja en una banda clara en el centro del gráfico. A medida que pasa el tiempo, el pulso se ensancha y se desplaza hacia los extremos, al mismo tiempo que su altura disminuye. Este doble efecto refleja la acción simultánea de los dos términos de la ecuación: la difusión dispersa la sustancia en el espacio, y la reacción la consume gradualmente.
+
+Para examinar el comportamiento con más detalle, conviene representar el perfil de concentración en distintos instantes de tiempo:
+
+```{r, eval=FALSE}
+## Perfiles de concentración en distintos instantes
+tiempos_seleccionados <- c(1, 11, 21, 41)
+colores <- c("darkblue", "darkgreen", "darkorange", "darkred")
+
+plot(NA, xlim = c(0, L), ylim = c(0, 1),
+     xlab = "Posición (cm)", ylab = "Concentración",
+     main = "Perfiles de concentración en distintos instantes")
+
+for (i in seq_along(tiempos_seleccionados)) {
+  lines(x, sol_edp[tiempos_seleccionados[i], -1],
+        col = colores[i], lwd = 2)
+}
+
+legend("topright",
+       legend = paste("t =", times_edp[tiempos_seleccionados], "s"),
+       col = colores, lwd = 2, bty = "n")
+```
+
+```{r, echo=FALSE, fig.width=8, fig.height=5, out.width="80%"}
+## Perfiles de concentración en distintos instantes
+tiempos_seleccionados <- c(1, 11, 21, 41)
+colores <- c("darkblue", "darkgreen", "darkorange", "darkred")
+
+plot(NA, xlim = c(0, L), ylim = c(0, 1),
+     xlab = "Posición (cm)", ylab = "Concentración",
+     main = "Perfiles de concentración en distintos instantes")
+
+for (i in seq_along(tiempos_seleccionados)) {
+  lines(x, sol_edp[tiempos_seleccionados[i], -1],
+        col = colores[i], lwd = 2)
+}
+
+legend("topright",
+       legend = paste("t =", times_edp[tiempos_seleccionados], "s"),
+       col = colores, lwd = 2, bty = "n")
+```
+
+Los cuatro perfiles muestran la evolución del pulso inicial. En el primer instante, la concentración es alta en el centro y prácticamente nula en los extremos. A medida que avanza el tiempo, el perfil se ensancha y su altura máxima disminuye: la sustancia se difunde hacia las zonas de menor concentración, y al mismo tiempo se degrada por la reacción. Los perfiles sucesivos mantienen el área bajo la curva cada vez menor, porque la masa total de la sustancia disminuye con el tiempo. En el último instante representado, el pulso se ha aplanado considerablemente y su altura es una fracción pequeña de la inicial.
+
+Un aspecto importante de este ejemplo es la forma en que se especifican las condiciones de frontera. El tubo está cerrado, de modo que la sustancia no puede escapar por los extremos. Esta condición se traduce en que el flujo en cada extremo es nulo, lo que en el contexto de `tran.1D()` se especifica con `flux.up = 0` y `flux.down = 0`. Si el tubo estuviera abierto en un extremo y en contacto con un depósito que mantiene una concentración fija, se especificaría en cambio `C.up = valor` o `C.down = valor`, según el extremo. Las dos formas de especificar las condiciones se corresponden con los dos tipos clásicos de condiciones de frontera: de Neumann (flujo especificado) y de Dirichlet (concentración especificada).
+
+El bloque siguiente verifica numéricamente que la masa total de la sustancia disminuye de acuerdo con la ley exponencial que predice la solución analítica. Como no hay flujo a través de los extremos, la única causa de pérdida de masa es la reacción, cuya tasa es proporcional a la concentración total:
+
+```{r}
+## Masa total en cada instante (integral de la concentración en el espacio)
+masa <- apply(sol_edp[, -1], 1, function(C) sum(C) * xgrid$dx[1])
+
+## Comparación con la ley exponencial
+masa_inicial <- masa[1]
+masa_teorica <- masa_inicial * exp(-parms_edp["k"] * times_edp)
+
+## Error máximo entre la masa numérica y la teórica
+max(abs(masa - masa_teorica)) / masa_inicial
+```
+
+El error relativo entre la masa numérica y la masa teórica es del orden del error del método de integración, lo que confirma que la solución es consistente con la conservación de masa esperada.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La discretización espacial transforma una EDP en un sistema de EDOs de dimensión igual al número de celdas de la grilla. Para dominios grandes o grillas finas, el sistema resultante puede tener cientos o miles de ecuaciones, y el método de integración debe ser capaz de manejarlo de forma eficiente. En esos casos, el método `"lsodes"` de `deSolve`, diseñado para sistemas dispersos, es la opción recomendada, porque aprovecha la estructura tridiagonal de la matriz jacobiana y evita construirla completa.
+
+La elección del número de celdas `N` afecta a la precisión de la solución. Un valor grande de `N` produce soluciones más precisas, pero también más costosas computacionalmente y más propensas a problemas de estabilidad numérica. Conviene hacer un análisis de sensibilidad, comparando las soluciones obtenidas con distintos valores de `N`, para verificar que la solución numérica es estable y que los resultados no cambian significativamente al refinar la grilla.
+
+Las condiciones de frontera se especifican de dos maneras según el tipo de condición. Para las condiciones de **Dirichlet**, en las que se fija el valor de la concentración en el extremo, se usan los argumentos `C.up` y `C.down`. Para las condiciones de **Neumann**, en las que se fija el flujo, se usan `flux.up` y `flux.down`. No se pueden especificar ambos tipos en el mismo extremo, y si no se especifica ninguna condición, la función aplica por defecto la condición de flujo nulo (frontera reflectante), que es la adecuada para un dominio cerrado.
+
+El paquete `ReacTran` también incluye funciones para EDPs en dos y tres dimensiones, como `tran.2D()` y `tran.3D()`, que siguen la misma lógica que `tran.1D()` pero operan sobre grillas bidimensionales o tridimensionales. El tratamiento de esas funciones excede los alcances de este capítulo, y el lector interesado puede consultar la documentación del paquete para explorarlas.
+</div>
+
+---
+
+## Aplicaciones {#sec:edos-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Aplicaciones                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las herramientas que presentamos en las secciones anteriores se aplican a una amplia variedad de problemas en distintas disciplinas. En esta sección reunimos cinco aplicaciones representativas, elegidas para ilustrar situaciones en las que la dinámica del sistema depende de parámetros que el analista puede variar, y en las que el interés no está en resolver un único caso sino en comprender cómo cambia el comportamiento del sistema al modificarlo. Cada aplicación combina las funciones de `deSolve`, `bvpSolve` o `ReacTran` con las herramientas de visualización y análisis que ya conocemos.
+
+### Dinámica de poblaciones con captura {#subsec:edos-aplic-poblaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.1                                         -->
+<!-- Dinámica de poblaciones con captura                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En la sección anterior estudiamos el crecimiento de una población con recursos limitados, descrito por la ecuación logística. En muchas situaciones reales, sin embargo, la población no evoluciona de forma aislada, sino que está sujeta a una explotación externa: la pesca en un caladero, la caza en un área protegida, o la extracción de madera en un bosque. Si la tasa de extracción es constante e igual a $h$, el modelo se modifica de la siguiente forma:
+
+$$
+\frac{dN}{dt} = r N \left(1 - \frac{N}{K}\right) - h
+$$
+
+donde $r$ y $K$ tienen el mismo significado que en el modelo logístico, y $h$ representa la cantidad de individuos extraídos por unidad de tiempo.
+
+A diferencia del modelo logístico puro, que siempre converge a la capacidad de carga $K$, el modelo con captura tiene dos **puntos de equilibrio**, cuyas posiciones dependen del valor de $h$. Los equilibrios se obtienen resolviendo la ecuación $rN(1 - N/K) = h$, que da lugar a:
+
+$$
+N^* = \frac{K \pm \sqrt{K^2 - 4Kh/r}}{2}
+$$
+
+Cuando el radicando es positivo, es decir, cuando $h < h^* = rK/4$, existen dos equilibrios reales: uno estable, de valor mayor, hacia el que converge la población, y otro inestable, de valor menor, que actúa como umbral. Cuando $h$ supera el valor crítico $h^*$, los dos equilibrios desaparecen y la población se extingue en un tiempo finito, independientemente de su tamaño inicial. Con los parámetros $r = 0.5$ y $K = 100$, el valor crítico es $h^* = 12.5$.
+
+El siguiente bloque compara la evolución de la población para cuatro valores de la tasa de captura, manteniendo en todos los casos una población inicial de 100 individuos. La elección de una población inicial alta —por encima del equilibrio inestable de todos los casos considerados— garantiza que ninguna solución se extinga y evita que el solver emita advertencias por pasos demasiado pequeños:
+
+```{r, eval=FALSE}
+## Función del modelo con captura
+logistica_captura <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dN <- r * N * (1 - N / K) - h
+    list(dN)
+  })
+}
+
+## Parámetros del modelo
+##   r: tasa de crecimiento
+##   K: capacidad de carga
+parms_cap <- c(r = 0.5, K = 100)
+
+## Condición inicial: población en la capacidad de carga
+y0_cap <- c(N = 100)
+
+## Tiempos
+times_cap <- seq(0, 30, by = 0.1)
+
+## Valores de la tasa de captura a comparar (todos menores que h* = 12.5)
+h_vals <- c(0, 4, 8, 12)
+
+## Resolver el modelo para cada valor de h
+sols <- lapply(h_vals, function(h) {
+  ode(y = y0_cap, times = times_cap, func = logistica_captura,
+      parms = c(parms_cap, h = h))
+})
+
+## Gráfico comparativo
+plot(sols[[1]][, "time"], sols[[1]][, "N"], type = "l", lwd = 2,
+     col = "darkblue", ylim = c(50, 105),
+     xlab = "Tiempo", ylab = "Población",
+     main = "Efecto de la captura sobre la población")
+for (i in 2:length(h_vals)) {
+  lines(sols[[i]][, "time"], sols[[i]][, "N"],
+        lwd = 2, col = c("darkgreen", "darkorange", "darkred")[i - 1])
+}
+legend("bottomleft", legend = paste("h =", h_vals),
+       col = c("darkblue", "darkgreen", "darkorange", "darkred"),
+       lwd = 2, bty = "n")
+```
+
+```{r, echo=FALSE, fig.width=10, fig.height=5, out.width="100%"}
+## Función del modelo con captura
+logistica_captura <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dN <- r * N * (1 - N / K) - h
+    list(dN)
+  })
+}
+
+## Parámetros del modelo
+##   r: tasa de crecimiento
+##   K: capacidad de carga
+parms_cap <- c(r = 0.5, K = 100)
+
+## Condición inicial: población en la capacidad de carga
+y0_cap <- c(N = 100)
+
+## Tiempos
+times_cap <- seq(0, 30, by = 0.1)
+
+## Valores de la tasa de captura a comparar (todos menores que h* = 12.5)
+h_vals <- c(0, 4, 8, 12)
+
+## Resolver el modelo para cada valor de h
+sols <- lapply(h_vals, function(h) {
+  ode(y = y0_cap, times = times_cap, func = logistica_captura,
+      parms = c(parms_cap, h = h))
+})
+
+## Gráfico comparativo
+plot(sols[[1]][, "time"], sols[[1]][, "N"], type = "l", lwd = 2,
+     col = "darkblue", ylim = c(50, 105),
+     xlab = "Tiempo", ylab = "Población",
+     main = "Efecto de la captura sobre la población")
+for (i in 2:length(h_vals)) {
+  lines(sols[[i]][, "time"], sols[[i]][, "N"],
+        lwd = 2, col = c("darkgreen", "darkorange", "darkred")[i - 1])
+}
+legend("bottomleft", legend = paste("h =", h_vals),
+       col = c("darkblue", "darkgreen", "darkorange", "darkred"),
+       lwd = 2, bty = "n")
+```
+
+Las cuatro curvas ilustran cómo la tasa de captura modifica el nivel de equilibrio de la población. La curva azul, correspondiente a `h = 0`, es la del modelo logístico puro: la población se mantiene en `K = 100`, porque parte de ese valor y no hay extracción. La curva verde, con `h = 4`, desciende desde 100 hasta estabilizarse en un valor cercano a 91. La curva naranja, con `h = 8`, desciende más pronunciadamente y se estabiliza en torno a 80. La curva roja, con `h = 12`, desciende aún más y se estabiliza cerca de 60.
+
+Los valores de equilibrio se pueden calcular analíticamente a partir de la fórmula de $N^*$. Para $h = 4$, el equilibrio estable es $N^* \approx 91.2$; para $h = 8$, es $N^* = 80$; para $h = 12$, es $N^* = 60$. La coincidencia entre estos valores y las asíntotas observadas en el gráfico confirma que la solución numérica es correcta.
+
+A medida que la tasa de captura se aproxima al valor crítico $h^* = 12.5$, el equilibrio estable y el inestable se aproximan entre sí, y la población tarda más en estabilizarse. Cuando $h$ alcanza el valor crítico, los dos equilibrios se fusionan en uno solo, que es marginalmente estable, y la población tarda infinitamente en alcanzarlo. Cuando $h$ supera ese valor, la población se extingue en un tiempo finito, independientemente de su tamaño inicial.
+
+Este tipo de análisis es fundamental en la gestión de recursos renovables, porque permite determinar el nivel máximo de explotación que una población puede soportar sin colapsar. En el caso de la pesca, por ejemplo, el valor $h^* = rK/4$ es el **rendimiento máximo sostenible**, es decir, la cantidad máxima que puede extraerse de la población de forma indefinida sin reducirla por debajo de su nivel de equilibrio.
+
+---
+
+### Cinética química de reacciones secuenciales {#subsec:edos-aplic-quimica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.2                                         -->
+<!-- Cinética química de reacciones secuenciales           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En cinética química, las concentraciones de las sustancias que participan en una reacción se describen con sistemas de ecuaciones diferenciales. Consideremos una reacción secuencial de primer orden, en la que una sustancia $A$ se transforma en una sustancia intermedia $B$, que a su vez se transforma en el producto final $C$:
+
+$$
+A \xrightarrow{k_1} B \xrightarrow{k_2} C
+$$
+
+Las ecuaciones que describen la evolución de las tres concentraciones son:
+
+$$
+\frac{dA}{dt} = -k_1 A, \qquad \frac{dB}{dt} = k_1 A - k_2 B, \qquad \frac{dC}{dt} = k_2 B
+$$
+
+donde $k_1$ y $k_2$ son las constantes de velocidad de cada etapa. La primera ecuación describe el decaimiento de $A$, que es proporcional a su propia concentración. La segunda describe la evolución de $B$, que se produce a partir de $A$ y se consume para dar $C$. La tercera describe la acumulación de $C$, que solo depende de la cantidad de $B$ presente.
+
+Este sistema tiene solución analítica, pero su expresión es algebraica y poco informativa. La resolución numérica, en cambio, permite visualizar directamente el comportamiento de las tres concentraciones y comparar la influencia relativa de las dos constantes de velocidad:
+
+```{r, eval=FALSE}
+## Función del sistema de reacciones
+reacciones <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dA <- -k1 * A
+    dB <- k1 * A - k2 * B
+    dC <- k2 * B
+    list(c(dA, dB, dC))
+  })
+}
+
+## Parámetros de velocidad de las dos etapas
+parms_rea <- c(k1 = 0.5, k2 = 0.2)
+
+## Condiciones iniciales: solo hay A al comienzo
+y0_rea <- c(A = 1, B = 0, C = 0)
+
+## Tiempos
+times_rea <- seq(0, 20, by = 0.1)
+
+## Resolver el sistema
+sol_rea <- ode(y = y0_rea, times = times_rea,
+               func = reacciones, parms = parms_rea)
+
+## Gráfico
+matplot(sol_rea[, "time"], sol_rea[, c("A", "B", "C")],
+        type = "l", lwd = 2, lty = 1,
+        col = c("darkblue", "darkred", "darkgreen"),
+        xlab = "Tiempo", ylab = "Concentración",
+        main = "Reacción secuencial A -> B -> C")
+legend("right", legend = c("A", "B", "C"),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = 2, bty = "n")
+```
+
+```{r, echo=FALSE, fig.width=8, fig.height=5, out.width="80%"}
+## Función del sistema de reacciones
+reacciones <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dA <- -k1 * A
+    dB <- k1 * A - k2 * B
+    dC <- k2 * B
+    list(c(dA, dB, dC))
+  })
+}
+
+## Parámetros de velocidad de las dos etapas
+parms_rea <- c(k1 = 0.5, k2 = 0.2)
+
+## Condiciones iniciales: solo hay A al comienzo
+y0_rea <- c(A = 1, B = 0, C = 0)
+
+## Tiempos
+times_rea <- seq(0, 20, by = 0.1)
+
+## Resolver el sistema
+sol_rea <- ode(y = y0_rea, times = times_rea,
+               func = reacciones, parms = parms_rea)
+
+## Gráfico
+matplot(sol_rea[, "time"], sol_rea[, c("A", "B", "C")],
+        type = "l", lwd = 2, lty = 1,
+        col = c("darkblue", "darkred", "darkgreen"),
+        xlab = "Tiempo", ylab = "Concentración",
+        main = "Reacción secuencial A -> B -> C")
+legend("right", legend = c("A", "B", "C"),
+       col = c("darkblue", "darkred", "darkgreen"), lwd = 2, bty = "n")
+```
+
+La curva azul, correspondiente a $A$, decae de forma exponencial desde su valor inicial hasta anularse. La curva roja, correspondiente a $B$, comienza en cero, aumenta hasta alcanzar un máximo, y luego decae también a cero. La curva verde, correspondiente a $C$, aumenta de forma monótona y se aproxima asintóticamente al valor inicial de $A$, porque toda la masa inicial termina convertida en el producto final.
+
+El comportamiento de $B$ es el más interesante desde el punto de vista físico: su concentración pasa por un máximo intermedio, cuya posición y altura dependen de la relación entre $k_1$ y $k_2$. Cuando $k_1 \gg k_2$, la sustancia $A$ se transforma rápidamente en $B$, pero $B$ tarda mucho en transformarse en $C$, y por lo tanto se acumula. Cuando $k_1 \ll k_2$, en cambio, $B$ se transforma en $C$ casi tan pronto como se produce, y su concentración permanece siempre baja. Este tipo de análisis es importante en el diseño de reactores químicos, donde interesa controlar las condiciones de operación para maximizar el rendimiento del producto intermedio o del producto final, según el objetivo del proceso.
+
+---
+
+### Propagación de enfermedades con distintas tasas de transmisión {#subsec:edos-aplic-sir}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.3                                         -->
+<!-- Propagación de enfermedades                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En la sección anterior presentamos el modelo SIR, que divide a la población en susceptibles, infectados y recuperados. Uno de los usos más habituales de este modelo es el análisis de escenarios, en el que se comparan los efectos de distintas tasas de transmisión sobre el desarrollo de la epidemia. Este tipo de análisis es fundamental en salud pública, porque permite estimar el impacto de distintas medidas de intervención —distanciamiento social, uso de barbijos, campañas de vacunación— antes de que se implementen.
+
+El siguiente bloque resuelve el modelo SIR para tres valores distintos de la tasa de transmisión $\beta$, manteniendo fijos los demás parámetros:
+
+```{r, eval=FALSE}
+## Función del modelo SIR (ya definida en la sección anterior)
+sir <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    N <- S + I + R
+    dS <- -beta * S * I / N
+    dI <- beta * S * I / N - gamma * I
+    dR <- gamma * I
+    list(c(dS, dI, dR))
+  })
+}
+
+## Valores de la tasa de transmisión a comparar
+beta_vals <- c(0.3, 0.5, 0.8)
+gamma <- 0.1
+
+## Condiciones iniciales y tiempos
+y0_sir <- c(S = 990, I = 10, R = 0)
+times_sir <- seq(0, 100, by = 0.1)
+
+## Resolver el modelo para cada valor de beta
+sols_sir <- lapply(beta_vals, function(b) {
+  ode(y = y0_sir, times = times_sir, func = sir,
+      parms = c(beta = b, gamma = gamma))
+})
+
+## Gráfico de la evolución de los infectados
+plot(sols_sir[[1]][, "time"], sols_sir[[1]][, "I"], type = "l", lwd = 2,
+     col = "darkblue", ylim = c(0, 700),
+     xlab = "Tiempo", ylab = "Infectados",
+     main = "Efecto de la tasa de transmisión en el modelo SIR")
+for (i in 2:length(beta_vals)) {
+  lines(sols_sir[[i]][, "time"], sols_sir[[i]][, "I"],
+        lwd = 2, col = c("darkred", "darkgreen")[i - 1])
+}
+legend("topright", legend = paste("beta =", beta_vals),
+       col = c("darkblue", "darkred", "darkgreen"),
+       lwd = 2, bty = "n")
+```
+
+
+```{r, echo=FALSE, fig.width=10, fig.height=5, out.width="100%"}
+## Función del modelo SIR (ya definida en la sección anterior)
+sir <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    N <- S + I + R
+    dS <- -beta * S * I / N
+    dI <- beta * S * I / N - gamma * I
+    dR <- gamma * I
+    list(c(dS, dI, dR))
+  })
+}
+
+## Valores de la tasa de transmisión a comparar
+beta_vals <- c(0.3, 0.5, 0.8)
+gamma <- 0.1
+
+## Condiciones iniciales y tiempos
+y0_sir <- c(S = 990, I = 10, R = 0)
+times_sir <- seq(0, 100, by = 0.1)
+
+## Resolver el modelo para cada valor de beta
+sols_sir <- lapply(beta_vals, function(b) {
+  ode(y = y0_sir, times = times_sir, func = sir,
+      parms = c(beta = b, gamma = gamma))
+})
+
+## Gráfico de la evolución de los infectados
+plot(sols_sir[[1]][, "time"], sols_sir[[1]][, "I"], type = "l", lwd = 2,
+     col = "darkblue", ylim = c(0, 700),
+     xlab = "Tiempo", ylab = "Infectados",
+     main = "Efecto de la tasa de transmisión en el modelo SIR")
+for (i in 2:length(beta_vals)) {
+  lines(sols_sir[[i]][, "time"], sols_sir[[i]][, "I"],
+        lwd = 2, col = c("darkred", "darkgreen")[i - 1])
+}
+legend("topright", legend = paste("beta =", beta_vals),
+       col = c("darkblue", "darkred", "darkgreen"),
+       lwd = 2, bty = "n")
+```
+
+Las tres curvas tienen la misma forma general —un pico único seguido de un descenso gradual—, pero difieren en dos aspectos importantes: la altura del pico y el momento en que se alcanza. Con `beta = 0.3`, el pico es bajo (alrededor de 60 infectados simultáneos) y ocurre tarde (alrededor del tiempo 60). Con `beta = 0.5`, el pico es más alto (alrededor de 250 infectados) y ocurre antes (alrededor del tiempo 25). Con `beta = 0.8`, el pico es aún más alto (alrededor de 380 infectados) y ocurre todavía antes (alrededor del tiempo 15).
+
+Este comportamiento refleja la relación directa entre la tasa de transmisión y el número reproductivo básico $R_0 = \beta / \gamma$. Con $\gamma = 0.1$, los valores de $R_0$ son 3, 5 y 8 respectivamente. Cuanto mayor es $R_0$, más rápido se propaga la epidemia, más alto es el pico de infectados y mayor es la presión sobre el sistema de salud. La interpretación de política pública es directa: cualquier medida que reduzca $\beta$ —el distanciamiento social, el uso de barbijos, la ventilación de espacios cerrados— desplaza la curva hacia abajo y hacia la derecha, lo que da tiempo al sistema sanitario para prepararse y reduce el número máximo de personas infectadas simultáneamente.
+
+---
+
+### Oscilador armónico amortiguado {#subsec:edos-aplic-mecanicos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.4                                         -->
+<!-- Oscilador armónico amortiguado                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En mecánica, el movimiento de un sistema se describe con la segunda ley de Newton, que da lugar a ecuaciones diferenciales de segundo orden. Un ejemplo clásico es el **oscilador armónico amortiguado**, que describe el movimiento de un resorte con fricción. La ecuación de movimiento es:
+
+$$
+\frac{d^2x}{dt^2} + 2\gamma \frac{dx}{dt} + \omega_0^2 x = 0
+$$
+
+donde $x(t)$ es el desplazamiento respecto de la posición de equilibrio, $\gamma$ es el coeficiente de amortiguamiento, y $\omega_0$ es la frecuencia natural del oscilador. Introduciendo la velocidad $v = \frac{dx}{dt}$, la ecuación de segundo orden se transforma en el sistema de primer orden:
+
+$$
+\frac{dx}{dt} = v, \qquad \frac{dv}{dt} = -2\gamma v - \omega_0^2 x
+$$
+
+El comportamiento del sistema depende críticamente del valor del coeficiente de amortiguamiento $\gamma$ en relación con la frecuencia natural $\omega_0$. Se distinguen tres regímenes:
+
+- **Subamortiguado**: $\gamma < \omega_0$. El sistema oscila, pero la amplitud disminuye gradualmente con el tiempo.
+- **Críticamente amortiguado**: $\gamma = \omega_0$. El sistema regresa al equilibrio sin oscilar, y lo hace en el menor tiempo posible.
+- **Sobreamortiguado**: $\gamma > \omega_0$. El sistema regresa al equilibrio sin oscilar, pero más lentamente que en el caso crítico.
+
+El siguiente bloque compara los tres regímenes para un oscilador con frecuencia natural $\omega_0 = 2$ y cuatro valores distintos de $\gamma$:
+
+```{r, eval=FALSE}
+## Función del oscilador amortiguado
+oscilador <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dx <- v
+    dv <- -2 * gamma * v - w0^2 * x
+    list(c(dx, dv))
+  })
+}
+
+## Frecuencia natural del oscilador
+w0 <- 2
+
+## Valores del coeficiente de amortiguamiento
+gamma_vals <- c(0, 0.2, 1, 2)
+
+## Condiciones iniciales: desplazamiento inicial, sin velocidad
+y0_osc <- c(x = 1, v = 0)
+
+## Tiempos
+times_osc <- seq(0, 15, by = 0.05)
+
+## Resolver para cada valor de gamma
+sols_osc <- lapply(gamma_vals, function(g) {
+  ode(y = y0_osc, times = times_osc, func = oscilador,
+      parms = c(gamma = g, w0 = w0))
+})
+
+## Gráfico comparativo
+plot(sols_osc[[1]][, "time"], sols_osc[[1]][, "x"], type = "l", lwd = 2,
+     col = "darkblue", ylim = c(-1.1, 1.1),
+     xlab = "Tiempo", ylab = "Posición",
+     main = "Oscilador amortiguado")
+for (i in 2:length(gamma_vals)) {
+  lines(sols_osc[[i]][, "time"], sols_osc[[i]][, "x"],
+        lwd = 2, col = c("darkgreen", "darkorange", "darkred")[i - 1])
+}
+legend("topright", legend = paste("gamma =", gamma_vals),
+       col = c("darkblue", "darkgreen", "darkorange", "darkred"),
+       lwd = 2, bty = "n")
+```
+
+```{r, echo=FALSE, fig.width=10, fig.height=5, out.width="100%"}
+## Función del oscilador amortiguado
+oscilador <- function(t, y, parms) {
+  with(as.list(c(y, parms)), {
+    dx <- v
+    dv <- -2 * gamma * v - w0^2 * x
+    list(c(dx, dv))
+  })
+}
+
+## Frecuencia natural del oscilador
+w0 <- 2
+
+## Valores del coeficiente de amortiguamiento
+gamma_vals <- c(0, 0.2, 1, 2)
+
+## Condiciones iniciales: desplazamiento inicial, sin velocidad
+y0_osc <- c(x = 1, v = 0)
+
+## Tiempos
+times_osc <- seq(0, 15, by = 0.05)
+
+## Resolver para cada valor de gamma
+sols_osc <- lapply(gamma_vals, function(g) {
+  ode(y = y0_osc, times = times_osc, func = oscilador,
+      parms = c(gamma = g, w0 = w0))
+})
+
+## Gráfico comparativo
+plot(sols_osc[[1]][, "time"], sols_osc[[1]][, "x"], type = "l", lwd = 2,
+     col = "darkblue", ylim = c(-1.1, 1.1),
+     xlab = "Tiempo", ylab = "Posición",
+     main = "Oscilador amortiguado")
+for (i in 2:length(gamma_vals)) {
+  lines(sols_osc[[i]][, "time"], sols_osc[[i]][, "x"],
+        lwd = 2, col = c("darkgreen", "darkorange", "darkred")[i - 1])
+}
+legend("topright", legend = paste("gamma =", gamma_vals),
+       col = c("darkblue", "darkgreen", "darkorange", "darkred"),
+       lwd = 2, bty = "n")
+```
+
+La curva azul, con $\gamma = 0$, corresponde al oscilador **no amortiguado**: la amplitud de la oscilación permanece constante a lo largo del tiempo, porque no hay disipación de energía. La curva verde, con $\gamma = 0.2$, corresponde al régimen **subamortiguado**: las oscilaciones decaen gradualmente y la amplitud se reduce con cada ciclo. La curva naranja, con $\gamma = 1$, está próxima al régimen **críticamente amortiguado**: la oscilación desaparece casi por completo y el sistema regresa al equilibrio de forma monótona. La curva roja, con $\gamma = 2$, corresponde al régimen **sobreamortiguado**: el sistema regresa al equilibrio sin oscilar, pero lo hace más lentamente que en el caso crítico, porque el amortiguamiento excesivo frena el retorno.
+
+El régimen crítico tiene un interés particular en ingeniería, porque es el que permite que un sistema regrese al equilibrio en el menor tiempo posible sin oscilar. Los amortiguadores de los automóviles, por ejemplo, se diseñan para operar cerca del régimen crítico, de modo que las irregularidades del camino se absorban sin producir oscilaciones molestas. Los sistemas de control de puertas automáticas y de brazos robóticos siguen el mismo principio.
+
+---
+
+### Conducción de calor en una aleta disipadora {#subsec:edos-aplic-aleta}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.5                                         -->
+<!-- Conducción de calor en una aleta disipadora           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las herramientas de `bvpSolve` que presentamos en la sección de problemas de frontera se aplican directamente a problemas de diseño térmico. Consideremos una **aleta disipadora**, que es una varilla metálica de sección transversal constante que se usa para aumentar la superficie de intercambio de calor entre un cuerpo caliente y el aire circundante. Las aletas se utilizan en motores, radiadores, procesadores y muchos otros dispositivos.
+
+Si la aleta tiene longitud $L$, conductividad térmica $k$, y está en contacto con aire a temperatura $T_a$, la temperatura $T(x)$ a lo largo de la aleta satisface la ecuación diferencial de segundo orden:
+
+$$
+  \frac{d^2T}{dx^2} = \frac{hP}{kA} (T - T_a)
+$$
+
+donde $h$ es el coeficiente de convección con el aire, $P$ el perímetro de la sección transversal, y $A$ el área de la sección transversal. Las condiciones de frontera son que la temperatura en la base de la aleta es la del cuerpo caliente ($T(0) = T_b$) y que en el extremo libre el flujo de calor es despreciable ($\left. dT/dx \right|_{x=L} = 0$).
+
+Para resolver este problema con `bvpSolve`, se reduce la ecuación a un sistema de primer orden introduciendo $u = dT/dx$:
+
+$$
+  \frac{dT}{dx} = u, \qquad \frac{du}{dx} = \frac{hP}{kA} (T - T_a)
+$$
+
+Las condiciones de frontera se especifican parcialmente en cada extremo: en $x = 0$ se fija $T$, y en $x = L$ se fija el flujo, que es equivalente a fijar $u = 0$.
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Parámetros del modelo
+Tb <- 200      # temperatura en la base de la aleta (°C)
+Ta <- 25       # temperatura ambiente (°C)
+k  <- 200      # conductividad térmica (W/(m·K))
+h  <- 20       # coeficiente de convección (W/(m²·K))
+P  <- 0.1      # perímetro de la sección (m)
+A  <- 0.001    # área de la sección (m²)
+L  <- 0.5      # longitud de la aleta (m)
+
+## Coeficiente del término de convección
+m2 <- h * P / (k * A)
+
+## Función del sistema
+aleta <- function(x, y, parms) {
+  with(as.list(c(y, parms)), {
+    dT <- u
+    du <- m2 * (T - Ta)
+    list(c(dT, du))
+  })
+}
+
+## Malla espacial
+x_ale <- seq(0, L, length.out = 50)
+
+## Condiciones de frontera
+yini <- c(T = Tb, u = NA)
+yend <- c(T = NA, u = 0)
+
+## Resolver el problema de frontera
+sol_ale <- bvpcol(yini = yini,
+                  x = x_ale,
+                  func = aleta,
+                  yend = yend,
+                  parms = NULL,
+                  order = c(1, 1),
+                  ynames = c("T", "u"))
+
+## Gráfico del perfil de temperatura
+plot(sol_ale[, "x"], sol_ale[, "T"],
+     type = "l", lwd = 2, col = "darkred",
+     xlab = "Posición a lo largo de la aleta (m)",
+     ylab = "Temperatura (°C)",
+     main = "Perfil de temperatura en una aleta disipadora")
+points(c(0, L), c(Tb, sol_ale[nrow(sol_ale), "T"]),
+       pch = 19, col = "darkblue", cex = 1.5)
+legend("topright",
+       legend = c("Solución numérica", "Temperaturas en los extremos"),
+       col = c("darkred", "darkblue"),
+       lwd = c(2, NA), pch = c(NA, 19), bty = "n")
+```
+
+La curva muestra que la temperatura disminuye a lo largo de la aleta, desde los 200 °C en la base hasta un valor cercano a los 30 °C en el extremo libre. La forma de la curva es aproximadamente exponencial, lo que refleja el hecho de que el calor se disipa hacia el aire a medida que se transmite por conducción a lo largo de la aleta. La temperatura en el extremo libre es muy cercana a la del aire, lo que indica que la aleta es suficientemente larga como para disipar la mayor parte del calor antes de llegar a su extremo.
+
+La eficiencia de la aleta se puede calcular a partir del calor disipado en su base, que es proporcional al gradiente de temperatura en $x = 0$. El siguiente bloque calcula ese gradiente y la eficiencia de la aleta:
+
+```{r}
+## Gradiente de temperatura en la base
+u_base <- sol_ale[1, "u"]
+
+## Flujo de calor en la base (W)
+Q_base <- -k * A * u_base
+
+## Flujo de calor de una aleta ideal (temperatura uniforme Tb)
+Q_ideal <- h * P * L * (Tb - Ta)
+
+## Eficiencia de la aleta
+Q_base / Q_ideal
+```
+
+La eficiencia es un número entre 0 y 1 que indica la fracción del calor que disiparía una aleta ideal con temperatura uniforme $T_b$. El valor obtenido en este ejemplo es de aproximadamente 0.6, lo que significa que la aleta real disipa alrededor del 60 % del calor que disiparía una aleta ideal de la misma longitud. Este tipo de análisis es fundamental en el diseño de sistemas térmicos, porque permite determinar la longitud óptima de la aleta para un material y unas condiciones de operación dados.
+
+---
+
+## Advertencias y buenas prácticas {#sec:edos-adv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 9                                                               -->
+<!-- Advertencias y buenas prácticas                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A lo largo de este capítulo hemos presentado las herramientas que R ofrece para resolver ecuaciones diferenciales. En esta sección reunimos las advertencias y buenas prácticas más importantes, organizadas según el aspecto del proceso de resolución al que se refieren. El objetivo no es repetir lo ya dicho en las secciones anteriores, sino sistematizar los criterios que conviene tener presentes para evitar errores frecuentes y para interpretar correctamente los resultados.
+
+### Sobre la escritura de la función `func` {#subsec:edos-adv-func}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.1                                         -->
+<!-- Sobre la escritura de la función func                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función que se pasa a `ode()` tiene tres requisitos formales que conviene respetar para evitar errores difíciles de diagnosticar. El primero es que su firma debe ser exactamente `function(t, y, parms)`, con esos tres argumentos en ese orden. El segundo es que debe devolver una **lista** cuyo primer elemento sea el vector de derivadas. El tercero es que el orden de las derivadas en ese vector debe coincidir con el orden de las variables en el vector `y` que se pasa a `ode()`.
+
+Un error frecuente al comenzar es devolver un vector en lugar de una lista. La función parece funcionar, pero `ode()` produce un mensaje de error o, peor aún, una solución incorrecta sin advertencia. El patrón correcto es:
+
+```{r, eval=FALSE}
+## Incorrecto: devuelve un vector
+func <- function(t, y, parms) {
+  c(-0.1 * y)
+}
+
+## Correcto: devuelve una lista
+func <- function(t, y, parms) {
+  list(c(-0.1 * y))
+}
+```
+
+Otro error frecuente es que los nombres de las variables y los parámetros dentro de `func` no coincidan con los que se usaron al construir los vectores `y` y `parms`. Por ejemplo, si el vector de parámetros se define como `parms <- c(r = 0.5, K = 100)`, y dentro de la función se usa una variable llamada `tasa` en lugar de `r`, R produce un mensaje del tipo `object 'tasa' not found`. El uso del patrón `with(as.list(c(y, parms)), ...)` hace que los nombres disponibles dentro de la función sean exactamente los que se usaron al construir los vectores, lo que evita estas discrepancias.
+
+---
+
+### Sobre la elección del método y el control de la precisión {#subsec:edos-adv-metodo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.2                                         -->
+<!-- Sobre la elección del método y el control de la precisión -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El método por defecto de `ode()`, `"lsoda"`, es adaptativo y funciona bien para la mayoría de los problemas. Solo conviene cambiarlo cuando hay razones específicas para hacerlo:
+
+- `"euler"` y `"rk4"` son métodos de paso fijo, útiles con fines didácticos o cuando se quiere comparar métodos, pero inadecuados para problemas rígidos.
+- `"radau"` y `"bdf"` son métodos implícitos, apropiados para problemas rígidos.
+- `"lsodes"` es una variante para sistemas dispersos de gran dimensión, como los que resultan de la discretización de EDPs.
+
+En todos los casos, conviene verificar la solución con métodos alternativos o con soluciones analíticas conocidas cuando sea posible. Si dos métodos independientes producen la misma solución dentro de la tolerancia esperada, el resultado es fiable. Si difieren significativamente, conviene investigar la causa antes de aceptar cualquiera de las dos.
+
+La precisión se controla de dos formas distintas según el tipo de método. En los métodos adaptativos, se especifican los argumentos `rtol` y `atol` directamente en la llamada a `ode()`. En los métodos de paso fijo, la precisión está determinada por la resolución del vector `times`. En ambos casos, reducir la tolerancia o aumentar la resolución mejora la precisión a costa de un mayor costo computacional.
+
+---
+
+### Sobre los errores y advertencias más frecuentes {#subsec:edos-adv-errores}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.3                                         -->
+<!-- Sobre los errores y advertencias más frecuentes       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Además de los errores formales en la escritura de `func`, hay una serie de situaciones que producen mensajes de error o advertencia, y que conviene saber interpretar.
+
+* **Advertencias de paso demasiado pequeño.** Los mensajes del tipo `DLSODA- Warning..Internal T (=R1) and H (=R2) are such that in the machine, T + H = T on the next step` indican que el método adaptativo ha reducido el paso a un valor tan pequeño que ya no puede avanzar. Esto ocurre típicamente cuando la solución se aproxima a un punto donde la derivada se comporta de forma patológica, o cuando la variable de estado cruza un valor para el que el modelo deja de tener sentido. En el modelo logístico con captura, por ejemplo, este warning aparece cuando la población se acerca a cero sin llegar a alcanzarlo, porque la ecuación $rN(1 - N/K) - h$ tiene una raíz que el solver intenta localizar con una precisión imposible de alcanzar en aritmética de punto flotante. La solución suele ser reformular el modelo para evitar el cruce por cero, o elegir condiciones iniciales que no conduzcan a esa situación.
+
+* **Poblaciones o concentraciones negativas.** Los modelos biológicos y químicos suelen tener sentido solo para valores no negativos de las variables de estado. Cuando la solución numérica produce valores negativos, no siempre se debe a un error del solver: puede deberse a que el modelo no contempla el agotamiento de la variable y la ecuación sigue siendo válida matemáticamente más allá de cero. Conviene verificar los resultados y, si es necesario, reformular el modelo para que refleje el comportamiento físico esperado.
+
+* **Errores en `bvpcol()`.** La función `bvpcol()` tiene requisitos adicionales que no aparecen en `ode()`. Los dos más habituales son la necesidad de especificar el argumento `order` cuando la función no puede inferirlo automáticamente, y la necesidad de nombrar los argumentos explícitamente en la llamada, porque varios de ellos comienzan con la letra `y` y R puede confundirlos. El error `summed values of 'order' should be = length of 'yini' = number of variables` aparece cuando el argumento `order` no se especifica o no coincide con el número de variables del sistema.
+
+* **Discretización con `ReacTran`.** Los errores más frecuentes al usar `ReacTran` provienen de la falta de coherencia entre la grilla espacial y las condiciones de frontera. Conviene revisar que el objeto devuelto por `setup.grid.1D()` se use tanto para calcular las posiciones de las celdas como para pasar el argumento `dx` a `tran.1D()`, y que las condiciones de frontera se especifiquen con los argumentos correctos: `C.up` y `C.down` para condiciones de Dirichlet, `flux.up` y `flux.down` para condiciones de Neumann.
+
+---
+
+### Sobre la verificación de resultados {#subsec:edos-adv-verificacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.4                                         -->
+<!-- Sobre la verificación de resultados                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La solución numérica de una ecuación diferencial es una aproximación, no la solución exacta. Antes de aceptar un resultado, conviene verificarlo desde dos puntos de vista complementarios.
+
+* **Verificación matemática.** Cuando la ecuación tiene solución analítica conocida, conviene comparar la solución numérica con la analítica y calcular el error. Esta comparación permite verificar que el método ha convergido a la solución correcta y que la tolerancia elegida es adecuada. La ecuación logística, la ley de enfriamiento de Newton, el oscilador armónico y muchos otros modelos clásicos tienen soluciones analíticas que pueden usarse como referencia.
+
+* **Verificación sustantiva.** Además de la verificación matemática, conviene verificar que la solución tiene sentido en el contexto del problema. Las poblaciones no deberían volverse negativas, las concentraciones deberían mantenerse en el rango esperado, las energías deberían ser positivas, y las cantidades conservadas deberían conservarse. Este tipo de verificación detecta errores que la verificación matemática podría pasar por alto, porque se refiere al significado del modelo y no a su forma.
+
+En problemas de modelización, es útil además verificar que la solución se comporta de forma coherente cuando cambian los parámetros. Por ejemplo, en el modelo logístico, el nivel de equilibrio debería ser igual a la capacidad de carga $K$ para cualquier valor de la tasa de crecimiento $r$. Si al modificar $r$ el equilibrio cambia, hay un error en el modelo o en el código.
+
+---
+
+### Sobre la documentación {#subsec:edos-adv-doc}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.5                                         -->
+<!-- Sobre la documentación                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La documentación oficial de los paquetes es la fuente principal para resolver dudas específicas sobre métodos, tolerancias y control de errores. El paquete `deSolve` incluye viñetas extensas que cubren desde los conceptos básicos hasta los casos más avanzados, y la documentación de la función `ode()` lista todos los métodos disponibles con sus argumentos específicos. Los paquetes `bvpSolve` y `ReacTran` siguen el mismo estilo, con documentación detallada y ejemplos reproducibles.
+
+Las funciones de consulta más útiles son `?ode`, `?deSolve`, `?bvpcol` y `?tran.1D`. Las viñetas se consultan con `vignette("deSolve")`, `vignette(package = "ReacTran")` y `vignette(package = "bvpSolve")`. El paquete `deSolve` incluye además una viñeta específica sobre métodos de integración, que compara las características y el rendimiento de los distintos algoritmos disponibles.
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

@@ -1,0 +1,9 @@
+---
+title: "Cálculo con R"
+---
+
+{{< include CX_P1-calculo_limites_R.qmd >}}
+
+{{< include CX_P2-calculo_diferencial_R.qmd >}}
+
+{{< include CX_P3-calculo_integral_R.qmd >}}

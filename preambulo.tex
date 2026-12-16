@@ -1,0 +1,182 @@
+\usepackage{tcolorbox}
+\tcbuselibrary{skins, breakable}
+\usepackage{xcolor}
+\usepackage{etoolbox}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Bloques AZULES (Definición, Teorema, Lema, Proposición, Corolario)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\definecolor{azul_borde}{HTML}{003366}
+\definecolor{azul_fondo}{HTML}{f0f5fa}
+
+\tcbset{
+  azulstyle/.style={
+    enhanced, breakable, arc=3mm, outer arc=3mm,
+    boxrule=0.5pt, colback=azul_fondo, colframe=azul_borde, coltitle=azul_borde,
+    fonttitle=\bfseries, attach title to upper, after title={\enspace}
+  }
+}
+
+\newcounter{bluecounter}[chapter]
+\renewcommand{\thebluecounter}{\thechapter.\arabic{bluecounter}}
+
+\AtBeginDocument{
+  % Definición
+  \let\definition\relax \let\enddefinition\relax
+  \newenvironment{definition}[1][]{%
+    \refstepcounter{bluecounter}\begin{tcolorbox}[azulstyle, title={Definición \thebluecounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+  
+  % Teorema
+  \let\theorem\relax \let\endtheorem\relax
+  \newenvironment{theorem}[1][]{%
+    \refstepcounter{bluecounter}\begin{tcolorbox}[azulstyle, title={Teorema \thebluecounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+    
+  % Lema
+  \let\lemma\relax \let\endlemma\relax
+  \newenvironment{lemma}[1][]{%
+    \refstepcounter{bluecounter}\begin{tcolorbox}[azulstyle, title={Lema \thebluecounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+
+  % Proposición
+  \let\proposition\relax \let\endproposition\relax
+  \newenvironment{proposition}[1][]{%
+    \refstepcounter{bluecounter}\begin{tcolorbox}[azulstyle, title={Proposición \thebluecounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+
+  % Corolario
+  \let\corollary\relax \let\endcorollary\relax
+  \newenvironment{corollary}[1][]{%
+    \refstepcounter{bluecounter}\begin{tcolorbox}[azulstyle, title={Corolario \thebluecounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Bloque VERDE (Ejemplos)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\definecolor{verde_borde}{HTML}{1a5e1a}
+\definecolor{verde_fondo}{HTML}{f2f9f2}
+
+\tcbset{
+  verdestyle/.style={
+    enhanced, breakable, arc=3mm, outer arc=3mm,
+    boxrule=0.5pt, colback=verde_fondo, colframe=verde_borde, coltitle=verde_borde,
+    fonttitle=\bfseries, attach title to upper, after title={\enspace}
+  }
+}
+
+\newcounter{excounter}[chapter]
+\renewcommand{\theexcounter}{\thechapter.\arabic{excounter}}
+
+\AtBeginDocument{
+  \let\example\relax \let\endexample\relax
+  \newenvironment{example}[1][]{%
+    \refstepcounter{excounter}\begin{tcolorbox}[verdestyle, title={Ejemplo \theexcounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Bloque CIAN PETRÓLEO (Ejercicios)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\definecolor{cian_borde}{HTML}{0e6655}
+\definecolor{cian_fondo}{HTML}{e9f7f6}
+
+\tcbset{
+  cianstyle/.style={
+    enhanced, breakable, arc=3mm, outer arc=3mm,
+    boxrule=0.5pt, colback=cian_fondo, colframe=cian_borde, coltitle=cian_borde,
+    fonttitle=\bfseries, attach title to upper, after title={\enspace}
+  }
+}
+
+\newcounter{exercounter}[chapter]
+\renewcommand{\theexercounter}{\thechapter.\arabic{exercounter}}
+
+\AtBeginDocument{
+  \let\exercise\relax \let\endexercise\relax
+  \newenvironment{exercise}[1][]{%
+    \refstepcounter{exercounter}\begin{tcolorbox}[cianstyle, title={Ejercicio \theexercounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Bloque ROJO (Observaciones)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\definecolor{rojo_borde}{HTML}{8b0000}
+\definecolor{rojo_fondo}{HTML}{fff5f5}
+
+\tcbset{
+  rojostyle/.style={
+    enhanced, breakable, arc=3mm, outer arc=3mm,
+    boxrule=0.5pt, colback=rojo_fondo, colframe=rojo_borde, coltitle=rojo_borde,
+    fonttitle=\bfseries\upshape, attach title to upper, after title={\enspace}
+  }
+}
+
+\newcounter{remcounter}[chapter]
+\renewcommand{\theremcounter}{\thechapter.\arabic{remcounter}}
+
+\AtBeginDocument{
+  \let\remark\relax \let\endremark\relax
+  \newenvironment{remark}[1][]{%
+    \refstepcounter{remcounter}\begin{tcolorbox}[rojostyle, title={Observación \theremcounter\ifstrempty{#1}{.}{ (#1).}}]}{\end{tcolorbox}}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Bloque GRIS OSCURO (Demostraciones)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\definecolor{gris_borde}{HTML}{444444}
+\definecolor{gris_fondo}{HTML}{f8f8f8}
+
+\tcbset{
+  grisstyle/.style={
+    enhanced, breakable, arc=3mm, outer arc=3mm,
+    boxrule=0.5pt, colback=gris_fondo, colframe=gris_borde, coltitle=gris_borde,
+    fonttitle=\itshape\normalfont, attach title to upper, after title={\enspace}
+  }
+}
+
+\AtBeginDocument{
+  \let\proof\relax \let\endproof\relax
+  \newenvironment{proof}[1][]{%
+    \begin{tcolorbox}[grisstyle, title={Demostración\ifstrempty{#1}{.}{ (#1).}}]}{\hfill$\square$\end{tcolorbox}}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Adiciones editoriales: títulos e índice en página independiente
+%% Los entornos de teoremas, ejemplos, ejercicios y demostraciones se conservan.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{sectsty}
+\allsectionsfont{\color{azul_borde}}
+
+% El índice puede ocupar más de una página, pero el contenido arranca
+% siempre en la siguiente. Para PDF de libro se respeta la clase book.
+\let\IndiceOriginal\tableofcontents
+\renewcommand{\tableofcontents}{%
+  \clearpage
+  \IndiceOriginal
+  \clearpage
+}
+
+% Esto permite partir líneas largas en los entornos de código compatibles
+\usepackage{fvextra}
+\fvset{
+  breaklines=true,
+  breakanywhere=true
+}
+
+% Evitar que LaTeX estire los espacios verticales
+% para completar artificialmente la altura de cada página.
+\AtBeginDocument{\raggedbottom}
+
+%Paquete para que los títulos no se despeguen del contenido de la sección en otra página
+%hay que usar la opcióbn \Needspace en el lugar problemático
+\usepackage{needspace}
+\usepackage{tocloft}
+\setlength{\cftchapnumwidth}{3em}
+\setlength{\cftsecindent}{3em}
+\setlength{\cftsecnumwidth}{3.5em}
+\setlength{\cftsubsecindent}{6.5em}
+\setlength{\cftsubsecnumwidth}{4.5em} 
+
+\usepackage{fontspec}
+\usepackage{newunicodechar}
+\newfontfamily\simbolos{Segoe UI Symbol}
+\newunicodechar{⚠}{{\simbolos ⚠}}
+\newunicodechar{★}{{\simbolos ★}}
+\newunicodechar{☐}{{\simbolos ☐}}
+\newunicodechar{📌}{{\simbolos 📌}}

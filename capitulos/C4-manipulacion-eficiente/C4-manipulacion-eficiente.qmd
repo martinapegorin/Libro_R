@@ -1,0 +1,9 @@
+---
+title: "Manipulación eficiente de datos con tidyverse y dplyr"
+---
+
+{{< include C4_P1-ME-paquetes.qmd >}}
+
+{{< include C4_P2-ME-manipulacion_de_datos_con_dplyr.qmd >}}
+
+{{< include C4_P3-ME-reestructuracion_tablas_tidyr.qmd >}}

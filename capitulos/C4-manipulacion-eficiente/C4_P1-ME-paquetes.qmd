@@ -1,0 +1,399 @@
+## Paquetes y tidyverse
+
+```{r setup-C4P1, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:eficiente-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En los capítulos anteriores hemos aprendido a representar datos en R (vectores, matrices, listas, data frames) y a controlar el flujo de un programa mediante funciones, condicionales y bucles. También hemos visto la familia `apply`, que permite aplicar funciones a estructuras de datos sin escribir bucles explícitos. Todas esas herramientas forman parte de lo que se conoce como **R base**.
+
+A partir de este capítulo introducimos una aproximación distinta, conocida como **tidyverse**, que propone un conjunto coherente de paquetes, una sintaxis uniforme y una filosofía de trabajo basada en la idea de *tidy data*. El objetivo es que el código sea más legible, más expresivo y más fácil de encadenar. En lugar de escribir operaciones anidadas y variables auxiliares, el tidyverse propone una secuencia de verbos conectados por un operador de tubería (*pipe*).
+
+Este capítulo tiene cinco partes. La primera presenta el ecosistema tidyverse, sus paquetes principales y el operador pipe. La segunda se centra en **dplyr**, el paquete para manipular data frames. La tercera aborda las uniones de tablas. La cuarta presenta las herramientas de **tidyr** para reestructurar datos entre formato ancho y largo. La quinta introduce las operaciones fila por fila con `rowwise()`. A lo largo de todo el capítulo, compararemos cada herramienta con su equivalente en R base, para que el lector comprenda qué gana y qué deja atrás al adoptar este ecosistema.
+
+
+### Instalación y carga de paquetes {#sec:eficiente-instalacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Instalación y carga de paquetes                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Un **paquete** es una colección de funciones, datos y documentación que extiende las capacidades de R. La instalación base de R incluye un conjunto de paquetes llamados "base" o "recomendados", pero la mayor parte de la funcionalidad moderna proviene de paquetes desarrollados por la comunidad, disponibles en el repositorio oficial **CRAN** (*Comprehensive R Archive Network*).
+
+Para instalar un paquete desde CRAN se utiliza la función `install.packages()`. Su sintaxis es:
+
+`install.packages(pkgs, dependencies = TRUE, repos = "https://cloud.r-project.org")`
+
+donde `pkgs` es un vector de caracteres con los nombres de los paquetes. La instalación se realiza **una sola vez** por computadora; una vez instalado, el paquete queda disponible para futuras sesiones.
+
+```{r, eval=FALSE}
+## Instalar un único paquete
+install.packages("tidyverse")
+
+## Instalar varios paquetes a la vez
+install.packages(c("dplyr", "tidyr", "readr"))
+```
+
+Para **usar** un paquete en una sesión, es necesario cargarlo con la función `library()`. 
+Esta acción debe repetirse cada vez que se inicia R, porque la instalación y la carga son operaciones distintas. Su sintaxis es:
+
+`library(package, character.only = FALSE, quietly = FALSE)`
+
+```{r}
+## Cargar un paquete
+library(dplyr)
+
+## Cargar varios paquetes (una llamada por paquete)
+library(tidyr)
+library(ggplot2)
+```
+
+Es buena práctica agrupar todas las llamadas a `library()` al inicio del script, para que el lector sepa de un vistazo qué dependencias tiene el código. 
+Si un paquete no está instalado, `library()` produce un error; si ya estaba cargado, no hace nada.
+
+---
+
+### El ecosistema tidyverse {#sec:eficiente-tidyverse}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- El ecosistema tidyverse                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El **tidyverse** es una colección de paquetes de R diseñados para compartir una misma filosofía de trabajo, una sintaxis coherente y estructuras de datos compatibles. 
+Se instala y se carga de dos formas:
+
+- Instalando y cargando el metapaquete `tidyverse`, que agrupa los paquetes principales.
+- Instalando y cargando los paquetes individuales según se necesiten.
+
+```{r, eval=FALSE}
+## Instalar el metapaquete completo
+install.packages("tidyverse")
+
+## Cargar todos los paquetes principales
+library(tidyverse)
+```
+
+Los paquetes más importantes del ecosistema son los siguientes:
+
+- **dplyr**: manipulación de data frames mediante verbos (`filter`, `select`, `mutate`, `arrange`, `group_by`, `summarise`, entre otros).
+- **ggplot2**: sistema de gráficos basado en la gramática de gráficos, que se estudiará en un capítulo posterior.
+- **tidyr**: reestructuración de tablas entre formato ancho y largo (`pivot_longer`, `pivot_wider`, `separate`, `unite`).
+- **readr**: importación de archivos de texto (CSV, TSV) con mayor velocidad y mejor comportamiento por defecto que las funciones base.
+- **stringr**: manipulación de cadenas de texto con una sintaxis uniforme.
+- **forcats**: manipulación de factores (variables categóricas).
+- **lubridate**: manipulación de fechas y horas.
+- **purrr**: programación funcional moderna, con una sintaxis alternativa a la familia `apply`.
+
+En este capítulo nos centraremos en **dplyr** y **tidyr**, que son los dos paquetes más utilizados en el análisis de datos. Los demás se mencionan aquí para que el lector sepa que existen y para qué sirven, y se desarrollarán en capítulos posteriores según corresponda.
+
+---
+
+
+### Tibbles: la estructura de datos del tidyverse {#sec:eficiente-tibbles}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Tibbles: la estructura de datos del tidyverse                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los data frames que devuelven las funciones del tidyverse no son los mismos data frames que hemos estudiado hasta ahora: son **tibbles**. Una tibble es una versión moderna y más estricta de un data frame, con un comportamiento diseñado para evitar errores comunes y para imprimirse de forma más cómoda.
+
+
+#### Diferencias entre tibble y data.frame {#subsec:eficiente-tibbles-diferencias}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- Diferencias entre tibble y data.frame	              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las diferencias más importantes son las siguientes:
+
+1. **Impresión compacta.** Una tibble solo imprime las primeras 10 filas y las columnas que caben en la pantalla, indicando cuántas filas y columnas quedan ocultas. Además, muestra el tipo de cada columna debajo de su nombre. Un data frame clásico, en cambio, imprime todas las filas y columnas, lo que puede llenar la consola.
+
+2. **Sin conversión automática de cadenas a factores.** En un data frame clásico creado con `data.frame()`, las columnas de texto se convierten automáticamente en factores cuando `stringsAsFactors = TRUE` (comportamiento por defecto en versiones antiguas de R). En una tibble, las cadenas permanecen como `Character`.
+
+3. **Sin nombres de filas.** Las tibbles no tienen nombres de fila; solo números. Esto evita una fuente frecuente de errores.
+
+4. **Sin coincidencias parciales.** Al acceder a una columna, hay que escribir su nombre completo; no se admite abreviarlo.
+
+5. **Reciclaje estricto.** Al crear una tibble con columnas de distinta longitud, R solo recicla si la longitud menor es un divisor exacto de la mayor. Si no, produce un error.
+
+---
+
+#### Creación de tibbles {#subsec:eficiente-tibbles-creacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- Creación de tibbles	              						  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+###### `tibble()` {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- `tibble()`     -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función `tibble()` crea una tibble a partir de vectores. 
+Su sintaxis es:
+
+`tibble(..., .rows = NULL, .name_repair = "check_unique")`
+
+donde los argumentos `...` son las columnas, definidas como pares `nombre = vector`.
+
+```{r}
+library(tibble)
+
+## Crear una tibble
+ventas <- tibble(
+  producto = c("A", "B", "C", "A", "B", "C"),
+  region = c("Norte", "Norte", "Norte", "Sur", "Sur", "Sur"),
+  anio = c(2022, 2022, 2022, 2023, 2023, 2023),
+  unidades = c(100, 150, 200, 120, 160, 210),
+  precio = c(10, 20, 30, 10, 20, 30)
+  )
+ventas
+```
+
+
+<br>
+
+###### `as_tibble()` {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- `as_tibble()` -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función `as_tibble()` convierte un data frame clásico en una tibble. 
+Su sintaxis es:
+
+`as_tibble(x, ...)`
+
+```{r}
+## Convertir un data.frame en tibble
+df_clasico <- data.frame(x = 1:3, y = c("a", "b", "c"))
+df_clasico
+
+tibble_resultado <- as_tibble(df_clasico)
+tibble_resultado
+```
+
+La conversión es útil cuando se importan datos con funciones base como `read.csv()` y se quiere aprovechar el comportamiento de las tibbles en el resto del análisis. 
+La operación inversa, `as.data.frame()`, también existe y se usa cuando alguna función externa exige un data frame clásico.
+
+---
+
+### Principios de tidy data {#sec:eficiente-principios}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Principios de tidy data                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El tidyverse se apoya en un principio de organización de datos formulado por Hadley Wickham, conocido como **tidy data**. Sus tres reglas son las siguientes:
+
+1. Cada **variable** ocupa una columna.
+
+2. Cada **observación** ocupa una fila.
+
+3. Cada **unidad de observación** (por ejemplo, una tabla de ventas, una tabla de empleados) ocupa una tabla independiente.
+
+Cuando los datos siguen este formato, las operaciones de manipulación se vuelven especialmente sencillas: filtrar, agrupar, resumir y graficar se reducen a combinaciones de verbos que actúan sobre columnas y filas. 
+La mayor parte de los problemas de análisis de datos provienen de que los datos no están en formato tidy: variables repartidas en varias columnas, observaciones en columnas en lugar de filas, o varias unidades de observación mezcladas en una misma tabla.
+
+Un ejemplo típico de datos **no tidy** es una tabla donde los años aparecen como columnas:
+
+```
+pais      2019   2020   2021
+Argentina  100    110    120
+Brasil     200    210    220
+```
+
+Aquí la variable "año" no tiene una columna propia; está repartida entre los nombres de las columnas. La versión tidy sería:
+
+```
+pais      anio  valor
+Argentina 2019    100
+Argentina 2020    110
+Argentina 2021    120
+Brasil    2019    200
+Brasil    2020    210
+Brasil    2021    220
+```
+
+Más adelante en este capítulo veremos cómo convertir entre ambos formatos con las funciones `pivot_longer()` y `pivot_wider()`.
+
+---
+
+### El operador pipe {#sec:eficiente-pipe}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- El operador pipe                           									           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El **operador pipe** (o tubería) permite encadenar operaciones de forma que el resultado de una se convierta en el primer argumento de la siguiente. 
+En R existen dos versiones:
+
+- `%>%`, del paquete **magrittr**, que fue el primero en popularizarse.
+- `|>` (pipe nativo), introducido en R 4.1 y disponible sin necesidad de cargar ningún paquete.
+
+La diferencia fundamental es que `%>%` permite usar el punto `.` como marcador de posición, lo que da más flexibilidad cuando el resultado no debe ir al primer argumento. 
+El pipe nativo `|>` también admite un marcador de posición (`_`), pero con restricciones: en R 4.2 y 4.3 solo puede usarse una vez y únicamente en argumentos con nombre. 
+Por eso, en la práctica, muchos analistas siguen prefiriendo `%>%`.
+
+Veamos un ejemplo con `%>%`. 
+Supongamos que queremos tomar la tibble `ventas`, filtrar las filas del año 2023, seleccionar las columnas `producto` y `unidades`, y ordenar por `unidades` de mayor a menor. Sin pipe, el código sería:
+
+```{r}
+arrange(
+  select(
+    filter(ventas, anio == 2023), 
+    producto, 
+    unidades
+    ), 
+  desc(unidades)
+  )
+```
+
+Con pipe, el mismo código se lee de arriba a abajo, en el orden en que se ejecutan las operaciones:
+
+```{r}
+ventas %>%
+  filter(anio == 2023) %>%
+  select(producto, unidades) %>%
+  arrange(desc(unidades))
+```
+
+La versión con pipe es mucho más legible: cada paso ocupa una línea, y el lector puede seguir la transformación sin tener que leer de dentro hacia fuera. 
+Este es el estilo que usaremos a lo largo de todo el capítulo.
+
+---
+
+### Organización de scripts y carpetas {#sec:eficiente-organizacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Organización de scripts y carpetas            								  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Un aspecto que rara vez se enseña pero que resulta fundamental en la práctica es la organización del proyecto. 
+Una estructura de carpetas clara facilita la reproducibilidad y el trabajo colaborativo. Una convención habitual es la siguiente:
+
+```
+mi_proyecto/
+  datos/
+    crudos/
+    procesados/
+  scripts/
+    01_importacion.R
+    02_limpieza.R
+    03_analisis.R
+  resultados/
+    figuras/
+    tablas/
+  informe.Rmd
+```
+
+Las recomendaciones básicas son:
+
+1. **Separar los datos crudos de los procesados.** Los datos crudos no deben modificarse nunca manualmente; todo cambio debe hacerse por código.
+
+2. **Numerar los scripts** en el orden en que deben ejecutarse.
+
+3. **Usar rutas relativas** al directorio del proyecto, nunca rutas absolutas como `C:/Users/...`.
+
+4. **No usar `setwd()`** dentro de scripts que se compartirán, porque la ruta puede no existir en otra computadora.
+
+5. **Documentar cada script** con un comentario inicial que indique su propósito.
+
+Estas buenas prácticas se retomarán con mayor profundidad en el capítulo dedicado a la generación de materiales con RMarkdown.
+
+---
+
+### Comparación entre R base y tidyverse {#sec:eficiente-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Comparación entre R base y tidyverse            								  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El tidyverse no reemplaza a R base; convive con él y, en muchos casos, se apoya en él. La siguiente tabla resume algunas equivalencias entre operaciones típicas:
+
+
+```{r}
+#| echo: false
+library(kableExtra)
+
+tabla_libro <- function(df, col_codigo = NULL) {
+    es_pdf <- knitr::is_latex_output()
+    
+    tab <- if (es_pdf) {
+        knitr::kable(df, format = "latex", booktabs = TRUE,
+                     escape = TRUE, align = "l")
+    } else {
+        knitr::kable(df, format = "html", escape = TRUE, align = "l")
+    }
+    
+    tab <- kableExtra::kable_styling(
+        tab,
+        latex_options     = c("hold_position", "scale_down"),
+        bootstrap_options = c("striped", "hover"),
+        full_width        = FALSE
+    )
+    
+    # columnas con código en tipografía monoespaciada (PDF y HTML)
+    if (!is.null(col_codigo)) {
+        tab <- kableExtra::column_spec(tab, col_codigo, monospace = TRUE)
+    }
+    tab
+}
+
+tabla <- structure(list(Operación = c("Filtrar filas", "Seleccionar columnas", 
+"Crear columna", "Ordenar", "Agrupar y resumir", "Combinar tablas", 
+"Reestructurar"), "R base" = c("df[df$x > 5, ]", "df[, c(\"a\", \"b\")]", 
+"df$z <- df$x + df$y", "df[order(df$x), ]", "aggregate(y ~ g, df, mean)", 
+"merge(df1, df2, by = \"id\")", "reshape(df, ...)"), tidyverse = c("filter(df, x > 5)", 
+"select(df, a, b)", "mutate(df, z = x + y)", "arrange(df, x)", 
+"df %>% group_by(g) %>% summarise(m = mean(y))", "left_join(df1, df2, by = \"id\")", 
+"pivot_longer(df, ...)")), class = "data.frame", row.names = c(NA, 
+-7L))
+tabla_libro(tabla, col_codigo = 2:3)
+```
+
+
+Las ventajas del tidyverse son la legibilidad, la coherencia de la sintaxis y la posibilidad de encadenar operaciones. Las de R base son la disponibilidad universal (no requiere instalar nada) y la eficiencia en operaciones muy simples. En la práctica, muchos analistas usan ambos según convenga.
+
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

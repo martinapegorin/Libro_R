@@ -1,0 +1,5 @@
+---
+title: "Instalación e introducción a R"
+---
+
+*Contenido pendiente.*

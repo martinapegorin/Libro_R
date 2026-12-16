@@ -1,0 +1,112 @@
+.cell-output pre:not(.sourceCode) {
+  background: #f6f8fa;
+  color: #283b4c;
+  border: 1px solid #dde4eb;
+  border-left: 4px solid #a6b6c3;
+  border-radius: 6px;
+  padding: .85em 1em;
+}
+/* El título del bloque de demostración no debe adquirir borde.
+   .proof se usa únicamente sobre DIV como contenedor. */
+div.proof .proof-title, div.proof span.proof {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+
+/* =============================================================
+   CORRECCIÓN DEFINITIVA: CONTRASTE DE SINTAXIS QUARTO
+   Los selectores son específicos de los bloques de entrada de R.
+   ============================================================= */
+div.cell div.sourceCode,
+div.cell div.sourceCode pre,
+div.cell pre.sourceCode,
+div.cell div.sourceCode pre code,
+div.cell pre.sourceCode code {
+  background-color: #202a36 !important;
+  color: #e9f2fa !important;
+}
+
+/* Tipos de tokens emitidos por Pandoc/Quarto */
+div.cell div.sourceCode code span,
+div.cell pre.sourceCode code span {
+  color: #e9f2fa !important;
+}
+div.cell div.sourceCode code span.fu,
+div.cell div.sourceCode code span.bu,
+div.cell pre.sourceCode code span.fu,
+div.cell pre.sourceCode code span.bu {
+  color: #82d7ef !important;
+}
+div.cell div.sourceCode code span.dv,
+div.cell div.sourceCode code span.fl,
+div.cell div.sourceCode code span.bn,
+div.cell pre.sourceCode code span.dv,
+div.cell pre.sourceCode code span.fl,
+div.cell pre.sourceCode code span.bn {
+  color: #ffcf91 !important;
+}
+div.cell div.sourceCode code span.st,
+div.cell div.sourceCode code span.ch,
+div.cell pre.sourceCode code span.st,
+div.cell pre.sourceCode code span.ch {
+  color: #b7e3a4 !important;
+}
+div.cell div.sourceCode code span.co,
+div.cell pre.sourceCode code span.co {
+  color: #b4c6d6 !important;
+}
+div.cell div.sourceCode code span.kw,
+div.cell div.sourceCode code span.cf,
+div.cell pre.sourceCode code span.kw,
+div.cell pre.sourceCode code span.cf {
+  color: #d8b4fe !important;
+}
+
+/* El código en línea NO es una consola */
+main :not(pre) > code,
+main :not(pre) > code span,
+#quarto-content :not(pre) > code,
+#quarto-content :not(pre) > code span {
+  background-color: #edf2f6 !important;
+  color: #244a66 !important;
+}
+/* Mantener el fondo de los fragmentos internos transparentes */
+main :not(pre) > code span,
+#quarto-content :not(pre) > code span {
+  background: transparent !important;
+}
+
+/* Salidas de R sobre fondo claro */
+div.cell .cell-output-stdout pre,
+div.cell .cell-output-stderr pre {
+  background: #f6f8fa !important;
+  color: #283b4c !important;
+}
+
+/* =============================================================
+   CÓDIGO EN LÍNEA: corregir palabras R, p, q, pnorm(), etc.
+   Nunca usar la paleta oscura de la consola dentro del texto.
+   ============================================================= */
+#quarto-content :not(pre) > code,
+#quarto-content :not(pre) > code.sourceCode,
+#quarto-content :not(pre) > code.sourceCode.r,
+#quarto-content :not(pre) > code:not(.sourceCode),
+#quarto-content :not(pre) > code * {
+  color: #244a66 !important;
+  background-color: #edf2f6 !important;
+  text-shadow: none !important;
+}
+#quarto-content :not(pre) > code {
+  padding: 0.12em 0.28em !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+/* Las etiquetas internas del resaltado NO necesitan fondos propios. */
+#quarto-content :not(pre) > code span {
+  background-color: transparent !important;
+}

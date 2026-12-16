@@ -1,0 +1,3074 @@
+---
+title: "Capítulo X - Series temporales con R"
+# subtitle: "Parte 1 - "
+author: "autor"
+date: "`r format(Sys.Date(), '%d-%m-%Y')`"
+output:
+  bookdown::html_document2:
+  # html_document:
+    theme: flatly
+    code_folding: show # plegado de codigo
+    code_download: true # descargar codigo
+    css: "../styles.css"
+    toc: true
+    toc_float: true
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+---
+
+## Introducción {#sec:series-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                          				  				  			         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+Una **serie temporal** es una sucesión de observaciones de una misma variable, registradas en momentos sucesivos del tiempo. Las series temporales aparecen en prácticamente todas las disciplinas: los precios de las acciones en los mercados financieros, el producto bruto interno trimestral de un país, la demanda diaria de energía eléctrica, la temperatura media mensual de una ciudad, el número de casos semanales de una enfermedad, el nivel de contaminación de un río. En todos estos casos, el orden temporal de las observaciones es esencial: a diferencia de lo que ocurre en un análisis transversal, donde el orden de las filas no importa, en una serie temporal el orden es información.
+
+El análisis de series temporales es una de las áreas donde R ha alcanzado un desarrollo más completo. A lo largo de las últimas décadas, el ecosistema de paquetes ha evolucionado desde las funciones básicas del paquete `stats` hasta un conjunto de herramientas especializadas que cubren desde la representación de datos temporales hasta la modelización de volatilidad condicional. Este capítulo presenta ese ecosistema y las funciones que lo componen, con el objetivo de proporcionar al lector las herramientas necesarias para analizar y pronosticar series temporales en R.
+
+### Objetivos del análisis de series temporales {#subsec:series-intro-objetivos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 1.1                                         -->
+<!-- Objetivos del análisis de series temporales           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El análisis de series temporales persigue varios objetivos que, aunque relacionados entre sí, requieren herramientas y enfoques distintos. La literatura clásica los clasifica en cuatro categorías:
+
+- **Descripción** : identificar las propiedades de la serie: su tendencia, su estacionalidad, sus ciclos, su estructura de autocorrelación y la presencia de valores atípicos. La descripción es el primer paso de cualquier análisis, y condiciona las decisiones posteriores.
+
+- **Explicación** : proponer un modelo que explique cómo se generan las observaciones. En este contexto, "explicar" significa identificar la estructura de dependencia temporal de la serie y, cuando sea posible, relacionarla con variables explicativas externas.
+
+- **Predicción** : utilizar el modelo ajustado para pronosticar los valores futuros de la serie, con una medida de la incertidumbre asociada. La predicción es el objetivo más habitual en la práctica, y el que motiva la mayor parte de las aplicaciones.
+
+- **Control** : utilizar el modelo para monitorear y corregir el comportamiento de un proceso, de modo que se mantenga dentro de límites predefinidos. El control es habitual en aplicaciones de ingeniería y de gestión de procesos industriales.
+
+En la práctica, estos objetivos no son independientes. Para predecir, es necesario describir y modelar; para controlar, es necesario predecir. A lo largo de este capítulo, el lector encontrará herramientas para los cuatro, aunque el énfasis estará puesto en la descripción y la predicción, que son los objetivos más frecuentes en el ámbito académico y profesional.
+
+---
+
+### El ecosistema de paquetes en R: `forecast` y `tidyverts` {#subsec:series-intro-ecosistema}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 1.2                                         -->
+<!-- El ecosistema de paquetes en R                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+R ofrece dos grandes ecosistemas de paquetes para el análisis de series temporales, que conviven y se complementan. El primero está liderado por el paquete **`forecast`**, y el segundo por el conjunto de paquetes conocido como **`tidyverts`**.
+
+
+#### El paquete `forecast` {#subsubsec:series-intro-forecast}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 1.2.1            -->
+<!-- El paquete forecast           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`forecast`** fue creado por Rob Hyndman y lleva más de una década siendo el estándar para el pronóstico estadístico en R. Proporciona métodos y herramientas para el análisis y el pronóstico de series temporales univariadas, incluyendo suavizado exponencial mediante modelos de espacio de estados y modelización ARIMA automática. Su fortaleza principal es la madurez: ha sido utilizado durante años, está exhaustivamente documentado y cuenta con una amplia comunidad de usuarios.
+
+Las funciones más representativas del paquete son `auto.arima()`, que selecciona automáticamente los órdenes de un modelo ARIMA; `ets()`, que ajusta modelos de suavizado exponencial por espacio de estados; `forecast()`, que calcula pronósticos a partir de un modelo ajustado; y `accuracy()`, que evalúa la capacidad predictiva. El paquete incluye además funciones de diagnóstico como `checkresiduals()` y de validación como `tsCV()`.
+
+#### El ecosistema `tidyverts` {#subsubsec:series-intro-tidyverts}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 1.2.2            -->
+<!-- El ecosistema tidyverts       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El ecosistema **`tidyverts`** está formado por un conjunto de paquetes que aplican los principios del tidyverse al análisis de series temporales. El paquete central es **`fable`**, que se describe como una "renovación tidy" del paquete `forecast`. Proporciona una colección de modelos de pronóstico univariados y multivariados, incluyendo suavizado exponencial automático (ETS) y modelización ARIMA, que funcionan dentro del marco proporcionado por el paquete `fabletools`.
+
+Los tres paquetes principales del ecosistema son:
+
+- **`tsibble`** : implementa el objeto `tsibble`, que es un tibble con un índice temporal. A diferencia del objeto `ts` clásico, el `tsibble` está diseñado para trabajar con múltiples series a la vez y para integrarse con las herramientas de manipulación del tidyverse.
+
+- **`fable`** : proporciona los modelos de pronóstico. Su función principal es `model()`, que permite ajustar uno o varios modelos a una o varias series simultáneamente. Los modelos se especifican mediante funciones como `ARIMA()` y `ETS()`, que se usan dentro de la fórmula del modelo.
+
+- **`feasts`** : proporciona herramientas de diagnóstico y visualización para series temporales, como `gg_season()` para gráficos de estacionalidad, `gg_acf()` para gráficos de autocorrelación y `features()` para extraer características de las series.
+
+#### Comparación entre ambos ecosistemas {#subsubsec:series-intro-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 1.2.3            -->
+<!-- Comparación entre ambos ecosistemas -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los dos ecosistemas cubren prácticamente los mismos modelos, pero difieren en su filosofía y en su flujo de trabajo.
+
+**El paquete `forecast`** utiliza objetos `ts` y funciones que actúan sobre ellos de forma individual. Su enfoque es directo y está bien adaptado a análisis de una única serie. La mayor parte de su documentación y de los ejemplos disponibles en línea se basa en este paquete, lo que lo convierte en el punto de partida natural para quien se inicia en el análisis de series temporales.
+
+**El ecosistema `tidyverts`** utiliza objetos `tsibble` y un flujo de trabajo basado en el pipe (`|>`). Su enfoque es más moderno y permite trabajar con múltiples series de forma simultánea con una sintaxis muy compacta. La estructura de datos `tsibble` facilita la manipulación con `dplyr` y la visualización con `ggplot2`, lo que lo hace especialmente adecuado para análisis de datos complejos y para proyectos que ya utilizan el tidyverse.
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+  La elección entre `forecast` y `tidyverts` no es excluyente. Muchos analistas utilizan `forecast` para el análisis exploratorio y la modelización rápida, y `tidyverts` cuando necesitan trabajar con múltiples series o integrar el análisis en un flujo de trabajo más amplio basado en el tidyverse. A lo largo de este capítulo presentaremos ambos ecosistemas, señalando en cada caso las ventajas y limitaciones de cada uno.
+</div>
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+  Aunque el ecosistema `tidyverts` es más moderno y su sintaxis es más coherente con el tidyverse, el paquete `forecast` sigue siendo el estándar de facto en muchos contextos profesionales y académicos. La mayor parte de la literatura y de los ejemplos disponibles en línea utilizan `forecast`, por lo que conviene conocerlo incluso si se prefiere trabajar con `tidyverts`. Además, algunos modelos y funcionalidades que están disponibles en `forecast` todavía no han sido implementados en `fable` con la misma cobertura.
+</div>
+
+---
+
+## Objetos de serie temporal en R {#sec:series-objetos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Objetos de serie temporal en R                                          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+R dispone de varios objetos para representar series temporales, que difieren en la forma de almacenar las marcas de tiempo, en la frecuencia de las observaciones y en las funciones que aceptan. En esta sección presentamos los cuatro más utilizados: `ts`, `zoo`, `xts` y `tsibble`. Los tres primeros forman parte del ecosistema clásico de R, mientras que el cuarto pertenece al ecosistema tidyverts y representa la aproximación más moderna al manejo de datos temporales.
+
+
+### El objeto `ts` {#subsec:series-objetos-ts}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.1                                         -->
+<!-- El objeto ts                                          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El objeto **`ts`** es el más antiguo y el más básico de R para representar series temporales. Almacena los valores de la serie en un vector o matriz, junto con dos atributos: la **frecuencia** (número de observaciones por unidad de tiempo) y el **tiempo inicial**. La función **`ts()`** construye estos objetos. Su sintaxis es:
+
+`ts(data, start = 1, end = numeric(), frequency = 1, ...)`
+
+donde:
+
+- **`data`** : el vector o matriz con las observaciones.
+- **`start`** : el momento de la primera observación. Puede ser un número o un vector de dos elementos (por ejemplo, `c(2020, 1)` para el primer período de 2020).
+- **`end`** : el momento de la última observación.
+- **`frequency`** : el número de observaciones por unidad de tiempo. Los valores típicos son `1` para series anuales, `4` para trimestrales, `12` para mensuales, `52` para semanales y `365` para diarias.
+
+El siguiente bloque construye una serie mensual simulada a partir de 60 observaciones, y muestra sus propiedades básicas:
+
+```{r}
+## Serie mensual simulada
+set.seed(123)
+datos_ts <- ts(rnorm(60, mean = 100, sd = 10),
+               start = c(2018, 1), frequency = 12)
+datos_ts
+
+## Propiedades básicas
+start(datos_ts)
+end(datos_ts)
+frequency(datos_ts)
+cycle(datos_ts)
+```
+
+Las funciones **`start()`**, **`end()`** y **`frequency()`** devuelven el inicio, el final y la frecuencia de la serie. La función **`cycle()`** devuelve, para cada observación, el período del ciclo al que pertenece (por ejemplo, el mes del año en una serie mensual).
+
+Los objetos `ts` aceptan operaciones aritméticas elemento a elemento, y funciones de resumen como `mean()`, `sd()`, `window()` y `aggregate()`. La función **`window()`** permite extraer un subconjunto de la serie delimitado por dos momentos:
+
+```{r}
+## Extraer el subconjunto entre enero de 2019 y diciembre de 2019
+ventana_ts <- window(datos_ts, start = c(2019, 1), end = c(2019, 12))
+ventana_ts
+```
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+El objeto `ts` tiene dos limitaciones importantes que conviene conocer. La primera es que **solo admite frecuencias regulares**, es decir, intervalos de tiempo iguales entre observaciones. Una serie con frecuencia irregular (por ejemplo, datos diarios con días faltantes, o datos de mercados financieros que solo se registran en días hábiles) no puede representarse como `ts` sin perder información sobre las fechas reales.
+
+La segunda es que **no almacena las fechas**, sino solo la frecuencia y el momento inicial. Esto significa que R puede reconstruir las fechas de todas las observaciones a partir de esos dos atributos, pero no puede representar series con saltos o con marcas de tiempo específicas. Para esos casos conviene usar los objetos `zoo`, `xts` o `tsibble`, que presentamos en las subsecciones siguientes.
+</div>
+
+---
+
+### El objeto `zoo` {#subsec:series-objetos-zoo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.2                                         -->
+<!-- El objeto zoo                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`zoo`** (de *Z's Ordered Observations*) proporciona una estructura más flexible que `ts`, que permite manejar series con frecuencias irregulares y con marcas de tiempo específicas. Su característica distintiva es que almacena los datos como vectores o matrices numéricas junto con un **índice temporal de clase arbitraria**, que puede ser numérico, `Date`, `POSIXct`, `yearmon`, `yearqtr` y muchos otros. Su instalación y carga se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("zoo")
+library(zoo)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(zoo)
+```
+
+La función principal es **`zoo()`**, cuya sintaxis es:
+
+`zoo(x, order.by = index(x), frequency = NULL, ...)`
+
+donde:
+
+- **`x`** : el vector o matriz con las observaciones.
+- **`order.by`** : el vector de índices temporales. Puede ser un vector de fechas (`Date`), de marcas de tiempo (`POSIXct`) o de cualquier otro tipo ordenable.
+- **`frequency`** : la frecuencia de la serie, si se quiere especificar explícitamente.
+
+El siguiente bloque construye una serie `zoo` con fechas diarias irregulares:
+
+```{r}
+## Fechas irregulares
+fechas <- as.Date(c("2024-01-01", "2024-01-03", "2024-01-07",
+                    "2024-01-10", "2024-01-15"))
+## Valores
+valores <- c(10, 15, 12, 18, 20)
+
+## Serie zoo
+serie_zoo <- zoo(valores, order.by = fechas)
+serie_zoo
+```
+
+La serie resultante conserva las fechas exactas de cada observación y no requiere que los intervalos sean regulares. Los objetos `zoo` aceptan las mismas operaciones que los objetos `ts`, y además permiten indexar por fecha directamente:
+
+```{r}
+## Acceder al valor del 10 de enero de 2024
+serie_zoo[as.Date("2024-01-10")]
+
+## Extraer un subconjunto por fechas
+window(serie_zoo, start = as.Date("2024-01-03"),
+       end = as.Date("2024-01-10"))
+```
+
+<br>
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+La función `as.zoo()` permite convertir objetos de otras clases (`ts`, `xts`, `timeSeries` y muchos otros) a objetos `zoo`, lo que facilita la interoperabilidad entre paquetes.
+</div>
+
+---
+
+### El objeto `xts` {#subsec:series-objetos-xts}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.3                                         -->
+<!-- El objeto xts                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`xts`** (de *eXtensible Time Series*) extiende `zoo` con funcionalidades adicionales orientadas al análisis de series financieras y económicas. Los objetos `xts` heredan de `zoo`, por lo que todas las funciones que aceptan un objeto `zoo` también aceptan un objeto `xts`. La diferencia principal está en las operaciones de subconjunto, que en `xts` son más flexibles y más rápidas.
+
+Su instalación y carga se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("xts")
+library(xts)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(xts)
+```
+
+La función **`xts()`** construye estos objetos. Su sintaxis es análoga a la de `zoo()`:
+
+`xts(x = NULL, order.by = index(x), ...)`
+
+El siguiente bloque convierte la serie `zoo` del ejemplo anterior en un objeto `xts`:
+
+```{r}
+## Convertir la serie zoo en xts
+serie_xts <- as.xts(serie_zoo)
+serie_xts
+```
+
+La ventaja de `xts` se aprecia en las operaciones de subconjunto. Por ejemplo, se puede extraer un subconjunto por rango de fechas con una sintaxis compacta:
+
+```{r}
+## Subconjunto por rango de fechas
+serie_xts["2024-01-03/2024-01-10"]
+```
+
+La cadena `"2024-01-03/2024-01-10"` indica el rango desde el 3 hasta el 10 de enero. Esta notación, tomada del mundo de las bases de datos, es muy cómoda para seleccionar subconjuntos temporales en análisis interactivos.
+
+---
+
+### El objeto `tsibble` {#subsec:series-objetos-tsibble}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.4                                         -->
+<!-- El objeto tsibble                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`tsibble`** extiende los principios del tidyverse al análisis de datos temporales. Un objeto `tsibble` (o `tbl_ts`) es un tibble con un **índice temporal** y, opcionalmente, una o más **claves** que identifican las unidades de observación a lo largo del tiempo. Su instalación y carga se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("tsibble")
+library(tsibble)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(tsibble)
+```
+
+La función **`tsibble()`** construye estos objetos a partir de un data frame, especificando el índice temporal y, si corresponde, las claves:
+
+`tsibble(..., index, key = NULL, ...)`
+
+El siguiente bloque construye un `tsibble` a partir de un data frame con fechas mensuales y una clave que identifica dos series distintas:
+
+```{r}
+## Data frame con dos series mensuales
+set.seed(123)
+datos_largo <- data.frame(
+  fecha = rep(seq(as.Date("2023-01-01"), by = "month", length.out = 12), 2),
+  serie = rep(c("A", "B"), each = 12),
+  valor = c(rnorm(12, mean = 100, sd = 5), rnorm(12, mean = 120, sd = 8))
+)
+
+## Convertir a tsibble
+datos_tsibble <- as_tsibble(datos_largo, index = fecha, key = serie)
+datos_tsibble
+```
+
+La salida muestra la estructura del `tsibble`: la dimensión de la tabla, el intervalo temporal (`1M` para mensual), el número de series (2) y las primeras filas. La columna `fecha` aparece marcada como índice, y la columna `serie` como clave.
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+El objeto `tsibble` está diseñado para trabajar con **múltiples series simultáneamente**, a diferencia del objeto `ts` clásico, que solo admite una serie (o varias columnas que se tratan como series independientes sin identificador). Esta característica lo hace especialmente adecuado para análisis de panel y para datos longitudinales.
+</div>
+
+<br>
+
+La función **`as_tsibble()`** convierte otros objetos a `tsibble`. Cuando se aplica a un objeto `ts` o `mts`, la conversión es automática y no requiere especificar el índice:
+
+```{r}
+## Convertir un objeto ts a tsibble
+datos_ts_a_tsibble <- as_tsibble(datos_ts)
+datos_ts_a_tsibble
+```
+
+---
+
+### Conversión entre objetos {#subsec:series-objetos-conversion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.5                                         -->
+<!-- Conversión entre objetos                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En la práctica, es frecuente necesitar convertir una serie de un objeto a otro, porque distintas funciones esperan distintos tipos de entrada. La conversión se puede realizar con las funciones específicas de cada paquete, o con el paquete **`tsbox`**, que proporciona una interfaz unificada para convertir entre todas las clases de series temporales.
+
+La siguiente tabla resume las funciones de conversión más habituales:
+
+```{r}
+#| include: false
+# Convierte <code>...</code> en \texttt{} cuando la salida es PDF (LaTeX)
+tex_esc <- function(s) {
+  s <- gsub("&lt;", "<", s, fixed = TRUE)
+  s <- gsub("&gt;", ">", s, fixed = TRUE)
+  s <- gsub("&amp;", "&", s, fixed = TRUE)
+  map <- c("\\" = "\\textbackslash{}", "{" = "\\{", "}" = "\\}", "_" = "\\_",
+           "%" = "\\%", "$" = "\\$", "&" = "\\&", "#" = "\\#",
+           "^" = "\\textasciicircum{}", "~" = "\\textasciitilde{}",
+           "<" = "\\textless{}", ">" = "\\textgreater{}")
+  vapply(s, function(z) {
+    ch <- strsplit(z, "")[[1]]
+    hit <- ch %in% names(map)
+    ch[hit] <- unname(map[ch[hit]])
+    paste(ch, collapse = "")
+  }, character(1), USE.NAMES = FALSE)
+}
+
+fix_code <- function(df) {
+  if (!knitr::is_latex_output()) return(df)
+  pat <- "<code>(.*?)</code>"
+  conv <- function(z) {
+    m <- gregexpr(pat, z, perl = TRUE)[[1]]
+    if (m[1] == -1) return(z)
+    ini <- as.integer(m)
+    len <- attr(m, "match.length")
+    out <- ""
+    pos <- 1
+    for (k in seq_along(ini)) {
+      out <- paste0(out, substr(z, pos, ini[k] - 1))
+      inner <- sub(pat, "\\1", substr(z, ini[k], ini[k] + len[k] - 1), perl = TRUE)
+      out <- paste0(out, "\\texttt{", tex_esc(inner), "}")
+      pos <- ini[k] + len[k]
+    }
+    paste0(out, substr(z, pos, nchar(z)))
+  }
+  df[] <- lapply(df, function(col) {
+    if (is.character(col)) vapply(col, conv, character(1), USE.NAMES = FALSE) else col
+  })
+  df
+}
+```
+
+```{r, echo=FALSE}
+tabla_conversiones <- data.frame(
+  Desde = c("ts", "zoo", "xts", "tsibble"),
+  A = c("ts", "zoo", "xts", "tsibble"),
+  `Función` = c(
+    "<code>as.ts()</code>",
+    "<code>as.zoo()</code>",
+    "<code>as.xts()</code>",
+    "<code>as_tsibble()</code>"
+  ),
+  `Paquete` = c("stats", "zoo", "xts", "tsibble"),
+  check.names = FALSE
+)
+
+knitr::kable(
+  fix_code(tabla_conversiones),
+  format = if (knitr::is_latex_output()) "latex" else "html",
+  escape = FALSE,
+  col.names = c("Objeto de origen", "Objeto de destino", "Función", "Paquete"),
+  align = "l"
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 13
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = "8em") |>
+  kableExtra::column_spec(2, width = "8em") |>
+  kableExtra::column_spec(3, width = "8em") |>
+  kableExtra::column_spec(4, width = "8em")
+```
+
+El siguiente bloque ilustra las conversiones más habituales:
+
+```{r}
+## ts a zoo
+zoo_desde_ts <- as.zoo(datos_ts)
+class(zoo_desde_ts)
+
+## zoo a xts
+xts_desde_zoo <- as.xts(serie_zoo)
+class(xts_desde_zoo)
+
+## ts a tsibble
+tsibble_desde_ts <- as_tsibble(datos_ts)
+class(tsibble_desde_ts)
+
+## tsibble a ts (asumiendo frecuencia mensual)
+ts_desde_tsibble <- as.ts(tsibble_desde_ts)
+class(ts_desde_tsibble)
+```
+
+<br>
+
+El paquete **`tsbox`** proporciona una alternativa unificada que funciona con todas las clases de series temporales. Sus funciones siguen la convención `ts_*()`, donde el sufijo indica la clase de destino:
+
+```{r, eval=FALSE}
+install.packages("tsbox")
+library(tsbox)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(tsbox)
+```
+
+```{r, eval=FALSE}
+## Convertir ts a xts con tsbox
+xts_con_tsbox <- ts_xts(datos_ts)
+
+## Convertir xts a tsibble con tsbox
+tsibble_con_tsbox <- ts_tsibble(xts_con_tsbox)
+
+## Convertir tsibble a ts con tsbox
+ts_con_tsbox <- ts_ts(tsibble_con_tsbox)
+```
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La conversión entre objetos no siempre preserva toda la información. En particular, convertir un objeto `zoo` o `xts` con fechas irregulares a un objeto `ts` requiere especificar una frecuencia y puede implicar interpolar o descartar observaciones. Del mismo modo, convertir un `tsibble` con múltiples series a un objeto `ts` produce un objeto `mts` con una columna por serie, pero pierde la información sobre la clave. Conviene elegir el objeto adecuado desde el principio del análisis y ser consciente de las limitaciones de cada conversión.
+</div>
+
+<br>
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+La elección del objeto para representar una serie temporal depende del tipo de serie y de las funciones que se vayan a utilizar. El objeto `ts` es el más sencillo y el más compatible con las funciones clásicas de R, como `arima()`, `decompose()` y `acf()`. Los objetos `zoo` y `xts` son más flexibles y adecuados para series con fechas irregulares o con marcas de tiempo específicas, y son el estándar en el análisis de series financieras. El objeto `tsibble` es el más moderno y el más adecuado para flujos de trabajo basados en el tidyverse, especialmente cuando se trabaja con múltiples series o cuando se necesita integrar el análisis temporal con otras herramientas de manipulación de datos.
+</div>
+
+
+---
+
+## Análisis descriptivo {#sec:series-descriptivo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Análisis descriptivo                                                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El primer paso en el análisis de una serie temporal es describir su comportamiento. Las series temporales suelen descomponerse en cuatro componentes que se superponen de forma aditiva o multiplicativa:
+
+- **Tendencia** : el movimiento de largo plazo de la serie, que puede ser creciente, decreciente o estable.
+- **Estacionalidad** : el patrón que se repite con una periodicidad fija, habitualmente anual, trimestral o mensual.
+- **Ciclo** : las fluctuaciones de largo plazo que no tienen una periodicidad fija, como los ciclos económicos.
+- **Componente irregular** : la parte de la serie que no se explica por los tres componentes anteriores, y que suele tratarse como ruido.
+
+En esta sección presentamos las herramientas que R ofrece para identificar y describir estos componentes, tanto en el ecosistema clásico de `forecast` como en el ecosistema tidyverts de `feasts`.
+
+<br>
+
+### Gráficos de una serie temporal {#subsec:series-descriptivo-graficos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.1                                         -->
+<!-- Gráficos de una serie temporal                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El gráfico más simple de una serie temporal es la representación de sus valores contra el tiempo, que se obtiene con la función **`plot()`** aplicada a un objeto `ts`, `zoo` o `xts`. Es la primera herramienta que conviene usar con cualquier serie, porque permite identificar visualmente la tendencia, la estacionalidad y los valores atípicos.
+
+El siguiente bloque genera una serie mensual simulada con tendencia y estacionalidad, y la representa gráficamente:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Serie mensual simulada con tendencia y estacionalidad
+set.seed(123)
+t <- 1:120
+tendencia <- 0.5 * t
+estacionalidad <- 5 * sin(2 * pi * t / 12)
+ruido <- rnorm(120, sd = 2)
+serie <- ts(100 + tendencia + estacionalidad + ruido,
+            start = c(2014, 1), frequency = 12)
+
+## Gráfico de la serie
+plot(serie, main = "Serie mensual simulada",
+     xlab = "Tiempo", ylab = "Valor",
+     lwd = 2, col = "darkblue")
+```
+
+El gráfico muestra tres características de forma inmediata: una tendencia creciente a lo largo del tiempo, un patrón estacional que se repite cada 12 meses, y una componente irregular que produce fluctuaciones de corto plazo.
+
+Cuando se dispone de varias series, se puede usar la función **`plot.ts()`** para representarlas en un mismo gráfico o en paneles separados. Y para visualizar la estacionalidad de forma aislada, la función **`monthplot()`** representa los valores de cada mes a lo largo de los años, lo que facilita la comparación:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Gráfico de la estacionalidad por mes
+monthplot(serie, main = "Componente estacional por mes",
+          xlab = "Mes", ylab = "Valor", lwd = 2, col = "darkred")
+```
+
+<br>
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+En el ecosistema tidyverts, la función `feasts::gg_season()` cumple una función análoga a `monthplot()` pero con la sintaxis de `ggplot2`, lo que permite personalizar el gráfico con las mismas capas que se usan en cualquier gráfico de `ggplot2`. Presentamos esta función en la @sec-subsec-series-descriptivo-feasts.
+</div>
+
+---
+
+### Descomposición de una serie temporal {#subsec:series-descriptivo-descomposicion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.2                                         -->
+<!-- Descomposición de una serie temporal                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La descomposición de una serie temporal consiste en separarla en sus componentes de tendencia, estacionalidad y residuo. En el ecosistema clásico de R, la función **`decompose()`** realiza esta tarea mediante medias móviles. Su sintaxis es:
+
+`decompose(x, type = c("additive", "multiplicative"), filter = NULL)`
+
+donde:
+
+- **`x`** : la serie temporal.
+- **`type`** : el tipo de descomposición. `"additive"` (valor por defecto) asume que las componentes se suman, mientras que `"multiplicative"` asume que se multiplican.
+- **`filter`** : el filtro de medias móviles que se aplica para estimar la tendencia. Si se omite, R usa un filtro por defecto.
+
+La función devuelve una lista con los componentes de la serie, que se pueden representar gráficamente con `plot()`:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Descomposición aditiva
+descomposicion <- decompose(serie, type = "additive")
+
+## Gráfico de los componentes
+plot(descomposicion, col = "darkblue", lwd = 2)
+```
+
+El gráfico muestra la serie original en el panel superior, la tendencia estimada en el segundo, la componente estacional en el tercero, y el residuo en el cuarto. La tendencia captura el movimiento de largo plazo; la componente estacional captura el patrón que se repite cada año; y el residuo es lo que queda después de eliminar los dos anteriores, y que idealmente debería ser ruido sin estructura.
+
+La función **`stl()`** (de *Seasonal-Trend decomposition using Loess*) es una alternativa más flexible a `decompose()`, que permite controlar el suavizado de cada componente y manejar componentes estacionales que cambian a lo largo del tiempo:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Descomposición STL
+descomposicion_stl <- stl(serie, s.window = "periodic")
+plot(descomposicion_stl, col = "darkred", lwd = 2)
+```
+
+El argumento `s.window = "periodic"` indica que la componente estacional se estima como constante a lo largo del tiempo, lo cual es adecuado cuando la estacionalidad no cambia. Otros valores permiten que la componente estacional evolucione con el tiempo.
+
+<br>
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+En el ecosistema tidyverts, la descomposición se realiza con la función `feasts::STL()`, que se usa dentro del flujo de trabajo de `fabletools`. A diferencia de `stl()`, que solo admite una serie, `feasts::STL()` permite descomponer múltiples series simultáneamente, e incluso admite más de un período estacional. Presentamos esta función en la @sec-subsec-series-descriptivo-feasts.
+</div>
+
+---
+
+### Autocorrelación {#subsec:series-descriptivo-acf}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.3                                         -->
+<!-- Autocorrelación                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La **función de autocorrelación** (ACF) mide la correlación entre los valores de una serie y sus valores retardados, es decir, la correlación entre $y_t$ e $y_{t-k}$ para distintos valores de $k$. Es una herramienta fundamental para identificar la estructura de dependencia temporal de la serie y para guiar la elección de un modelo.
+
+Las funciones base **`acf()`** y **`pacf()`** calculan la función de autocorrelación y la función de autocorrelación parcial respectivamente. Su sintaxis es:
+
+`acf(x, lag.max = NULL, type = c("correlation", "covariance", "partial"), plot = TRUE, ...)`
+`pacf(x, lag.max = NULL, plot = TRUE, ...)`
+
+donde:
+
+- **`x`** : la serie temporal.
+- **`lag.max`** : el número máximo de retardos a calcular. Si se omite, R elige un valor en función del tamaño de la serie.
+- **`type`** : el tipo de función a calcular. Para `acf()`, los valores posibles son `"correlation"` (ACF), `"covariance"` (autocovarianza) y `"partial"` (PACF).
+- **`plot`** : si es `TRUE` (valor por defecto), devuelve además el gráfico.
+
+El siguiente bloque muestra las funciones ACF y PACF de la serie simulada:
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+## Función de autocorrelación
+acf(serie, lag.max = 36, main = "ACF", lwd = 2, col = "darkblue")
+
+## Función de autocorrelación parcial
+pacf(serie, lag.max = 36, main = "PACF", lwd = 2, col = "darkred")
+```
+
+La ACF muestra correlaciones altas en los primeros retardos y picos pronunciados en los retardos múltiplos de 12, lo que refleja la componente estacional de la serie. La PACF mide la correlación entre $y_t$ e $y_{t-k}$ después de eliminar el efecto de los retardos intermedios, y es útil para identificar el orden de los modelos autorregresivos.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La interpretación de las funciones ACF y PACF es una de las habilidades básicas en el análisis de series temporales. En términos generales:
+
+- Una ACF que decae lentamente y una PACF que se corta bruscamente en un retardo $p$ sugieren un modelo autorregresivo de orden $p$ (AR($p$)).
+- Una ACF que se corta bruscamente en un retardo $q$ y una PACF que decae lentamente sugieren un modelo de medias móviles de orden $q$ (MA($q$)).
+- Una ACF con picos en los retardos estacionales sugiere una componente estacional que hay que modelar explícitamente.
+
+En la práctica, la identificación visual de los órdenes es solo un punto de partida, y conviene complementarla con criterios automáticos como los que implementa `auto.arima()` del paquete `forecast`, que presentamos en la subsección siguiente.
+</div>
+
+---
+
+### Análisis descriptivo con `feasts` {#sec-subsec-series-descriptivo-feasts}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.4                                         -->
+<!-- Análisis descriptivo con feasts                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`feasts`** (de *Feature Extraction And Statistics for Time Series*) proporciona un conjunto de herramientas para el análisis descriptivo de series temporales en el formato `tsibble`, siguiendo la filosofía del tidyverse. Sus funciones de visualización se basan en `ggplot2`, lo que permite personalizar los gráficos con las mismas capas que se usan en cualquier otro gráfico de `ggplot2`. Su instalación y carga se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("feasts")
+install.packages("ggtime")
+
+## Cargar los paquetes necesarios
+library(feasts)
+library(ggtime)
+library(tsibble)
+library(dplyr)
+library(tidyr)
+library(lubridate)
+library(ggplot2)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(feasts)
+library(ggtime)
+library(tsibble)
+library(dplyr)
+library(tidyr)
+library(lubridate)
+library(ggplot2)
+```
+
+<br>
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La versión 1.1.0 del paquete `ggtime` presenta un bug de compatibilidad con las versiones actuales de `mixtime` y `tsibble` que afecta a las funciones `gg_season()`, `gg_subseries()` y `gg_lag()`. Cuando se las llama sobre un objeto `tsibble` con índice de clase `yearmonth`, la función interna `min(index)` falla con el error `S7_inherits(x, mt_time) is not TRUE`. Para que los ejemplos del capítulo funcionen con independencia de las versiones instaladas, en esta subsección construimos los gráficos de estacionalidad, subseries y retardos directamente con `ggplot2`, usando las funciones de `lubridate` para extraer los componentes temporales. Las funciones gráficas de `ggtime` se mencionan en el texto porque son las oficiales del ecosistema, pero el código del libro no depende de ellas.
+</div>
+
+
+#### Gráficos de estacionalidad con `gg_season()` {#subsubsec:series-descriptivo-feasts-ggseason}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 3.4.1            -->
+<!-- Gráficos de estacionalidad    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+El gráfico de estacionalidad envuelve el período estacional (por ejemplo, el año) sobre el eje horizontal, de modo que cada línea representa un ciclo completo. Esto permite comparar visualmente cómo varía el patrón estacional de un año a otro. La función `ggtime::gg_season()` es la encargada de construirlo en el ecosistema tidyverts, y su equivalente manual con `ggplot2` se obtiene extrayendo el año y el mes del índice temporal:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Convertir la serie a tsibble
+serie_tsibble <- as_tsibble(serie)
+
+## Gráfico de estacionalidad
+serie_tsibble |>
+  mutate(
+    anio = lubridate::year(index),
+    mes  = lubridate::month(index, label = TRUE, abbr = FALSE)
+  ) |>
+  ggplot(aes(x = mes, y = value, group = anio, color = factor(anio))) +
+  geom_line(linewidth = 1) +
+  labs(
+    x = "Mes",
+    y = "Valor",
+    color = "Año",
+    title = "Patrón estacional por año"
+  ) +
+  theme_minimal()
+```
+
+Cada línea del gráfico representa un año completo, y el color distingue los ciclos anuales entre sí. Al superponerse, las líneas permiten ver si el patrón estacional es estable a lo largo del tiempo, o si se desplaza o cambia de amplitud.
+
+
+
+
+#### Gráficos de subseries con `gg_subseries()` {#subsubsec:series-descriptivo-feasts-ggsubseries}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 3.4.2            -->
+<!-- Gráficos de subseries         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El gráfico de subseries es una alternativa complementaria al de estacionalidad. En lugar de superponer los ciclos en un mismo panel, los separa en paneles independientes, uno por cada mes, lo que facilita ver cómo evoluciona cada mes a lo largo de los años. La función `ggtime::gg_subseries()` es la encargada de construirlo, y su equivalente manual con `ggplot2` se obtiene con `facet_wrap()`:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Gráfico de subseries
+serie_tsibble |>
+  mutate(
+    anio = lubridate::year(index),
+    mes  = lubridate::month(index, label = TRUE, abbr = FALSE)
+  ) |>
+  ggplot(aes(x = anio, y = value)) +
+  geom_line(color = "steelblue", linewidth = 0.8) +
+  geom_point(color = "steelblue", size = 1.5) +
+  facet_wrap(~ mes, ncol = 4) +
+  labs(
+    x = "Año",
+    y = "Valor",
+    title = "Subseries por mes"
+  ) +
+  theme_minimal()
+```
+
+Cada panel muestra la evolución de un mes a lo largo de todos los años de la serie. Esta disposición es útil para detectar tendencias específicas de cada mes, que en el gráfico de estacionalidad quedarían solapadas con las de los demás meses.
+
+#### Gráficos de retardos {#subsubsec:series-descriptivo-feasts-gglag}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 3.4.3            -->
+<!-- Gráficos de retardos          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El gráfico de retardos construye diagramas de dispersión entre la serie y sus propios valores desplazados, lo que permite visualizar la estructura de autocorrelación de forma más intuitiva que un gráfico ACF. La función `ggtime::gg_lag()` es la encargada de construirlo, y su equivalente manual con `ggplot2` se obtiene creando columnas auxiliares con `lag()`:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Gráfico de retardos
+serie_tsibble |>
+  mutate(
+    lag1 = dplyr::lag(value, 1),
+    lag2 = dplyr::lag(value, 2),
+    lag3 = dplyr::lag(value, 3),
+    lag4 = dplyr::lag(value, 4),
+    lag5 = dplyr::lag(value, 5),
+    lag6 = dplyr::lag(value, 6),
+    lag7 = dplyr::lag(value, 7),
+    lag8 = dplyr::lag(value, 8),
+    lag9 = dplyr::lag(value, 9)
+  ) |>
+  pivot_longer(
+    cols = starts_with("lag"),
+    names_to = "retardo",
+    values_to = "valor_retardado"
+  ) |>
+  mutate(retardo = factor(retardo, levels = paste0("lag", 1:9))) |>
+  ggplot(aes(x = value, y = valor_retardado)) +
+  geom_point(color = "steelblue", alpha = 0.6, size = 1.2) +
+  facet_wrap(~ retardo, ncol = 3) +
+  labs(
+    x = "Valor original",
+    y = "Valor retardado",
+    title = "Gráficos de retardos"
+  ) +
+  theme_minimal()
+```
+
+Cada panel muestra la relación entre la serie y su versión desplazada $k$ períodos. Cuando la relación es aproximadamente lineal, la autocorrelación es alta; cuando los puntos forman una nube sin estructura, la autocorrelación es baja.
+
+#### Funciones de autocorrelación con `ACF()` y `PACF()` {#subsubsec:series-descriptivo-feasts-acf}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 3.4.4            -->
+<!-- Funciones de autocorrelación  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete `feasts` proporciona las funciones **`ACF()`** y **`PACF()`**, que calculan las funciones de autocorrelación y autocorrelación parcial en el formato de tabla del tidyverse. Estas funciones devuelven objetos que se pueden graficar con `autoplot()`.
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+## Autocorrelación
+serie_tsibble |>
+  feasts::ACF(value, lag_max = 36) |>
+  autoplot() +
+  labs(title = "ACF con feasts") +
+  theme_minimal()
+
+## Autocorrelación parcial
+serie_tsibble |>
+  feasts::PACF(value, lag_max = 36) |>
+  autoplot() +
+  labs(title = "PACF con feasts") +
+  theme_minimal()
+```
+
+La salida de `feasts::ACF()` es un tibble con las columnas `lag` y `acf`, que se puede usar en cálculos posteriores o combinar con otras tablas del tidyverse.
+
+#### Descomposición con `STL()` {#subsubsec:series-descriptivo-feasts-stl}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 3.4.5            -->
+<!-- Descomposición con STL        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función **`feasts::STL()`** implementa la descomposición STL con una sintaxis basada en fórmulas. Su sintaxis es:
+
+`STL(formula, iterations = 2, ...)`
+
+donde **`formula`** es una fórmula de la forma `variable ~ season(window = ...)`. El argumento `season(window = "periodic")` fija la componente estacional como constante a lo largo del tiempo, mientras que valores numéricos permiten que la estacionalidad cambie.
+
+El resultado se obtiene con la función **`components()`**, que devuelve un tibble con las componentes de la descomposición:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Descomposición STL con feasts
+descomposicion_feasts <- serie_tsibble |>
+  model(STL(value ~ season(window = "periodic")))
+
+## Extraer los componentes
+componentes <- components(descomposicion_feasts)
+head(componentes)
+
+## Gráfico de los componentes
+componentes |>
+  autoplot() +
+  labs(title = "Descomposición STL con feasts") +
+  theme_minimal()
+```
+
+La función `components()` devuelve una tabla con columnas para el valor original (`value`), la tendencia (`trend`), la componente estacional (`season_year`) y el residuo (`remainder`), todas en el mismo formato tidy.
+
+<br>
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+Los gráficos construidos con `ggplot2` se pueden personalizar con las mismas capas que cualquier otro gráfico del tidyverse: `labs()`, `theme_minimal()`, `scale_color_manual()`, etc. Esta es una de las ventajas principales del ecosistema tidyverts frente a las funciones del paquete `forecast`, que producen gráficos del sistema base.
+</div>
+
+---
+
+## Modelos ARIMA {#sec:series-arima}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Modelos ARIMA                                                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los modelos ARIMA (de *AutoRegressive Integrated Moving Average*) son una familia de modelos para series temporales univariadas que combinan tres componentes: la parte autorregresiva (AR), la parte de integración (I) y la parte de medias móviles (MA). Se denotan ARIMA($p, d, q$), donde $p$ es el orden de la parte autorregresiva, $d$ el número de diferenciaciones necesarias para que la serie sea estacionaria, y $q$ el orden de la parte de medias móviles. Cuando la serie tiene una componente estacional, se extiende la notación a SARIMA($p, d, q$)($P, D, Q$)$_m$, donde $P$, $D$ y $Q$ son los órdenes estacionales y $m$ el período estacional.
+
+R ofrece dos formas de ajustar modelos ARIMA: la función base **`arima()`**, que forma parte del paquete `stats`, y las funciones **`auto.arima()`** del paquete `forecast` y **`ARIMA()`** del paquete `fable`, que seleccionan automáticamente los órdenes. En esta sección presentamos ambas, junto con los contrastes de raíz unitaria que permiten determinar el orden de diferenciación $d$, y las herramientas de diagnóstico que permiten verificar que el modelo ajustado es adecuado.
+
+
+### Estacionariedad y contrastes de raíz unitaria {#subsec:series-arima-estacionariedad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- Estacionariedad y contrastes de raíz unitaria         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una serie es **estacionaria** si sus propiedades estadísticas (media, varianza, autocovarianza) no cambian con el tiempo. La mayoría de los modelos ARIMA requieren que la serie sea estacionaria, o que se pueda transformar en estacionaria mediante diferenciación. Determinar el orden de diferenciación $d$ es, por lo tanto, el primer paso del modelado.
+
+Los contrastes de **raíz unitaria** permiten verificar si una serie es estacionaria. La hipótesis nula de estos contrastes es que la serie tiene una raíz unitaria, es decir, que no es estacionaria. Los dos contrastes más utilizados son el de **Dickey-Fuller aumentado** (ADF) y el de **Kwiatkowski-Phillips-Schmidt-Shin** (KPSS). Ambos tienen hipótesis nulas opuestas, y por eso suelen usarse juntos: cuando sus conclusiones coinciden, la evidencia es más sólida; cuando difieren, conviene examinar la serie con más cuidado.
+
+
+Para ilustrar ambos contrastes, simulamos una **caminata aleatoria con deriva**, que es el caso típico de una serie con raíz unitaria:
+
+```{r}
+## Caminata aleatoria con deriva
+set.seed(123)
+n <- 120
+serie_rw <- ts(cumsum(rnorm(n, mean = 0.5, sd = 2)),
+               start = c(2014, 1), frequency = 12)
+
+## Gráfico de la serie
+plot(serie_rw, main = "Caminata aleatoria con deriva",
+     xlab = "Tiempo", ylab = "Valor", lwd = 2, col = "darkblue")
+```
+
+La serie muestra una tendencia creciente, pero a diferencia de la serie simulada en la sección anterior, esa tendencia no es determinista: es el resultado del arrastre acumulado de los incrementos aleatorios. Por eso la serie tiene una raíz unitaria y no es estacionaria.
+
+#### Contraste de Dickey-Fuller aumentado {#subsubsec:series-arima-adf}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 4.1.1            -->
+<!-- Contraste de Dickey-Fuller aumentado -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El contraste de Dickey-Fuller aumentado está implementado en la función **`adf.test()`** del paquete `tseries`. La hipótesis nula es que la serie **tiene una raíz unitaria** (es decir, no es estacionaria); la hipótesis alternativa es que la serie **es estacionaria**. Un p-valor pequeño indica evidencia suficiente para rechazar la raíz unitaria y concluir que la serie es estacionaria.
+
+La instalación y carga del paquete se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("tseries")
+library(tseries)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(tseries)
+```
+
+El siguiente bloque aplica el contraste a la caminata aleatoria y a su primera diferencia:
+
+```{r}
+## Contraste sobre la serie original
+adf.test(serie_rw)
+
+## Contraste sobre la primera diferencia
+adf.test(diff(serie_rw))
+```
+
+El primer contraste devuelve un p-valor grande, lo que indica que no se puede rechazar la hipótesis de raíz unitaria: la serie original no es estacionaria. 
+El segundo devuelve un p-valor pequeño, lo que indica que la primera diferencia sí es estacionaria. Esto sugiere que $d = 1$ es el número de diferenciaciones necesarias.
+
+
+
+#### Contraste de KPSS {#subsubsec:series-arima-kpss}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 4.1.2            -->
+<!-- Contraste de KPSS             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El contraste de KPSS es complementario al de ADF, porque sus hipótesis son inversas. La hipótesis nula es que la serie **es estacionaria** (o estacionaria en tendencia, según el tipo de contraste); la hipótesis alternativa es que la serie **tiene una raíz unitaria**. Un p-valor pequeño indica evidencia suficiente para rechazar la estacionariedad.
+
+La función **`kpss.test()`** del paquete `tseries` implementa este contraste. Su sintaxis es:
+
+`kpss.test(x, null = c("Level", "Trend"), lshort = TRUE)`
+
+donde **`null`** especifica el tipo de hipótesis nula: `"Level"` para estacionariedad en nivel (la serie oscila alrededor de una media constante) y `"Trend"` para estacionariedad en tendencia (la serie oscila alrededor de una tendencia determinista).
+
+```{r}
+## Contraste KPSS sobre la serie original
+kpss.test(serie_rw)
+
+## Contraste KPSS sobre la primera diferencia
+kpss.test(diff(serie_rw))
+```
+
+El primer contraste devuelve un p-valor pequeño, lo que indica que se rechaza la estacionariedad: la serie original no es estacionaria. El segundo devuelve un p-valor grande, lo que indica que no se puede rechazar la estacionariedad de la primera diferencia. La conclusión coincide con la del contraste de ADF, lo que refuerza la decisión de tomar $d = 1$.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+Los contrastes de ADF y KPSS tienen hipótesis nulas opuestas. Cuando ambos coinciden en la conclusión, la evidencia sobre la estacionariedad es sólida. Cuando difieren, la interpretación es más delicada: puede deberse a que la serie tiene una raíz unitaria cercana a la unidad pero no exactamente igual a uno, o a que la serie es estacionaria alrededor de una tendencia determinista. En esos casos conviene examinar el gráfico de la serie, el de su función de autocorrelación, y probar con distintas especificaciones de la parte determinista (constante, tendencia, ninguna). Un caso particularmente sutil es el de las series con tendencia determinista fuerte, en las que el ADF puede rechazar la raíz unitaria aunque la serie no sea estacionaria en el sentido estricto. Por eso conviene contrastar siempre la conclusión de un único contraste con el otro contraste y con el análisis gráfico de la serie.
+</div>
+
+---
+
+### Ajuste con `arima()` {#subsec:series-arima-arima}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- Ajuste con arima()                                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función base **`arima()`** ajusta un modelo ARIMA a una serie temporal. Su sintaxis es:
+
+`arima(x, order = c(0, 0, 0), seasonal = list(order = c(0, 0, 0), period = NA), include.mean = TRUE, method = c("CSS-ML", "ML", "CSS"), ...)`
+
+donde:
+
+- **`x`** : la serie temporal.
+- **`order`** : un vector de tres elementos con los órdenes $(p, d, q)$ de la parte no estacional.
+- **`seasonal`** : una lista con los órdenes $(P, D, Q)$ de la parte estacional y el período de estacionalidad.
+- **`include.mean`** : si es `TRUE` (valor por defecto), el modelo incluye un término constante.
+- **`method`** : el método de estimación. `"CSS-ML"` (valor por defecto) combina mínimos cuadrados condicionales con máxima verosimilitud.
+
+El siguiente bloque ajusta un modelo ARIMA(1, 1, 1) a la serie simulada, con una componente estacional de orden $(1, 1, 1)$ y período 12:
+
+```{r}
+## Ajustar un modelo ARIMA
+modelo_arima <- arima(serie,
+                      order = c(1, 1, 1),
+                      seasonal = list(order = c(1, 1, 1), period = 12))
+
+## Resumen del modelo
+modelo_arima
+```
+
+La salida incluye los coeficientes estimados (`ar1`, `ma1`, `sar1`, `sma1`), sus errores estándar, el valor del logaritmo de la verosimilitud, el AIC y el BIC. Los coeficientes se interpretan en la escala de la serie diferenciada, y su significación se evalúa con el cociente entre el coeficiente y su error estándar.
+
+<br>
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+La función `arima()` no permite especificar la media y la tendencia de forma independiente, y no maneja bien las series con raíces unitarias cercanas a uno. Para esos casos, la función `auto.arima()` del paquete `forecast` ofrece un comportamiento más robusto y una búsqueda automática más amplia.
+</div>
+
+---
+
+### Selección automática con `auto.arima()` {#subsec:series-arima-auto}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.3                                         -->
+<!-- Selección automática con auto.arima()                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`forecast`** proporciona la función **`auto.arima()`**, que selecciona automáticamente los órdenes $(p, d, q)$ y $(P, D, Q)$ de un modelo ARIMA, utilizando un criterio de información (AICc por defecto) para comparar los modelos candidatos. Su sintaxis es:
+
+`auto.arima(y, d = NA, D = NA, max.p = 5, max.q = 5, max.P = 2, max.Q = 2, seasonal = TRUE, stepwise = TRUE, ...)`
+
+donde:
+
+- **`y`** : la serie temporal.
+- **`d`**, **`D`** : los órdenes de diferenciación no estacional y estacional. Si se omiten, la función los determina automáticamente.
+- **`max.p`**, **`max.q`**, **`max.P`**, **`max.Q`** : los órdenes máximos a considerar.
+- **`seasonal`** : si es `TRUE`, considera modelos con componente estacional.
+- **`stepwise`** : si es `TRUE` (valor por defecto), usa una búsqueda por pasos para reducir el cómputo; si es `FALSE`, evalúa todos los modelos candidatos.
+
+La instalación y carga del paquete se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("forecast")
+library(forecast)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(forecast)
+```
+
+```{r}
+## Ajustar un modelo ARIMA automáticamente
+modelo_auto <- auto.arima(serie, seasonal = TRUE)
+
+## Resumen del modelo
+modelo_auto
+```
+
+La función devuelve el mejor modelo según el criterio de información, junto con los coeficientes estimados, el AIC, el BIC y otras medidas. La función **`summary()`** proporciona además los residuos y los estadísticos de diagnóstico:
+
+```{r}
+## Resumen completo
+summary(modelo_auto)
+```
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La función `auto.arima()` utiliza por defecto el criterio AICc (AIC corregido para muestras pequeñas). Aunque en general funciona bien, en series con estacionalidad muy marcada o con raíces unitarias cercanas a uno puede seleccionar modelos que no son los más adecuados. Conviene revisar el modelo elegido a la luz del conocimiento del problema y de los diagnósticos posteriores. En particular, si el modelo seleccionado tiene un orden muy alto o coeficientes con errores estándar grandes, conviene considerar una especificación más simple.
+</div>
+
+---
+
+### Ajuste con `fable::ARIMA()` {#subsec:series-arima-fable}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.4                                         -->
+<!-- Ajuste con fable::ARIMA()                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El ecosistema tidyverts proporciona la función **`ARIMA()`** del paquete `fable`, que ajusta modelos ARIMA dentro de un flujo de trabajo basado en `tsibble`. Su sintaxis se basa en una fórmula y se usa dentro de la función `model()`:
+
+`model(.data, ARIMA(formula, ...))`
+
+donde **`formula`** es de la forma `variable ~ pdq(p, d, q) + PDQ(P, D, Q)`. Si se omiten los órdenes dentro de `pdq()` o `PDQ()`, la función los selecciona automáticamente, de forma análoga a `auto.arima()`.
+
+La instalación y carga del paquete se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("fable")
+library(fable)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(fable)
+```
+
+El siguiente bloque ajusta el mismo modelo sobre la serie, pero usando el flujo de trabajo de `fable`:
+
+```{r}
+## Convertir la serie a tsibble
+serie_tsibble <- as_tsibble(serie)
+
+## Ajustar el modelo con selección automática
+modelo_fable <- serie_tsibble |>
+  model(ARIMA(value))
+
+## Ver el modelo ajustado
+modelo_fable
+
+## Extraer los coeficientes
+tidy(modelo_fable)
+```
+
+La función **`tidy()`** del paquete `broom` devuelve los coeficientes del modelo en formato de tibble, con columnas para el término, la estimación, el error estándar y el estadístico. La función **`glance()`** devuelve un resumen de las medidas de bondad de ajuste:
+
+```{r}
+## Medidas de bondad de ajuste
+glance(modelo_fable)
+```
+
+<br>
+
+<div id="boxedtext">
+**📌 OBSERVACIÓN**  
+
+La función `fable::ARIMA()` y la función `forecast::auto.arima()` producen, en la mayoría de los casos, el mismo modelo, porque ambas implementan la misma lógica de selección. La diferencia principal está en el flujo de trabajo: `fable` se integra con el tidyverse y permite ajustar modelos a múltiples series simultáneamente con una sola llamada, mientras que `auto.arima()` procesa las series una por una.
+</div>
+
+--
+
+### Diagnóstico del modelo {#subsec:series-arima-diagnostico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.5                                         -->
+<!-- Diagnóstico del modelo                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una vez ajustado un modelo ARIMA, es fundamental verificar que los residuos se comporten como ruido blanco: sin autocorrelación, con media cero y varianza constante. La función **`checkresiduals()`** del paquete `forecast` proporciona un diagnóstico completo, con los gráficos de los residuos, la ACF y el contraste de Ljung-Box:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Diagnóstico de los residuos
+checkresiduals(modelo_auto)
+```
+
+El contraste de **Ljung-Box** contrasta la hipótesis nula de que los residuos no están autocorrelacionados. Un p-valor grande indica que no hay evidencia suficiente para rechazar la hipótesis de que los residuos son ruido blanco, lo cual es lo deseable. Un p-valor pequeño indica que el modelo no ha capturado toda la estructura de la serie, y conviene ajustar un modelo más complejo.
+
+Los residuos también se pueden examinar con las funciones `acf()` y `pacf()` aplicadas al vector de residuos del modelo, o con el gráfico de los residuos a lo largo del tiempo:
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+## Gráficos de los residuos
+plot(modelo_auto$residuals, main = "Residuos del modelo",
+     ylab = "Residuo", lwd = 2, col = "darkblue")
+abline(h = 0, col = "darkred", lty = 2)
+```
+
+El gráfico de los residuos permite verificar visualmente que su media es aproximadamente cero, que su varianza es constante y que no hay patrones sistemáticos que el modelo no haya capturado.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+Los modelos ARIMA suponen que la serie es estacionaria después de aplicar las diferenciaciones necesarias. Si la serie tiene una tendencia muy fuerte o un patrón estacional que cambia con el tiempo, la diferenciación puede no ser suficiente, y conviene considerar transformaciones adicionales, como la logarítmica o la diferenciación estacional. La función `auto.arima()` incluye algunas de estas decisiones por defecto, pero conviene revisar el modelo resultante y verificar que los supuestos se cumplen.
+
+Otra limitación importante es que los modelos ARIMA capturan la estructura lineal de la serie. Si la serie tiene patrones no lineales, ciclos con amplitud variable, o cambios de régimen, los modelos ARIMA pueden no ser adecuados. En esos casos conviene considerar modelos más generales, como los modelos con cambio de régimen, las redes neuronales recurrentes, o los modelos de espacio de estados.
+</div>
+
+---
+
+## Suavizado exponencial {#sec:series-suavizado}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Suavizado exponencial                                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El **suavizado exponencial** es una familia de métodos de pronóstico que asignan pesos decrecientes exponencialmente a las observaciones pasadas, dando más importancia a las observaciones recientes. Son métodos simples, robustos y muy utilizados en la práctica, especialmente cuando la serie no tiene una estructura compleja o cuando el horizonte de pronóstico es corto.
+
+La familia incluye tres métodos principales:
+
+- **Suavizado exponencial simple (SES)** : para series sin tendencia ni estacionalidad.
+- **Método de Holt** : para series con tendencia pero sin estacionalidad.
+- **Método de Holt-Winters** : para series con tendencia y estacionalidad.
+
+La diferencia entre estos métodos radica en el número de componentes que modelan. El SES modela únicamente el **nivel** de la serie; el método de Holt añade una ecuación para la **tendencia**; y el método de Holt-Winters añade además una ecuación para la **estacionalidad**. Cada componente tiene su propio parámetro de suavizado, que controla la velocidad con la que se actualiza la estimación de ese componente a medida que llegan nuevas observaciones.
+
+
+### Suavizado exponencial simple {#subsec:series-suavizado-ses}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.1                                         -->
+<!-- Suavizado exponencial simple                          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El suavizado exponencial simple estima el nivel de la serie en cada momento como un promedio ponderado de las observaciones pasadas, con pesos que decaen exponencialmente. El modelo se escribe como:
+
+$$
+\hat{y}_{t+1|t} = \alpha y_t + \alpha(1-\alpha) y_{t-1} + \alpha(1-\alpha)^2 y_{t-2} + \cdots
+$$
+
+donde $\alpha$ es el **parámetro de suavizado**, un valor entre 0 y 1 que controla la velocidad de adaptación del nivel. Cuanto mayor es $\alpha$, más peso se da a las observaciones recientes; cuanto menor es, más estable es el pronóstico. En la práctica, $\alpha$ se estima a partir de los datos por máxima verosimilitud.
+
+Se implementa con la función **`ses()`** del paquete `forecast`. Su sintaxis es:
+
+`ses(y, alpha = NULL, h = 10, level = c(80, 95), ...)`
+
+donde:
+
+- **`y`** : la serie temporal.
+- **`alpha`** : el parámetro de suavizado, entre 0 y 1. Si se omite, R lo estima por máxima verosimilitud.
+- **`h`** : el número de períodos a pronosticar.
+- **`level`** : un vector con los niveles de confianza de los intervalos. Por defecto se calculan intervalos al 80% y al 95%.
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Serie sin tendencia ni estacionalidad
+set.seed(123)
+serie_ses <- ts(rnorm(60, mean = 50, sd = 5), start = c(2019, 1), frequency = 12)
+
+## Suavizado exponencial simple
+modelo_ses <- ses(serie_ses, h = 12)
+
+## Gráfico del pronóstico
+plot(modelo_ses, main = "Suavizado exponencial simple",
+     xlab = "Tiempo", ylab = "Valor", lwd = 2)
+```
+
+El gráfico muestra la serie original, el pronóstico puntual y los intervalos de confianza. La línea central es el pronóstico, que en el caso del SES es constante para todos los horizontes, porque el método no captura tendencia ni estacionalidad.
+
+Para examinar los parámetros estimados y la calidad del ajuste, se puede usar la función `summary()`:
+
+```{r}
+## Resumen del modelo
+summary(modelo_ses)
+```
+
+La salida muestra el valor estimado de $\alpha$, el error estándar de los residuos y varios criterios de información. Un valor de $\alpha$ cercano a 1 indica que el modelo da mucho peso a la observación más reciente, mientras que un valor cercano a 0 indica que el nivel es muy estable y todas las observaciones pasadas contribuyen de forma similar.
+
+---
+
+### Método de Holt {#subsec:series-suavizado-holt}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.2                                         -->
+<!-- Método de Holt                                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+El método de Holt extiende el SES agregando una ecuación para la tendencia, lo que permite pronosticar series con tendencia lineal. El modelo tiene dos parámetros de suavizado: $\alpha$ para el nivel y $\beta$ para la tendencia. Las ecuaciones de actualización son:
+
+$$
+  \ell_t = \alpha y_t + (1-\alpha)(\ell_{t-1} + b_{t-1})
+$$
+$$
+  b_t = \beta(\ell_t - \ell_{t-1}) + (1-\beta)b_{t-1}
+$$
+
+donde $\ell_t$ es el nivel estimado en el momento $t$ y $b_t$ es la tendencia estimada. El pronóstico a $h$ pasos es $\hat{y}_{t+h|t} = \ell_t + h \cdot b_t$, es decir, una recta con pendiente $b_t$.
+
+Se implementa con la función **`holt()`** del paquete `forecast`. Su sintaxis es:
+
+`holt(y, alpha = NULL, beta = NULL, h = 10, damped = FALSE, level = c(80, 95), ...)`
+
+donde:
+
+- **`alpha`** : el parámetro de suavizado del nivel.
+- **`beta`** : el parámetro de suavizado de la tendencia.
+- **`damped`** : si es `TRUE`, la tendencia se amortigua a lo largo del horizonte de pronóstico, lo que produce pronósticos que se aplanan en lugar de crecer indefinidamente.
+- **`level`** : los niveles de confianza de los intervalos.
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Serie con tendencia
+serie_holt <- ts(50 + 0.5 * (1:60) + rnorm(60, sd = 3),
+                 start = c(2019, 1), frequency = 12)
+
+## Método de Holt
+modelo_holt <- holt(serie_holt, h = 12)
+
+## Gráfico
+plot(modelo_holt, main = "Método de Holt",
+     xlab = "Tiempo", ylab = "Valor", lwd = 2)
+```
+
+El gráfico muestra que el pronóstico sigue una línea recta con pendiente positiva, capturando la tendencia creciente de la serie. La amplitud de los intervalos de confianza crece con el horizonte, reflejando la incertidumbre acumulada.
+
+El parámetro $\beta$ controla la velocidad de adaptación de la tendencia. Si $\beta$ es cercano a 0, la tendencia es muy estable y cambia lentamente; si es cercano a 1, la tendencia reacciona rápidamente a los cambios recientes. Cuando $\beta = 0$, el método se reduce al SES con un nivel constante.
+
+---
+
+### Método de Holt-Winters {#subsec:series-suavizado-hw}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.3                                         -->
+<!-- Método de Holt-Winters                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El método de Holt-Winters extiende el método de Holt agregando una ecuación para la estacionalidad, lo que permite pronosticar series con tendencia y estacionalidad. El modelo tiene tres parámetros de suavizado: $\alpha$ para el nivel, $\beta$ para la tendencia y $\gamma$ para la estacionalidad. Existen dos variantes:
+
+- **Estacionalidad aditiva**: la amplitud de la estacionalidad es constante a lo largo del tiempo. Se usa cuando las fluctuaciones estacionales no dependen del nivel de la serie.
+- **Estacionalidad multiplicativa**: la amplitud de la estacionalidad es proporcional al nivel de la serie. Se usa cuando las fluctuaciones estacionales crecen o decrecen con el nivel.
+
+Se implementa con la función **`hw()`** del paquete `forecast`, o con la función base **`HoltWinters()`**. La sintaxis de `hw()` es:
+
+`hw(y, seasonal = c("additive", "multiplicative"), h = 2 * frequency(y), level = c(80, 95), ...)`
+
+donde:
+
+- **`seasonal`** : el tipo de estacionalidad. `"additive"` para estacionalidad de amplitud constante, `"multiplicative"` para estacionalidad de amplitud proporcional al nivel.
+- **`h`** : el número de períodos a pronosticar. Por defecto, dos ciclos estacionales completos.
+- **`level`** : los niveles de confianza de los intervalos.
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Serie con tendencia y estacionalidad
+serie_hw <- ts(50 + 0.5 * (1:120) + 5 * sin(2 * pi * (1:120) / 12) +
+                 rnorm(120, sd = 2),
+               start = c(2014, 1), frequency = 12)
+
+## Método de Holt-Winters
+modelo_hw <- hw(serie_hw, seasonal = "additive", h = 24)
+
+## Gráfico
+plot(modelo_hw, main = "Método de Holt-Winters",
+     xlab = "Tiempo", ylab = "Valor", lwd = 2)
+```
+
+El gráfico muestra el pronóstico para los próximos 24 meses, con los intervalos de confianza. La línea del pronóstico reproduce tanto la tendencia creciente como el patrón estacional de la serie.
+
+La elección entre estacionalidad aditiva y multiplicativa depende de la naturaleza de la serie. Si la amplitud de las fluctuaciones estacionales se mantiene constante a lo largo del tiempo, la variante aditiva es adecuada. Si la amplitud crece con el nivel de la serie, la variante multiplicativa es más apropiada. En la práctica, la variante multiplicativa suele ser la más utilizada en series económicas y comerciales, donde los picos estacionales son proporcionalmente mayores cuando el nivel de la serie es más alto.
+
+---
+
+### Modelos ETS {#subsec:series-suavizado-ets}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.4                                         -->
+<!-- Modelos ETS                                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los modelos **ETS** (de *Error, Trend, Seasonality*) son una familia de modelos de suavizado exponencial que se distinguen por tres componentes: el tipo de error (`A` para aditivo, `M` para multiplicativo), el tipo de tendencia (`N` para ninguna, `A` para aditiva, `M` para multiplicativa) y el tipo de estacionalidad (`N` para ninguna, `A` para aditiva, `M` para multiplicativa). La combinación de estos tres componentes da lugar a 30 modelos posibles, que cubren desde el SES hasta el Holt-Winters multiplicativo.
+
+La siguiente tabla resume las combinaciones más habituales y su equivalencia con los métodos clásicos:
+
+```{r, echo=FALSE}
+tabla_ets <- data.frame(
+  Modelo = c("ETS(A,N,N)", "ETS(A,A,N)", "ETS(A,A,A)", "ETS(M,A,M)"),
+  Error = c("Aditivo", "Aditivo", "Aditivo", "Multiplicativo"),
+  Tendencia = c("Ninguna", "Aditiva", "Aditiva", "Aditiva"),
+  Estacionalidad = c("Ninguna", "Ninguna", "Aditiva", "Multiplicativa"),
+  Equivalencia = c("SES", "Holt", "Holt-Winters aditivo", "Holt-Winters multiplicativo"),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla_ets,
+  col.names = c("Modelo", "Error", "Tendencia", "Estacionalidad", "Equivalencia"),
+  align = "l",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "5.3em" else "8em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "5.3em" else "8em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "5.3em" else "8em") |>
+  kableExtra::column_spec(4, width = if (knitr::is_latex_output()) "6.7em" else "10em") |>
+  kableExtra::column_spec(5, width = if (knitr::is_latex_output()) "9.3em" else "14em")
+```
+
+La función **`ets()`** del paquete `forecast` ajusta automáticamente el modelo ETS más adecuado para una serie, seleccionándolo por criterio de información. Su sintaxis es:
+
+`ets(y, model = "ZZZ", damped = NULL, ...)`
+
+donde **`model`** especifica el tipo de modelo. El valor por defecto, `"ZZZ"`, indica que R debe seleccionar automáticamente el tipo de error, de tendencia y de estacionalidad. También se pueden especificar combinaciones concretas, como `"AAN"` (error aditivo, tendencia aditiva, sin estacionalidad) o `"MAM"` (error multiplicativo, tendencia aditiva, estacionalidad multiplicativa).
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Modelo ETS automático
+modelo_ets <- ets(serie_hw)
+
+## Resumen del modelo
+summary(modelo_ets)
+
+## Gráfico del pronóstico
+plot(forecast(modelo_ets, h = 24), main = "Pronóstico con modelo ETS",
+     xlab = "Tiempo", ylab = "Valor", lwd = 2)
+```
+
+La función `summary()` muestra el tipo de modelo seleccionado, los parámetros de suavizado estimados, el AIC, el BIC y otras medidas. La función `forecast()` calcula el pronóstico a partir del modelo ajustado.
+
+El proceso de selección automática que realiza `ets()` explora un conjunto de modelos candidatos y elige el que minimiza el criterio de información de Akaike corregido (AICc). Este proceso tiene en cuenta las restricciones de estabilidad de los parámetros y las condiciones de admisibilidad de los modelos, lo que garantiza que el modelo seleccionado sea estadísticamente válido.
+
+---
+
+### Modelos ETS con `fable` {#subsec:series-suavizado-fable}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.5                                         -->
+<!-- Modelos ETS con fable                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`fable`** proporciona una implementación alternativa de los modelos ETS que se integra con el ecosistema tidyverse y con la estructura de datos `tsibble`. Su enfoque es más moderno y coherente con el resto de las herramientas que hemos estudiado en capítulos anteriores, y permite combinar varios modelos en un mismo flujo de trabajo.
+
+La filosofía de `fable` se apoya en tres paquetes complementarios:
+
+- **`tsibble`** : una estructura de datos para series temporales que extiende el `tibble` con un índice temporal y una clave que identifica cada serie.
+- **`fable`** : un paquete de modelos de pronóstico, entre ellos `ETS()` y `ARIMA()`.
+- **`feasts`** : un paquete de herramientas de análisis exploratorio para series temporales.
+
+La instalación de los tres paquetes se realiza desde CRAN:
+
+```{r, eval=FALSE}
+install.packages(c("tsibble", "fable", "feasts"))
+library(tsibble)
+library(fable)
+library(feasts)
+```
+
+```{r}
+library(tsibble)
+library(fable)
+library(feasts)
+```
+
+
+#### Especificación de un modelo ETS con `fable` {#subsubsec:series-suavizado-fable-spec}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 5.5.1             -->
+<!-- Especificación de un modelo ETS con fable -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función **`ETS()`** de `fable` especifica un modelo ETS mediante una fórmula compacta. Su sintaxis es:
+
+`ETS(formula, opt_crit = c("lik", "amse", "mse", "sigma", "mae"), nmse = 3, bounds = c("both", "usual", "admissible"), ic = c("aicc", "aic", "bic"), restrict = TRUE, ...)`
+
+donde:
+
+- **`formula`** : una fórmula de la forma `y ~ error("A") + trend("A") + season("A")`, que especifica los componentes del modelo. Si se omite alguno de los componentes, `fable` lo selecciona automáticamente. Por ejemplo, `ETS(y ~ trend("A"))` especifica un modelo con tendencia aditiva y selecciona automáticamente el error y la estacionalidad.
+- **`ic`** : el criterio de información utilizado para la selección automática. Los valores posibles son `"aicc"` (por defecto), `"aic"` y `"bic"`.
+- **`restrict`** : si es `TRUE` (valor por defecto), restringe la búsqueda a modelos con parámetros en el espacio de estabilidad.
+
+Los valores posibles de cada componente son:
+
+- **`error()`** : `"A"` (aditivo) o `"M"` (multiplicativo).
+- **`trend()`** : `"N"` (ninguna), `"A"` (aditiva), `"M"` (multiplicativa) o `"Ad"` (aditiva amortiguada).
+- **`season()`** : `"N"` (ninguna), `"A"` (aditiva) o `"M"` (multiplicativa).
+
+El siguiente bloque muestra cómo especificar un modelo ETS completo y un modelo con selección automática:
+
+```{r}
+## Convertir la serie a tsibble
+serie_tsibble <- as_tsibble(serie_hw)
+
+## Especificar un modelo ETS con componentes concretos
+modelo_ets_fable <- serie_tsibble |>
+  model(ets = ETS(value ~ error("A") + trend("A") + season("A")))
+
+## Especificar un modelo ETS con selección automática
+modelo_ets_auto <- serie_tsibble |>
+  model(ets = ETS(value))
+
+## Ver el modelo especificado
+modelo_ets_fable
+```
+
+La función `model()` estima los modelos especificados sobre el conjunto de datos y devuelve un objeto de clase `mable` (model table), que contiene una fila por serie y una columna por modelo. La función `report()` muestra un resumen detallado del modelo ajustado:
+
+```{r}
+## Informe del modelo
+modelo_ets_fable |> 
+  report()
+```
+
+<br>
+
+#### Pronóstico con `fable` {#subsubsec:series-suavizado-fable-fc}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 5.5.2             -->
+<!-- Pronóstico con fable           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+El pronóstico se realiza con la función **`forecast()`** de `fable`, que produce un objeto de clase `fable` (forecast table). Su sintaxis es:
+
+`forecast(object, new_data, specials = NULL, simulate = FALSE, bootstrap = FALSE, times = 5000, ...)`
+
+donde:
+
+- **`object`** : el modelo ajustado (un objeto `mable`).
+- **`new_data`** : un `tsibble` con los puntos temporales para los que se quiere pronosticar. Si se omite, se pronostica sobre el horizonte especificado en `h`.
+- **`h`** : el horizonte de pronóstico, que se especifica dentro de `new_data` o mediante la función `new_data()`.
+
+El siguiente bloque genera un pronóstico a 24 períodos y lo representa gráficamente:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Pronóstico a 24 períodos
+pronostico_fable <- modelo_ets_fable |>
+  forecast(h = 24)
+
+## Gráfico del pronóstico
+pronostico_fable |>
+  autoplot(serie_tsibble) +
+  labs(title = "Pronóstico con modelo ETS (fable)",
+       x = "Tiempo", y = "Valor") +
+  theme_minimal()
+```
+
+El gráfico producido por `autoplot()` es un objeto `ggplot2`, lo que permite personalizarlo con las funciones de la gramática de gráficos que estudiamos en el capítulo de visualización. La línea central es el pronóstico puntual (la media de la distribución predictiva) y las bandas sombreadas son los intervalos de confianza.
+
+
+#### Comparación de modelos con `fable` {#subsubsec:series-suavizado-fable-comp}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubección 5.5.3             -->
+<!-- Comparación de modelos con fable -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una de las ventajas de `fable` es la facilidad con la que se pueden ajustar y comparar varios modelos en un mismo flujo de trabajo. El siguiente bloque ajusta un modelo ETS automático, un modelo ETS con componentes específicos y un modelo de suavizado exponencial simple, y compara sus criterios de información:
+
+```{r}
+## Ajustar varios modelos
+modelos_comparados <- serie_tsibble |>
+  model(
+    ets_auto = ETS(value),
+    ets_add = ETS(value ~ error("A") + trend("A") + season("A")),
+    ets_mult = ETS(value ~ error("M") + trend("A") + season("M"))
+  )
+
+## Comparar criterios de información
+modelos_comparados |> glance()
+```
+
+La función `glance()` devuelve un tibble con una fila por modelo y columnas que incluyen el AIC, el AICc, el BIC y la varianza residual. La comparación de estos criterios permite seleccionar el modelo que mejor se ajusta a los datos, teniendo en cuenta tanto la bondad del ajuste como la complejidad del modelo.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+Los modelos de suavizado exponencial y los modelos ARIMA son complementarios, y en la práctica suele convenir ajustar varios y comparar sus resultados. Los métodos de suavizado son más simples y más robustos cuando la serie no tiene una estructura compleja, mientras que los ARIMA son más flexibles y capturan mejor las dependencias temporales. La función `forecast()` del paquete `forecast` acepta indistintamente modelos ARIMA, ETS y otros, lo que facilita la comparación. La elección del modelo debe basarse en la capacidad predictiva evaluada por validación cruzada, y no solo en el ajuste a los datos de entrenamiento.
+
+En `fable`, la comparación se realiza de forma natural mediante el flujo de trabajo con `model()` y `glance()`, que devuelve los criterios de información de todos los modelos en una misma tabla. Esta integración con el tidyverse simplifica la selección de modelos y permite encadenar el análisis con las herramientas de visualización y manipulación de datos que ya conocemos.
+</div>
+
+---
+
+## Modelos de volatilidad {#sec:series-garch}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Modelos de volatilidad                                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En muchas series financieras, la varianza condicional no es constante: los períodos de alta volatilidad tienden a agruparse, seguidos de períodos de baja volatilidad. Este fenómeno, conocido como **agrupamiento de volatilidad** o *volatility clustering*, no puede capturarse con modelos ARIMA, que asumen varianza constante. Para modelar esta dinámica se utilizan los modelos **GARCH** (de *Generalized AutoRegressive Conditional Heteroskedasticity*), que modelan la varianza condicional como función de las innovaciones pasadas y de las varianzas condicionales pasadas.
+
+La idea central de un modelo GARCH es que la varianza de la serie en el momento $t$, condicional a la información disponible hasta $t-1$, no es constante, sino que depende de las innovaciones pasadas (los *shocks*) y de las varianzas condicionales pasadas. Un modelo GARCH($p$, $q$) se escribe como:
+
+$$
+  \sigma_t^2 = \omega + \sum_{i=1}^{q} \alpha_i \varepsilon_{t-i}^2 + \sum_{j=1}^{p} \beta_j \sigma_{t-j}^2
+$$
+
+donde $\sigma_t^2$ es la varianza condicional en el momento $t$, $\varepsilon_{t-i}$ son las innovaciones pasadas, $\omega$ es una constante positiva, $\alpha_i$ son los coeficientes de los shocks pasados, y $\beta_j$ son los coeficientes de las varianzas pasadas. Para que el proceso sea estacionario en varianza, se requiere que $\sum \alpha_i + \sum \beta_j < 1$.
+
+El paquete **`rugarch`** proporciona las herramientas más completas para el ajuste de modelos GARCH y sus variantes. Su instalación y carga se realizan como es habitual:
+
+```{r, eval=FALSE}
+install.packages("rugarch")
+library(rugarch)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(rugarch)
+```
+
+
+### Especificación de un modelo GARCH {#subsec:series-garch-spec}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.1                                         -->
+<!-- Especificación de un modelo GARCH                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El ajuste de un modelo GARCH en `rugarch` se realiza en tres pasos: especificación, ajuste y diagnóstico. La especificación se realiza con la función **`ugarchspec()`**, cuya sintaxis es:
+
+`ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0), include.mean = TRUE), distribution.model = "norm", ...)`
+
+donde:
+
+- **`variance.model`** : una lista con la especificación del modelo de varianza. Los elementos más importantes son:
+    - **`model`** : el tipo de modelo de varianza. Los valores más habituales son `"sGARCH"` (GARCH estándar), `"eGARCH"` (GARCH exponencial, que captura asimetrías), `"gjrGARCH"` (GJR-GARCH, que modela el efecto de apalancamiento), `"iGARCH"` (GARCH integrado, para volatilidad persistente) y `"apARCH"` (modelo de potencia asimétrica).
+    - **`garchOrder`** : un vector con los órdenes $(p, q)$ del modelo GARCH. El orden $(1, 1)$ es el más utilizado en la práctica, porque suele capturar bien el agrupamiento de volatilidad sin sobreparametrizar.
+- **`mean.model`** : una lista con la especificación del modelo de la media. Sus elementos más importantes son:
+    - **`armaOrder`** : un vector con los órdenes $(p, q)$ del modelo ARMA para la media. Para muchos rendimientos financieros, un modelo con media constante (`armaOrder = c(0, 0)`) es suficiente, aunque en algunos casos conviene incluir términos autorregresivos.
+    - **`include.mean`** : si es `TRUE` (valor por defecto), el modelo incluye una constante en la media.
+- **`distribution.model`** : la distribución de las innovaciones. Los valores habituales son `"norm"` (normal), `"std"` (t de Student) y `"ged"` (error generalizado). La elección de la distribución afecta a la forma en que se modelan los valores extremos: la normal subestima la frecuencia de las colas pesadas, mientras que la t de Student y la GED las capturan mejor.
+
+La siguiente tabla resume las variantes de GARCH más utilizadas y su propósito:
+
+```{r, echo=FALSE}
+tabla_garch <- data.frame(
+  Modelo = c("sGARCH", "eGARCH", "gjrGARCH", "iGARCH", "apARCH"),
+  Descripción = c(
+    "GARCH estándar, simétrico",
+    "GARCH exponencial, captura asimetrías",
+    "GJR-GARCH, modela el efecto de apalancamiento",
+    "GARCH integrado, volatilidad persistente",
+    "Modelo de potencia asimétrica"
+  ),
+  Uso = c(
+    "Uso general, sin asimetrías",
+    "Cuando las malas noticias aumentan más la volatilidad que las buenas",
+    "Cuando el impacto de los shocks negativos es mayor que el de los positivos",
+    "Cuando la volatilidad converge lentamente al equilibrio",
+    "Cuando se quiere modelar la potencia de los shocks"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla_garch,
+  col.names = c("Modelo", "Descripción", "Uso"),
+  align = "l",
+  escape = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "5.4em" else "9em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "12.1em" else "20em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "16.9em" else "28em")
+```
+
+El siguiente bloque especifica un modelo GARCH(1,1) con media constante y errores con distribución t de Student:
+
+```{r}
+## Especificación del modelo
+spec <- ugarchspec(
+  variance.model = list(model = "sGARCH", garchOrder = c(1, 1)),
+  mean.model = list(armaOrder = c(0, 0), include.mean = TRUE),
+  distribution.model = "std"
+)
+spec
+```
+
+La salida de `ugarchspec()` muestra la especificación completa del modelo. El objeto devuelto es una lista con todos los elementos de la especificación, que se pasa como primer argumento a la función de ajuste.
+
+---
+
+### Ajuste del modelo {#subsec:series-garch-fit}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.2                                         -->
+<!-- Ajuste del modelo                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El ajuste se realiza con la función **`ugarchfit()`**, cuya sintaxis es:
+
+`ugarchfit(spec, data, solver = "solnp", out.sample = 0, ...)`
+
+donde:
+
+- **`spec`** : la especificación del modelo, creada con `ugarchspec()`.
+- **`data`** : la serie temporal de rendimientos.
+- **`solver`** : el algoritmo de optimización. El valor por defecto es `"solnp"`, adecuado para la mayoría de los casos. Otros valores posibles son `"nlminb"` y `"gosolnp"`.
+- **`out.sample`** : el número de observaciones finales que se reservan para validación, no se usan en el ajuste.
+
+El siguiente bloque genera una serie de rendimientos simulada con volatilidad variable y ajusta el modelo:
+
+```{r}
+## Serie de rendimientos simulada con volatilidad variable
+set.seed(123)
+n <- 500
+sigma <- numeric(n)
+rendimientos <- numeric(n)
+sigma[1] <- 1
+rendimientos[1] <- rnorm(1, sd = sigma[1])
+for (i in 2:n) {
+  sigma[i] <- sqrt(0.1 + 0.1 * rendimientos[i-1]^2 + 0.8 * sigma[i-1]^2)
+  rendimientos[i] <- rnorm(1, sd = sigma[i])
+}
+
+## Ajustar el modelo
+fit <- ugarchfit(spec, data = rendimientos)
+fit
+```
+
+La salida del ajuste incluye los coeficientes estimados del modelo de la media y del modelo de la varianza, sus errores estándar, el valor del logaritmo de la verosimilitud y varios criterios de información. Los coeficientes del modelo GARCH son:
+
+- **`omega`** : la constante de la varianza, que representa la varianza de largo plazo ponderada por la persistencia del proceso.
+- **`alpha1`** : el coeficiente de las innovaciones al cuadrado, que mide la reacción de la volatilidad a los *shocks* recientes.
+- **`beta1`** : el coeficiente de la varianza condicional retardada, que mide la persistencia de la volatilidad.
+
+La suma `alpha1 + beta1` se conoce como **persistencia** del proceso GARCH. Cuanto más cercana a 1, más tiempo tarda la volatilidad en volver a su nivel de largo plazo después de un shock. Si la suma es igual a 1, el proceso es integrado en varianza (IGARCH) y la volatilidad tiene memoria infinita.
+
+---
+
+### Diagnóstico {#subsec:series-garch-diagnostico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.3                                         -->
+<!-- Diagnóstico                                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una vez ajustado el modelo, conviene verificar que captura adecuadamente la dinámica de la volatilidad y que no quedan patrones sistemáticos en los residuos. `rugarch` proporciona varias funciones para el diagnóstico:
+
+- **`infocriteria()`** : devuelve los criterios de información (AIC, BIC, SIC, HQIC), útiles para comparar modelos alternativos.
+- **`signbias()`** : contrasta si los residuos presentan asimetría en la respuesta a los shocks positivos y negativos (efecto de apalancamiento).
+- **`newsimpact()`** : calcula la curva de impacto de las noticias, que muestra cómo un shock de un signo y magnitud dados afecta a la volatilidad condicional del siguiente período.
+
+```{r}
+## Criterios de información
+infocriteria(fit)
+
+## Sesgo de signo
+signbias(fit)
+
+## Curva de impacto de las noticias
+ni <- newsimpact(fit)
+head(ni$zx)
+```
+
+La curva de impacto de las noticias es especialmente útil en modelos asimétricos como el GJR-GARCH o el EGARCH: si la curva tiene forma de V asimétrica, con mayor pendiente en el lado de los shocks negativos, el modelo está capturando el efecto de apalancamiento. En un modelo sGARCH simétrico, la curva es una parábola perfectamente simétrica.
+
+Además de las funciones de `rugarch`, conviene examinar los residuos estandarizados y comprobar que no presentan autocorrelación ni heterocedasticidad condicional remanente. El paquete `forecast` proporciona la función `checkresiduals()`, aunque está diseñada principalmente para modelos ARIMA. Para modelos GARCH, una práctica habitual es aplicar la prueba de Ljung-Box a los residuos estandarizados al cuadrado:
+
+```{r}
+## Residuos estandarizados
+residuos_std <- residuals(fit, standardize = TRUE)
+
+## Prueba de Ljung-Box sobre los residuos al cuadrado
+Box.test(residuos_std^2, lag = 20, type = "Ljung-Box")
+```
+
+Si el p-valor es grande, no hay evidencia suficiente de heterocedasticidad condicional remanente, lo cual sugiere que el modelo GARCH ha capturado adecuadamente la dinámica de la volatilidad.
+
+---
+
+### Pronóstico de volatilidad {#subsec:series-garch-pronostico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.4                                         -->
+<!-- Pronóstico de volatilidad                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El pronóstico de la volatilidad condicional se realiza con la función **`ugarchforecast()`**, que calcula los valores futuros de la media y de la varianza condicional a partir del modelo ajustado. Su sintaxis es:
+
+`ugarchforecast(fitORspec, data = NULL, n.ahead = 10, n.roll = 0, ...)`
+
+donde:
+
+- **`fitORspec`** : el modelo ajustado (objeto `uGARCHfit`) o la especificación del modelo (objeto `uGARCHspec`).
+- **`data`** : la serie de datos, cuando se pasa una especificación en lugar de un ajuste. Si se pasa un ajuste, este argumento se omite.
+- **`n.ahead`** : el número de períodos a pronosticar.
+- **`n.roll`** : el número de períodos hacia atrás sobre los que se realiza el pronóstico rolling. Por defecto es 0.
+
+```{r}
+## Pronóstico de la volatilidad a 50 períodos
+pronostico <- ugarchforecast(fit, n.ahead = 50)
+
+## Extraer la volatilidad pronosticada
+sigma_pronosticada <- sigma(pronostico)
+
+## Ver los primeros y últimos valores
+head(sigma_pronosticada, 10)
+tail(sigma_pronosticada, 10)
+```
+
+El objeto devuelto por `ugarchforecast()` contiene las series de la media y de la varianza condicional pronosticadas. La función `sigma()` extrae la desviación estándar condicional, es decir, la volatilidad pronosticada.
+
+Un aspecto fundamental del pronóstico de volatilidad en un modelo GARCH estacionario es que la volatilidad pronosticada **converge hacia la volatilidad incondicional de largo plazo** a medida que el horizonte crece. Este comportamiento es una consecuencia directa de la estructura del modelo: cada paso hacia adelante aplica la ecuación de recurrencia del GARCH, y los efectos de las innovaciones y de la volatilidad inicial se van atenuando. El valor límite hacia el que converge la volatilidad pronosticada es:
+
+$$
+  \sigma_{\text{LP}} = \sqrt{\frac{\omega}{1 - \alpha_1 - \beta_1}}
+$$
+
+donde $\omega$, $\alpha_1$ y $\beta_1$ son los coeficientes estimados del modelo. Esta fórmula se obtiene igualando $\sigma_t^2$ a su valor esperado incondicional y despejando: en el largo plazo, $\mathbb{E}[\sigma_t^2] = \omega + \alpha_1 \mathbb{E}[\varepsilon_t^2] + \beta_1 \mathbb{E}[\sigma_t^2]$, y como $\mathbb{E}[\varepsilon_t^2] = \mathbb{E}[\sigma_t^2]$, se llega a $\mathbb{E}[\sigma_t^2] = \omega / (1 - \alpha_1 - \beta_1)$.
+
+La siguiente tabla muestra los coeficientes estimados del modelo y la volatilidad de largo plazo correspondiente:
+
+```{r, echo=FALSE}
+coef_garch <- coef(fit)
+omega_est <- coef_garch["omega"]
+alpha_est <- coef_garch["alpha1"]
+beta_est  <- coef_garch["beta1"]
+persistencia <- alpha_est + beta_est
+vol_lp <- sqrt(omega_est / (1 - persistencia))
+
+tabla_pron <- data.frame(
+  Parametro = c("omega", "alpha1", "beta1", "Persistencia",
+                "Volatilidad de largo plazo"),
+  Valor = c(round(omega_est, 4), round(alpha_est, 4), round(beta_est, 4),
+            round(persistencia, 4), round(vol_lp, 4)),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla_pron,
+  col.names = c("Parámetro", "Valor estimado"),
+  align = c("l", "c"),
+  row.names = FALSE
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = "18em") |>
+  kableExtra::column_spec(2, width = "12em")
+```
+
+El gráfico siguiente muestra la convergencia de la volatilidad pronosticada hacia su valor de largo plazo. La línea horizontal punteada marca la volatilidad incondicional del modelo, y la curva azul es la trayectoria del pronóstico a lo largo de los 50 períodos:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Gráfico de convergencia
+plot(sigma_pronosticada, type = "l", col = "darkblue", lwd = 2,
+     xlab = "Horizonte de pronóstico", ylab = "Volatilidad pronosticada",
+     main = "Convergencia de la volatilidad al largo plazo")
+abline(h = vol_lp, col = "darkred", lty = 2, lwd = 2)
+legend("topright",
+       legend = c("Volatilidad pronosticada",
+                  "Volatilidad de largo plazo"),
+       col = c("darkblue", "darkred"),
+       lwd = 2, lty = c(1, 2), bty = "n")
+```
+
+En el ejemplo, la volatilidad pronosticada parte de un valor inicial que refleja la situación actual del mercado (la última varianza condicional estimada por el modelo) y se aproxima gradualmente al valor de largo plazo. La velocidad de la convergencia depende de la persistencia: cuanto más cercana a 1 es la suma $\alpha_1 + \beta_1$, más lenta es la convergencia y más tiempo tarda la volatilidad en volver a su nivel histórico.
+
+Este comportamiento es coherente con la interpretación económica del modelo: después de un *shock* que incrementa la volatilidad, el mercado tarda varios períodos en "calmarse" y volver a su nivel habitual de riesgo. La persistencia mide precisamente cuánto tiempo tarda ese retorno al equilibrio.
+
+Para visualizar cómo cambia la volatilidad pronosticada en función del horizonte, se pueden examinar los valores numéricos en distintos puntos de la trayectoria:
+
+```{r}
+## Valores de la volatilidad pronosticada en distintos horizontes
+horizontes <- c(1, 5, 10, 20, 30, 50)
+valores <- as.numeric(sigma_pronosticada)[horizontes]
+
+data.frame(
+  Horizonte = horizontes,
+  Volatilidad = round(valores, 4),
+  Diferencia_LP = round(valores - vol_lp, 4)
+)
+```
+
+La tabla muestra cómo la diferencia entre la volatilidad pronosticada y la volatilidad de largo plazo se reduce a medida que aumenta el horizonte. En los primeros períodos la diferencia puede ser importante, pero hacia el final del horizonte la diferencia es prácticamente despreciable.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+Los modelos GARCH se aplican habitualmente a **rendimientos** de series financieras, no a precios. Los precios tienen una tendencia estocástica y no son estacionarios, mientras que los rendimientos sí suelen serlo. Además, la volatilidad condicional de los precios no tiene una interpretación económica clara, mientras que la de los rendimientos mide el riesgo de la inversión.
+
+La elección de la distribución de las innovaciones es importante: la normal estándar suele subestimar la frecuencia de valores extremos, mientras que la t de Student y la distribución de error generalizado capturan mejor las colas pesadas. En la práctica se recomienda ajustar varios modelos con distintas distribuciones y comparar los resultados con los criterios de información.
+
+La familia de modelos GARCH incluye muchas variantes: GARCH estándar, EGARCH para capturar asimetrías, GJR-GARCH para efectos de apalancamiento, IGARCH para volatilidad persistente, entre otros. `rugarch` permite especificar todas ellas con el argumento `model` de `ugarchspec()`.
+
+Finalmente, conviene recordar que el pronóstico de volatilidad es inherentemente más incierto que el pronóstico del nivel de una serie. Los intervalos de confianza de la volatilidad pronosticada suelen ser amplios, y el analista debe interpretar los resultados con cautela, especialmente cuando el horizonte es largo.
+</div>
+
+---
+
+## Pronóstico {#sec:series-pronostico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Pronóstico                                                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El **pronóstico** es uno de los objetivos principales del análisis de series temporales. Consiste en predecir los valores futuros de la serie a partir del modelo ajustado a los datos observados. En R existen dos grandes enfoques para el pronóstico: el enfoque clásico del paquete **`forecast`**, que trabaja con la función `forecast()` sobre modelos ARIMA, ETS y de suavizado exponencial; y el enfoque moderno del paquete **`fable`**, que se integra con el ecosistema tidyverse y con la estructura de datos `tsibble`. Ambos enfoques producen resultados equivalentes, pero difieren en la sintaxis y en la forma de encadenar operaciones.
+
+En esta sección presentamos los dos enfoques, comparamos sus resultados sobre una misma serie, y estudiamos cómo evaluar la capacidad predictiva de un modelo mediante medidas de error y validación cruzada.
+
+
+### Pronóstico con `forecast()` {#subsec:series-pronostico-fc}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.1                                         -->
+<!-- Pronóstico con forecast()                             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función **`forecast()`** calcula los pronósticos de un modelo ajustado. Su sintaxis es:
+
+`forecast(object, h = 10, level = c(80, 95), fan = FALSE, ...)`
+
+donde:
+
+- **`object`** : el modelo ajustado. Puede ser un objeto de clase `Arima`, `ets`, `HoltWinters`, `ar`, `nnetar`, u otros.
+- **`h`** : el número de períodos a pronosticar. Si se omite, se usa el valor por defecto del modelo.
+- **`level`** : un vector con los niveles de confianza de los intervalos a calcular. Por defecto se calculan intervalos al 80% y al 95%.
+- **`fan`** : si es `TRUE`, el gráfico muestra las bandas de confianza como un abanico con gradaciones de color.
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+## Pronóstico a 24 períodos con el modelo ARIMA automático
+pronostico_arima <- forecast(modelo_auto, h = 24)
+
+## Gráfico del pronóstico
+plot(pronostico_arima, main = "Pronóstico ARIMA",
+     xlab = "Tiempo", ylab = "Valor", lwd = 2)
+```
+
+El gráfico muestra la serie original, el pronóstico puntual (línea central) y las bandas de confianza (en tonos de gris, uno por cada nivel especificado). La amplitud de las bandas crece con el horizonte de pronóstico, porque la incertidumbre aumenta a medida que se predice más lejos.
+
+El objeto que devuelve `forecast()` incluye los valores puntuales, los límites de los intervalos y el modelo subyacente. Sus componentes principales son:
+
+```{r}
+## Valores puntuales del pronóstico
+pronostico_arima$mean
+
+## Límites de los intervalos
+pronostico_arima$lower
+pronostico_arima$upper
+
+## Modelo subyacente
+pronostico_arima$model
+```
+
+La función `forecast()` acepta indistintamente modelos ARIMA, ETS, de suavizado exponencial y de redes neuronales, lo que la convierte en una herramienta universal para el pronóstico. La única condición es que el modelo haya sido ajustado con las funciones del paquete `forecast` (o con funciones de R base compatibles), porque la función necesita acceder a los componentes internos del modelo para calcular los pronósticos y las bandas de confianza.
+
+---
+
+### Pronóstico con `fable` {#subsec:series-pronostico-fable}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.2                                         -->
+<!-- Pronóstico con fable                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El paquete **`fable`** proporciona una alternativa al paquete `forecast` que se integra de forma natural con el ecosistema tidyverse. En lugar de trabajar con objetos específicos para cada tipo de modelo, `fable` utiliza la estructura de datos `tsibble` para almacenar las series y la función `model()` para ajustar varios modelos a la vez. El pronóstico se realiza con la función `forecast()`, que produce un objeto de clase `fable` (forecast table).
+
+La función **`forecast()`** de `fable` tiene la siguiente sintaxis:
+
+`forecast(object, new_data, h = NULL, level = c(80, 95), ...)`
+
+donde:
+
+- **`object`** : el modelo o los modelos ajustados (un objeto `mable`).
+- **`new_data`** : un `tsibble` con los puntos temporales para los que se quiere pronosticar. Si se omite, se puede especificar el horizonte con `h`.
+- **`h`** : el número de períodos a pronosticar.
+- **`level`** : un vector con los niveles de confianza.
+
+El siguiente bloque muestra un flujo de trabajo completo con `fable`: convertir la serie a `tsibble`, ajustar un modelo ETS y un modelo ARIMA, y generar los pronósticos:
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+library(fable)
+library(tsibble)
+
+## Convertir la serie a tsibble
+serie_tsibble <- as_tsibble(serie_hw)
+
+## Ajustar varios modelos
+modelos_fable <- serie_tsibble |>
+  model(
+    ets = ETS(value),
+    arima = ARIMA(value)
+  )
+
+## Pronóstico a 24 períodos con cada modelo
+pronosticos_fable <- modelos_fable |>
+  forecast(h = 24)
+
+## Gráfico comparativo con autoplot()
+pronosticos_fable |>
+  autoplot(serie_tsibble) +
+  labs(title = "Pronósticos con fable",
+       x = "Tiempo", y = "Valor") +
+  theme_minimal()
+```
+
+El gráfico producido por `autoplot()` es un objeto `ggplot2`, lo que permite personalizarlo con las funciones de la gramática de gráficos que estudiamos en el capítulo de visualización. La línea central de cada serie es el pronóstico puntual (la media de la distribución predictiva) y las bandas sombreadas son los intervalos de confianza.
+
+La función `hilo()` permite extraer los intervalos de confianza de un pronóstico, lo que resulta útil cuando se quiere trabajar con los valores numéricos de los intervalos:
+
+```{r}
+## Extraer el intervalo de confianza al 95% del pronóstico ETS
+pronosticos_fable |>
+  hilo(level = 95) |>
+  head()
+```
+
+La función `hilo()` devuelve un tibble con columnas para el valor puntual y los límites inferior y superior del intervalo. La columna `95%` contiene una tupla con los dos límites del intervalo.
+
+---
+
+### Comparación de modelos {#subsec:series-pronostico-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.3                                         -->
+<!-- Comparación de modelos                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una práctica habitual es ajustar varios modelos a la misma serie y comparar sus pronósticos. El siguiente bloque compara los pronósticos de un modelo ARIMA, un modelo ETS y un modelo de Holt-Winters, sobre la misma serie:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Ajustar varios modelos
+modelo_arima2 <- auto.arima(serie_hw)
+modelo_ets2 <- ets(serie_hw)
+modelo_hw2 <- hw(serie_hw, seasonal = "additive", h = 24)
+
+## Pronósticos a 24 períodos
+fc_arima <- forecast(modelo_arima2, h = 24)
+fc_ets <- forecast(modelo_ets2, h = 24)
+
+## Gráfico comparativo
+plot(fc_arima, main = "Comparación de pronósticos",
+     xlab = "Tiempo", ylab = "Valor",
+     lwd = 2, col = "darkblue", fcol = "darkblue")
+lines(fc_ets$mean, col = "darkred", lwd = 2)
+legend("topleft", legend = c("ARIMA", "ETS"),
+       col = c("darkblue", "darkred"), lwd = 2, bty = "n")
+```
+
+Los dos pronósticos son similares en este caso, porque los dos modelos capturan la tendencia y la estacionalidad de la serie. La elección entre uno y otro debe basarse en la capacidad predictiva evaluada por validación cruzada, y no solo en el ajuste a los datos de entrenamiento.
+
+En el enfoque de `fable`, la comparación se realiza de forma natural mediante el flujo de trabajo con `model()` y `glance()`. La función `glance()` devuelve un tibble con una fila por modelo y columnas que incluyen el AIC, el AICc, el BIC y la varianza residual:
+
+```{r}
+## Comparar criterios de información
+modelos_fable |> glance()
+```
+
+La comparación de estos criterios permite seleccionar el modelo que mejor se ajusta a los datos, teniendo en cuenta tanto la bondad del ajuste como la complejidad del modelo. Sin embargo, como ya advertimos en secciones anteriores, el modelo con el AIC más bajo no es necesariamente el mejor para pronosticar: puede estar sobreajustado a los datos de entrenamiento. La comparación sobre datos de validación es la forma más fiable de elegir entre modelos.
+
+---
+
+### Evaluación de la capacidad predictiva {#subsec:series-pronostico-evaluacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.4                                         -->
+<!-- Evaluación de la capacidad predictiva                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La capacidad predictiva de un modelo se evalúa comparando los pronósticos con los valores observados, ya sea sobre una muestra de validación o mediante validación cruzada. Las medidas más utilizadas son:
+
+- **MAE** (error absoluto medio): el promedio del valor absoluto de los errores. Su fórmula es:
+$$
+\text{MAE} = \frac{1}{n} \sum_{t=1}^{n} |y_t - \hat{y}_t|
+$$
+- **RMSE** (raíz del error cuadrático medio): la raíz del promedio de los errores al cuadrado. Su fórmula es:
+$$
+\text{RMSE} = \sqrt{\frac{1}{n} \sum_{t=1}^{n} (y_t - \hat{y}_t)^2}
+$$
+- **MAPE** (error porcentual absoluto medio): el promedio del valor absoluto de los errores relativos. Su fórmula es:
+$$
+\text{MAPE} = \frac{100}{n} \sum_{t=1}^{n} \left| \frac{y_t - \hat{y}_t}{y_t} \right|
+$$
+
+La diferencia entre el MAE y el RMSE es que el RMSE penaliza más los errores grandes, porque eleva al cuadrado las diferencias antes de promediarlas. El MAPE es útil cuando se quiere expresar el error en términos relativos, pero tiene el inconveniente de que no está definido cuando $y_t = 0$, y de que penaliza de forma asimétrica los errores por encima y por debajo del valor observado.
+
+La función **`accuracy()`** del paquete `forecast` calcula estas medidas a partir de un pronóstico y los valores observados. El siguiente bloque divide la serie en un conjunto de entrenamiento y uno de validación, ajusta el modelo sobre el primero y evalúa el pronóstico sobre el segundo:
+
+```{r}
+## Dividir la serie en entrenamiento y validación
+n <- length(serie_hw)
+entrenamiento <- window(serie_hw, end = time(serie_hw)[n - 24])
+validacion <- window(serie_hw, start = time(serie_hw)[n - 23])
+
+## Ajustar el modelo al conjunto de entrenamiento
+modelo_train <- auto.arima(entrenamiento)
+
+## Pronosticar sobre el conjunto de validación
+fc_valid <- forecast(modelo_train, h = 24)
+
+## Calcular las medidas de error
+accuracy(fc_valid, validacion)
+```
+
+La salida de `accuracy()` incluye el MAE, el RMSE, el MAPE y otras medidas, junto con las mismas medidas calculadas sobre el conjunto de entrenamiento. La comparación entre ambas permite detectar sobreajuste: si el error en la validación es mucho mayor que en el entrenamiento, el modelo está capturando ruido en lugar de la estructura de la serie.
+
+En el enfoque de `fable`, las medidas de error se calculan con la función `accuracy()` aplicada a un objeto `fable` y un `tsibble` con los valores observados:
+
+```{r, eval=FALSE}
+## Ajustar el modelo sobre el conjunto de entrenamiento
+entrenamiento_tsibble <- serie_tsibble |>
+  filter_index(. ~ "2021 Dec")
+
+modelo_train_fable <- entrenamiento_tsibble |>
+  model(arima = ARIMA(value))
+
+## Pronosticar sobre el conjunto de validación
+fc_valid_fable <- modelo_train_fable |>
+  forecast(h = 24)
+
+## Calcular las medidas de error comparando con la serie completa
+accuracy(fc_valid_fable, serie_tsibble)
+```
+
+La función `filter_index()` de `tsibble` permite filtrar la serie por rango temporal, lo que simplifica la creación del conjunto de entrenamiento. La función `accuracy()` de `fable` devuelve un tibble con las mismas medidas que la versión de `forecast`, pero organizadas de forma más compacta.
+
+---
+
+### Validación cruzada de series temporales {#subsec:series-pronostico-cv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.5                                         -->
+<!-- Validación cruzada de series temporales               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La división de la serie en un único conjunto de entrenamiento y otro de validación es útil, pero tiene una limitación importante: la evaluación depende de la elección particular del punto de corte. Si la serie tiene un comportamiento irregular, el error calculado sobre un único conjunto de validación puede no ser representativo de la capacidad predictiva del modelo en general.
+
+La **validación cruzada de series temporales** resuelve este problema evaluando el modelo sobre múltiples puntos de corte. A diferencia de la validación cruzada clásica, que divide los datos en pliegues aleatorios, la validación cruzada de series temporales respeta el orden temporal: el modelo se ajusta siempre sobre datos pasados y se evalúa sobre datos futuros. El procedimiento consiste en:
+
+1. Elegir un tamaño de ventana inicial para el entrenamiento.
+2. Ajustar el modelo sobre la ventana de entrenamiento.
+3. Pronosticar $h$ pasos hacia adelante.
+4. Comparar el pronóstico con los valores observados y registrar el error.
+5. Avanzar la ventana un período y repetir desde el paso 2.
+
+Este procedimiento se conoce como **validación cruzada con ventana deslizante** (*rolling forecast origin*), y produce una secuencia de errores de pronóstico que resume la capacidad predictiva del modelo a lo largo de todo el período de validación.
+
+La función **`tsCV()`** del paquete `forecast` implementa este procedimiento. Su sintaxis es:
+
+`tsCV(y, forecastfunction, h = 1, window = NULL, xreg = NULL, initial = 0, ...)`
+
+donde:
+
+- **`y`** : la serie temporal.
+- **`forecastfunction`** : una función de R que recibe una serie `y` y un horizonte `h`, y devuelve un objeto de clase `forecast` (o un vector numérico con los pronósticos).
+- **`h`** : el horizonte de pronóstico.
+- **`window`** : el tamaño de la ventana de entrenamiento. Si es `NULL`, la ventana crece con cada iteración (ventana expansiva).
+- **`initial`** : el número de observaciones iniciales que se reservan para el primer ajuste. Si es 0, la primera ventana de entrenamiento tiene una sola observación.
+
+El siguiente bloque aplica `tsCV()` con un modelo ARIMA automático y calcula el RMSE de la validación cruzada:
+
+```{r, eval=FALSE}
+library(forecast)
+
+## Definir la función de pronóstico
+f_cast <- function(y, h) forecast(auto.arima(y), h = h)
+
+## Aplicar tsCV con ventana deslizante
+errores_cv <- tsCV(serie_hw, f_cast, h = 12)
+
+## Calcular el RMSE de la validación cruzada
+sqrt(mean(errores_cv^2, na.rm = TRUE))
+```
+
+La función `tsCV()` devuelve una serie temporal con los errores de pronóstico en cada iteración. Como el procedimiento ajusta el modelo repetidamente, el cómputo puede ser lento para series largas o modelos costosos; sin embargo, es el método más robusto para evaluar la capacidad predictiva de un modelo, porque no depende de una elección particular del punto de corte.
+
+La comparación entre varios modelos se realiza aplicando `tsCV()` a cada uno y comparando los RMSE resultantes. El siguiente bloque compara tres modelos: un ARIMA automático, un ETS automático y un modelo de suavizado exponencial simple:
+
+```{r, eval=FALSE}
+## Definir las funciones de pronóstico
+f_arima <- function(y, h) forecast(auto.arima(y), h = h)
+f_ets <- function(y, h) forecast(ets(y), h = h)
+f_ses <- function(y, h) forecast(ses(y), h = h)
+
+## Aplicar tsCV a cada modelo
+errores_arima <- tsCV(serie_hw, f_arima, h = 12)
+errores_ets <- tsCV(serie_hw, f_ets, h = 12)
+errores_ses <- tsCV(serie_hw, f_ses, h = 12)
+
+## Calcular el RMSE de cada modelo
+data.frame(
+  modelo = c("ARIMA", "ETS", "SES"),
+  RMSE = c(
+    sqrt(mean(errores_arima^2, na.rm = TRUE)),
+    sqrt(mean(errores_ets^2, na.rm = TRUE)),
+    sqrt(mean(errores_ses^2, na.rm = TRUE))
+  )
+)
+```
+
+La tabla resultante muestra el RMSE de cada modelo sobre el mismo período de validación cruzada. El modelo con el RMSE más bajo es, en principio, el que mejor capacidad predictiva tiene sobre esa serie. Sin embargo, conviene recordar que estas medidas son relativas a la serie analizada y no se pueden extrapolar a otras series sin un análisis adicional.
+
+Una ventaja adicional de `tsCV()` es que permite examinar la distribución de los errores a lo largo del tiempo, no solo su valor medio. Si los errores son sistemáticamente mayores en algunos períodos, esto puede indicar que el modelo no está capturando adecuadamente algún componente de la serie (por ejemplo, un cambio de tendencia o un pico estacional). El siguiente bloque visualiza los errores de pronóstico del modelo ARIMA a lo largo del tiempo:
+
+```{r, eval=FALSE, fig.width=10, fig.height=5, out.width="100%"}
+## Gráfico de los errores de validación cruzada
+plot(errores_arima, type = "l", col = "darkblue", lwd = 1.5,
+     xlab = "Tiempo", ylab = "Error de pronóstico",
+     main = "Errores de validación cruzada (ARIMA)")
+abline(h = 0, col = "darkred", lty = 2, lwd = 1.5)
+legend("topright", legend = c("Error", "Cero"),
+       col = c("darkblue", "darkred"),
+       lwd = 1.5, lty = c(1, 2), bty = "n")
+```
+
+El gráfico muestra la secuencia de errores de pronóstico del modelo ARIMA. Si los errores oscilan alrededor de cero sin un patrón sistemático, el modelo está bien especificado. Si aparece una tendencia o un patrón recurrente, conviene revisar la especificación del modelo y considerar la inclusión de componentes adicionales.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+La evaluación de un modelo de pronóstico debe hacerse siempre sobre datos que no se hayan usado para ajustar el modelo. Evaluar el modelo sobre los mismos datos del ajuste da una medida optimista de la capacidad predictiva, porque el modelo se ha ajustado para minimizar el error sobre esos datos. La práctica recomendada es dividir la serie en un conjunto de entrenamiento y uno de validación, ajustar el modelo sobre el primero y evaluar el pronóstico sobre el segundo.
+
+Cuando la serie es corta, o cuando se quiere evaluar el modelo de forma más robusta, se puede usar validación cruzada con ventana deslizante. La función `tsCV()` del paquete `forecast` implementa este procedimiento, que consiste en ajustar el modelo sobre una ventana de datos, pronosticar el siguiente valor, avanzar la ventana y repetir el proceso.
+
+Finalmente, conviene tener presente que las medidas de error no son comparables entre series distintas, ni entre transformaciones distintas de la misma serie (por ejemplo, una serie original y su versión en logaritmos). El RMSE de un modelo ajustado a una serie en logaritmos no se puede comparar directamente con el RMSE de un modelo ajustado a la serie original, porque las escalas son distintas. Para hacer comparaciones válidas, hay que asegurarse de que los errores se calculan sobre la misma escala de la variable respuesta.
+</div>
+
+
+---
+
+## Aplicaciones {#sec:series-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Aplicaciones                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las herramientas que presentamos en las secciones anteriores se aplican a una amplia variedad de series temporales en distintas disciplinas. En esta sección reunimos cinco aplicaciones representativas, que muestran cómo se combinan las funciones del paquete `forecast` y de los paquetes del tidyverse con las herramientas de visualización y análisis que ya conocemos.
+
+Las cuatro primeras aplicaciones son ejemplos temáticos, cada uno centrado en un tipo de serie y en un modelo concreto. La quinta es un **caso de estudio integrador** que recorre el flujo de trabajo completo, desde el análisis descriptivo hasta la evaluación del pronóstico, pasando por el contraste de estacionariedad, el ajuste del modelo, el diagnóstico de residuos y la validación.
+
+
+### Indicadores económicos {#subsec:series-aplic-economicos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.1                                         -->
+<!-- Indicadores económicos                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Consideremos una serie trimestral simulada que representa el producto bruto interno (PBI) de un país, con tendencia creciente y estacionalidad trimestral. El siguiente bloque genera la serie y ajusta un modelo ARIMA estacional automático:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Serie trimestral simulada
+set.seed(123)
+pbi <- ts(100 * (1.01)^(1:40) + 5 * sin(2 * pi * (1:40) / 4) +
+            rnorm(40, sd = 2),
+          start = c(2014, 1), frequency = 4)
+
+## Ajustar modelo ARIMA estacional automático
+modelo_pbi <- auto.arima(pbi)
+
+## Resumen del modelo
+summary(modelo_pbi)
+
+## Pronóstico a 8 trimestres
+fc_pbi <- forecast(modelo_pbi, h = 8)
+
+## Gráfico
+plot(fc_pbi, main = "Pronóstico del PBI trimestral",
+     xlab = "Tiempo", ylab = "PBI", lwd = 2)
+```
+
+El modelo `auto.arima()` selecciona automáticamente los órdenes $(p, d, q)$ y $(P, D, Q)$ del modelo, así como la posible inclusión de un término de deriva. El resumen muestra los coeficientes estimados, sus errores estándar, el AIC y el AICc. En la práctica, conviene comparar este modelo con un modelo ETS y con un modelo estacional naive, para verificar que la elección automática es razonable.
+
+El gráfico del pronóstico muestra la tendencia creciente y el patrón estacional que el modelo ha capturado. Los intervalos de confianza crecen con el horizonte, reflejando la incertidumbre acumulada. En horizontes largos (más de dos años en una serie trimestral), los intervalos suelen ser muy amplios, lo que limita la utilidad práctica del pronóstico.
+
+---
+
+### Demanda de energía eléctrica {#subsec:series-aplic-energia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.2                                         -->
+<!-- Demanda de energía eléctrica                          -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La demanda de energía eléctrica tiene un patrón estacional muy marcado, con máximos en verano e invierno y valles en primavera y otoño. El siguiente bloque simula una serie con esa estructura y ajusta un modelo de Holt-Winters multiplicativo:
+
+```{r, fig.width=9, fig.height=5, out.width="90%"}
+## Serie mensual simulada
+set.seed(123)
+t <- 1:120
+demanda <- ts(
+  1000 + 10 * t + 200 * sin(2 * pi * t / 12) +
+    100 * cos(4 * pi * t / 12) +
+    rnorm(120, sd = 30),
+  start = c(2014, 1), frequency = 12
+)
+
+## Ajustar modelo de Holt-Winters multiplicativo
+modelo_demanda <- hw(demanda, seasonal = "multiplicative", h = 12)
+
+## Gráfico
+plot(modelo_demanda, main = "Pronóstico de demanda eléctrica",
+     xlab = "Tiempo", ylab = "Demanda (MWh)", lwd = 2)
+```
+
+La estacionalidad multiplicativa es adecuada en este caso porque la amplitud del ciclo estacional crece con el nivel de la serie: los picos de verano e invierno son más pronunciados cuando la demanda base es más alta. En el enfoque multiplicativo, la componente estacional se modela como un factor que multiplica al nivel, de modo que las fluctuaciones estacionales son proporcionales al nivel de la serie. Esto contrasta con la estacionalidad aditiva, donde las fluctuaciones se suman al nivel y su amplitud es constante.
+
+El pronóstico de Holt-Winters reproduce tanto la tendencia creciente como el patrón estacional, y los intervalos de confianza reflejan la incertidumbre acumulada. En el sector eléctrico, este tipo de pronóstico se utiliza para planificar la capacidad de generación y la programación de mantenimiento de las plantas.
+
+---
+
+### Precios de activos financieros {#subsec:series-aplic-financieros}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.3                                         -->
+<!-- Precios de activos financieros                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+
+En el análisis de precios de activos financieros, el interés principal no está en el precio en sí, sino en los rendimientos y en su volatilidad. Los precios siguen un paseo aleatorio y no son estacionarios, mientras que los rendimientos logarítmicos suelen ser estacionarios y presentan agrupamiento de volatilidad. El siguiente bloque simula una serie de rendimientos con un proceso GARCH(1,1) conocido y ajusta un modelo GARCH(1,1) a los datos simulados.
+
+La simulación se realiza con la función **`ugarchpath()`**, que genera una trayectoria a partir de una especificación con parámetros fijos. A diferencia de `ugarchsim()`, que requiere un objeto ajustado (`uGARCHfit`), `ugarchpath()` acepta directamente un objeto de especificación (`uGARCHspec`), lo cual es lo que necesitamos cuando queremos simular desde un proceso teórico con parámetros conocidos.
+
+Cuando se trabaja con la distribución t de Student (`distribution.model = "std"`), el vector de parámetros fijos debe incluir, además de los coeficientes del GARCH, el parámetro **`shape`**, que corresponde a los grados de libertad de la distribución t. Si se omite, `ugarchpath()` falla con el error `parameters names do not match specification`, porque la especificación espera cuatro parámetros (`omega`, `alpha1`, `beta1`, `shape`) y solo recibe tres. El valor de `shape` debe ser mayor que 2 para que la varianza de la distribución esté definida; en este ejemplo usamos `shape = 5`.
+
+Los parámetros del proceso simulado se especifican mediante el argumento `fixed.pars` dentro de `ugarchspec()`. En este caso, elegimos $\omega = 0.1$, $\alpha_1 = 0.1$ y $\beta_1 = 0.8$, lo que da una persistencia de $\alpha_1 + \beta_1 = 0.9$. El argumento `n.start` de `ugarchpath()` indica el número de observaciones del período de calentamiento (*burn-in*) que se descartan para que el proceso alcance su distribución estacionaria antes de registrar los datos simulados.
+
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+library(rugarch)
+## Especificación del proceso GARCH(1,1) con parámetros fijos
+## Nota: para distribution.model = "std" es obligatorio incluir 'shape',
+## que representa los grados de libertad de la distribución t.
+set.seed(123)
+spec_sim <- ugarchspec(
+  variance.model = list(model = "sGARCH", garchOrder = c(1, 1)),
+  mean.model = list(armaOrder = c(0, 0), include.mean = FALSE),
+  distribution.model = "std",
+  fixed.pars = list(omega = 0.1, alpha1 = 0.1, beta1 = 0.8, shape = 5)
+)
+
+## Simular desde la especificación con ugarchpath()
+simulacion <- ugarchpath(
+  spec_sim,
+  n.sim = 1000,
+  n.start = 500
+)
+
+## Extraer los rendimientos simulados
+rendimientos <- as.numeric(fitted(simulacion))
+
+## Ajustar el modelo GARCH(1,1) a los datos simulados
+spec_ajuste <- ugarchspec(
+  variance.model = list(model = "sGARCH", garchOrder = c(1, 1)),
+  mean.model = list(armaOrder = c(0, 0), include.mean = FALSE),
+  distribution.model = "std"
+)
+fit_fin <- ugarchfit(spec_ajuste, data = rendimientos)
+
+## Coeficientes estimados
+coef(fit_fin)
+
+## Gráfico de la volatilidad condicional estimada
+vol_estimada <- sigma(fit_fin)
+plot(vol_estimada, type = "l", col = "darkred", lwd = 2,
+     xlab = "Tiempo", ylab = "Volatilidad condicional",
+     main = "Volatilidad condicional estimada (GARCH)")
+```
+
+Los coeficientes estimados del modelo ajustado deberían ser cercanos a los parámetros verdaderos del proceso simulado ($\omega \approx 0.1$, $\alpha_1 \approx 0.1$, $\beta_1 \approx 0.8$), con diferencias atribuibles al error de muestreo. Esta coincidencia es una verificación de que el procedimiento de simulación y el de ajuste son coherentes.
+
+La gráfica de la volatilidad condicional estimada muestra los períodos de alta y baja volatilidad que caracterizan a las series financieras. Los picos de volatilidad corresponden a momentos de turbulencia en el mercado, cuando los shocks tienen mayor impacto, y los valles a períodos de calma. Este patrón es lo que distingue a los modelos GARCH de los modelos ARIMA, que asumen varianza constante.
+
+---
+
+### Variables climáticas {#subsec:series-aplic-clima}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.4                                         -->
+<!-- Variables climáticas                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las series climáticas, como la temperatura media mensual, tienen una estacionalidad anual muy marcada y una tendencia de largo plazo que puede reflejar el cambio climático. El siguiente bloque simula una serie de este tipo y la descompone con la función `stl()`:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Serie de temperaturas simulada
+set.seed(123)
+t <- 1:240
+temperatura <- ts(
+  15 + 0.02 * t + 10 * sin(2 * pi * (t - 1) / 12) +
+    rnorm(240, sd = 1.5),
+  start = c(2004, 1), frequency = 12
+)
+
+## Descomposición STL
+descomp_temp <- stl(temperatura, s.window = "periodic")
+
+## Gráfico
+plot(descomp_temp, col = "darkblue", lwd = 2,
+     main = "Descomposición de la serie de temperaturas")
+```
+
+La función `stl()` descompone la serie en tres componentes: tendencia, estacionalidad y residuo. El argumento `s.window = "periodic"` indica que la componente estacional debe ser la misma en todos los ciclos, lo cual es razonable en series climáticas donde el ciclo anual se repite de forma estable. El gráfico muestra la tendencia creciente (que refleja el calentamiento simulado), la componente estacional anual, y el residuo. Si el residuo tiene una estructura clara (por ejemplo, una tendencia o un patrón estacional), esto indica que el modelo de descomposición no captura adecuadamente la serie.
+
+La descomposición STL es útil en el análisis exploratorio porque separa la señal del ruido y permite examinar cada componente por separado. Es el punto de partida habitual antes de ajustar un modelo SARIMA o ETS, porque informa sobre el tipo de estacionalidad (aditiva o multiplicativa) y sobre la presencia de tendencia.
+
+---
+
+### Caso de estudio integrador {#subsec:series-aplic-caso}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.5                                         -->
+<!-- Caso de estudio integrador                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para cerrar el capítulo, presentamos un **caso de estudio completo** que recorre las principales etapas del análisis de una serie temporal: análisis descriptivo, contraste de estacionariedad, ajuste de un modelo ARIMA, diagnóstico de residuos, pronóstico y evaluación. Como serie de trabajo utilizamos el conjunto de datos clásico `AirPassengers`, que forma parte de la base de R y contiene el número mensual de pasajeros de una aerolínea entre 1949 y 1960. Esta serie es un ejemplo canónico en la literatura de series temporales: tiene una tendencia creciente, una estacionalidad multiplicativa y una estructura que se puede modelar con un SARIMA.
+
+#### Análisis descriptivo {#subsubsec:series-aplic-caso-descriptivo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubsección 8.5.1            -->
+<!-- Análisis descriptivo           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El primer paso de cualquier análisis de series temporales es la exploración gráfica. La serie `AirPassengers` está disponible en R base y se puede cargar directamente:
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+## Cargar la serie
+data(AirPassengers)
+
+## Gráfico de la serie
+plot(AirPassengers, col = "darkblue", lwd = 2,
+     xlab = "Año", ylab = "Pasajeros (miles)",
+     main = "Número de pasajeros de una aerolínea (1949-1960)")
+```
+
+El gráfico muestra tres características que conviene destacar:
+
+- Una **tendencia creciente**: el número de pasajeros aumenta año tras año, probablemente por el crecimiento del sector aéreo en la posguerra.
+- Una **estacionalidad anual**: los picos de pasajeros se concentran en los meses de verano, cuando aumentan los viajes de vacaciones.
+- Una **amplitud creciente del ciclo estacional**: los picos son proporcionalmente más pronunciados en los años finales de la serie, lo cual sugiere una estacionalidad multiplicativa.
+
+Para cuantificar la relación entre la tendencia y la estacionalidad, se puede calcular la descomposición de la serie:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Descomposición multiplicativa
+descomp_air <- decompose(AirPassengers, type = "multiplicative")
+
+## Gráfico de la descomposición
+plot(descomp_air, col = "darkblue", lwd = 2)
+```
+
+La descomposición confirma que la estacionalidad es multiplicativa: la amplitud del ciclo estacional crece con el nivel de la serie. Este diagnóstico es importante porque determina el tipo de transformación que conviene aplicar antes de ajustar un modelo ARIMA: en lugar de modelar la serie original, conviene modelar su logaritmo, lo que convierte la estacionalidad multiplicativa en aditiva y estabiliza la varianza.
+
+#### Transformación y contraste de estacionariedad {#subsubsec:series-aplic-caso-estacionariedad}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubsección 8.5.2            -->
+<!-- Transformación y estacionariedad -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La serie original no es estacionaria: tiene tendencia creciente y estacionalidad multiplicativa, como muestra el análisis descriptivo de la subsubsección anterior. El objetivo de este paso es transformarla en una serie estacionaria, apta para el ajuste de un modelo SARIMA.
+
+La estrategia habitual consiste en aplicar dos operaciones sucesivas: una **transformación logarítmica**, para estabilizar la varianza y convertir la estacionalidad multiplicativa en aditiva, y una **doble diferenciación** (regular y estacional), para eliminar la tendencia y el patrón anual.
+
+##### **El problema de la prueba ADF en series estacionales** {#subsubsubsec:series-aplic-caso-adf-problema}
+<!-- %%%%%%%%%%%%%% -->
+<!-- El problema de la prueba ADF en series estacionales -->
+<!-- %%%%%%%%%%%%%% -->
+
+Antes de proceder a la transformación, conviene contrastar formalmente la estacionariedad. La prueba más utilizada para este propósito es la de **Dickey-Fuller aumentada** (`adf.test()`). Sin embargo, esta prueba presenta una limitación importante cuando se aplica a series con estacionalidad marcada: está diseñada para detectar raíces unitarias **regulares**, no estacionales, y puede rechazar la hipótesis nula de manera espuria.
+
+El siguiente bloque aplica la prueba ADF a la serie original y a su versión logarítmica:
+
+```{r}
+## Transformación logarítmica
+log_air <- log(AirPassengers)
+
+## Contraste de Dickey-Fuller aumentado sobre la serie original
+adf.test(AirPassengers)
+
+## Contraste de Dickey-Fuller aumentado sobre la serie en logaritmos
+adf.test(log_air)
+```
+
+En ambos casos, la prueba arroja un p-valor de 0.01 y, por lo tanto, **rechaza la hipótesis de raíz unitaria**. Si se interpretara este resultado literalmente, se concluiría que la serie es estacionaria. Sin embargo, eso es falso: la serie claramente tiene tendencia y estacionalidad. Este comportamiento contradictorio es un artefacto conocido de la prueba ADF, que en presencia de raíces unitarias estacionales puede confundir el patrón estacional con reversión a la media.
+
+
+<br>
+
+##### **La prueba KPSS como contraste complementario** {#subsubsubsec:series-aplic-caso-kpss}
+<!-- %%%%%%%%%%%%%% -->
+<!-- La prueba KPSS como contraste complementario -->
+<!-- %%%%%%%%%%%%%% -->
+
+Para obtener una conclusión más robusta, conviene complementar el análisis con la prueba **KPSS** (`kpss.test()`), que plantea la hipótesis nula inversa: en lugar de asumir que la serie tiene una raíz unitaria, asume que es estacionaria en nivel. La combinación de ambas pruebas permite distinguir el tipo de no estacionariedad:
+
+- Si el ADF **no rechaza** la raíz unitaria y la KPSS **rechaza** la estacionariedad, hay evidencia consistente de raíz unitaria regular.
+- Si el ADF **rechaza** la raíz unitaria y la KPSS **no rechaza** la estacionariedad, hay evidencia consistente de que la serie es estacionaria.
+- Si el ADF **rechaza** la raíz unitaria y la KPSS **también rechaza** la estacionariedad, los resultados son contradictorios y sugieren que la no estacionariedad de la serie no proviene de una raíz unitaria regular.
+
+El siguiente bloque aplica la prueba KPSS a la serie original y a su versión logarítmica:
+
+```{r}
+library(tseries)
+
+## Prueba KPSS sobre la serie original (estacionariedad en nivel)
+kpss.test(AirPassengers)
+
+## Prueba KPSS sobre la serie en logaritmos (estacionariedad en nivel)
+kpss.test(log_air)
+```
+
+Los resultados son concluyentes: en ambos casos, el p-valor es 0.01, muy por debajo del nivel de significación habitual del 5%. Por lo tanto, la prueba **rechaza** la hipótesis de estacionariedad. Combinando este resultado con el de la prueba ADF, llegamos al tercer caso de la lista anterior: los resultados son contradictorios, y la conclusión correcta es que la serie **no es estacionaria**, pero su no estacionariedad no proviene de una raíz unitaria regular, sino más probablemente de una **raíz unitaria estacional**.
+
+Este es precisamente el comportamiento típico de series como `AirPassengers`: la prueba ADF falla porque no está diseñada para detectar raíces unitarias estacionales, mientras que la prueba KPSS sí detecta la no estacionariedad porque es más sensible a la estructura de largo plazo de la serie.
+
+<br>
+
+##### **Determinación del número de diferencias** {#subsubsubsec:series-aplic-caso-diferencias}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Determinación del número de diferencias -->
+<!-- %%%%%%%%%%%%%% -->
+
+Dado que la serie no es estacionaria, se procede a transformarla. La estrategia habitual consiste en aplicar la transformación logarítmica y luego determinar cuántas diferencias regulares y estacionales son necesarias. El paquete `forecast` proporciona dos funciones diseñadas específicamente para esta tarea:
+
+- **`ndiffs()`** : determina el número de **diferencias regulares** necesarias para eliminar la tendencia.
+- **`nsdiffs()`** : determina el número de **diferencias estacionales** necesarias para eliminar la estacionalidad. Por defecto, esta función utiliza la prueba **OCSB** (*Osborn, Chui, Smith y Birchenhall*), que está diseñada específicamente para detectar raíces unitarias estacionales, evitando el problema de la prueba ADF.
+
+```{r}
+library(forecast)
+
+## Número de diferencias regulares necesarias
+ndiffs(log_air)
+
+## Número de diferencias estacionales necesarias
+nsdiffs(log_air)
+```
+
+Ambas funciones devuelven 1, lo que indica que se necesita una diferenciación regular y una diferenciación estacional para hacer la serie estacionaria. Este resultado coincide con lo que se observa en el gráfico de la serie: hay una tendencia creciente que debe eliminarse con una diferencia regular, y un patrón anual que debe eliminarse con una diferencia estacional.
+
+
+##### **Aplicación de la transformación** {#subsubsubsec:series-aplic-caso-transformacion}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Aplicación de la transformación -->
+<!-- %%%%%%%%%%%%%% -->
+
+Con esta información, se aplica una diferenciación regular y una estacional a la serie en logaritmos:
+
+```{r}
+## Diferenciación regular y estacional
+log_air_diff <- diff(diff(log_air), lag = 12)
+
+## Gráfico de la serie diferenciada
+plot(log_air_diff, col = "darkblue", lwd = 2,
+     xlab = "Año", ylab = "Diferencias logarítmicas",
+     main = "Serie diferenciada (regular y estacional)")
+```
+
+El gráfico de la serie diferenciada muestra que la tendencia y la estacionalidad han sido eliminadas: la serie oscila alrededor de cero sin un patrón sistemático. Para confirmar que la transformación ha sido efectiva, se aplica la prueba KPSS sobre la serie diferenciada:
+
+```{r}
+## Prueba KPSS sobre la serie diferenciada
+kpss.test(log_air_diff)
+```
+
+Un p-valor grande en esta última prueba indica que no hay evidencia suficiente para rechazar la estacionariedad, lo que confirma que la serie transformada es apta para el ajuste de un modelo SARIMA.
+
+La combinación de las pruebas ADF y KPSS, aplicadas antes y después de la transformación, permite verificar que la serie es efectivamente estacionaria después de la doble diferenciación. Es importante tener presente la contradicción detectada en el análisis previo: la prueba ADF, por sí sola, habría llevado a la conclusión errónea de que la serie original era estacionaria. La prueba KPSS, en cambio, detecta correctamente la no estacionariedad. Esta discrepancia es un recordatorio de que las pruebas de raíz unitaria deben interpretarse con cautela, especialmente cuando la serie tiene una estructura estacional fuerte.
+
+
+
+#### Ajuste de un modelo SARIMA {#subsubsec:series-aplic-caso-sarima}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubsección 8.5.3            -->
+<!-- Ajuste del modelo SARIMA       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una vez que la serie es estacionaria, se ajusta un modelo SARIMA. La función `auto.arima()` selecciona automáticamente los órdenes $(p, d, q)$ y $(P, D, Q)$ del modelo, y el posible término de deriva. El siguiente bloque ajusta el modelo sobre la serie en logaritmos, especificando explícitamente los órdenes de diferenciación que ya hemos determinado:
+
+```{r}
+## Ajustar modelo SARIMA automático
+modelo_sarima <- auto.arima(log_air, d = 1, D = 1, seasonal = TRUE,
+                             stepwise = TRUE, approximation = FALSE)
+
+## Resumen del modelo
+summary(modelo_sarima)
+```
+
+El modelo seleccionado incluye una diferenciación regular ($d = 1$) y una diferenciación estacional ($D = 1$), junto con los órdenes autorregresivos y de medias móviles que minimizan el AICc. El resumen muestra los coeficientes estimados, sus errores estándar, los valores del estadístico $t$ y los p-valores asociados.
+
+Los coeficientes del modelo SARIMA tienen una interpretación específica:
+
+- Los coeficientes **AR** y **MA** regulares capturan las dependencias a corto plazo, es decir, entre observaciones consecutivas.
+- Los coeficientes **SAR** y **SMA** estacionales capturan las dependencias a largo plazo, es decir, entre observaciones separadas por un ciclo estacional completo (12 meses en este caso).
+
+La combinación de ambos tipos de coeficientes permite al modelo capturar simultáneamente los patrones de corto y largo plazo.
+
+#### Diagnóstico de residuos {#subsubsec:series-aplic-caso-diagnostico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubsección 8.5.4            -->
+<!-- Diagnóstico de residuos        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una vez ajustado el modelo, conviene verificar que los residuos se comportan como ruido blanco, es decir, que no presentan autocorrelación ni patrones sistemáticos. La función `checkresiduals()` del paquete `forecast` proporciona un diagnóstico completo:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Diagnóstico de residuos
+checkresiduals(modelo_sarima)
+```
+
+La función `checkresiduals()` produce un gráfico con cuatro paneles y realiza automáticamente la prueba de Ljung-Box sobre los residuos. Los paneles son:
+
+- **Residuos**: la serie de residuos a lo largo del tiempo. Debe oscilar alrededor de cero sin patrones sistemáticos.
+- **ACF de los residuos**: el correlograma de los residuos. Las barras deben quedar dentro de las bandas de confianza, lo que indica ausencia de autocorrelación significativa.
+- **Histograma de los residuos**: debe parecerse a una distribución normal, aunque pequeñas desviaciones son aceptables.
+- **QQ-plot de los residuos**: los puntos deben alinearse sobre la diagonal, lo que indica normalidad.
+
+La prueba de Ljung-Box contrasta la hipótesis nula de que los residuos no están autocorrelacionados. Un p-valor grande indica que no hay evidencia suficiente para rechazar la hipótesis nula, es decir, que los residuos se comportan como ruido blanco. En el caso de este modelo, la prueba de Ljung-Box devuelve un p-valor grande, lo que confirma que el modelo ha capturado adecuadamente la estructura de la serie.
+
+Además del diagnóstico visual y de la prueba de Ljung-Box, conviene contrastar la normalidad de los residuos con `shapiro.test()` y verificar que no haya heterocedasticidad condicional remanente con una prueba ARCH:
+
+```{r}
+## Normalidad de los residuos
+shapiro.test(residuals(modelo_sarima))
+
+## Contraste de heterocedasticidad condicional (ARCH)
+Box.test(residuals(modelo_sarima)^2, lag = 12, type = "Ljung-Box")
+```
+
+Si ambas pruebas arrojan p-valores grandes, los supuestos del modelo SARIMA se cumplen y el pronóstico es fiable.
+
+
+#### Pronóstico y evaluación {#subsubsec:series-aplic-caso-pronostico}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubsección 8.5.5            -->
+<!-- Pronóstico y evaluación        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Finalmente, se genera el pronóstico para los próximos años y se evalúa su capacidad predictiva mediante validación sobre un conjunto de prueba. Para la evaluación, se reservan las últimas 24 observaciones de la serie como conjunto de validación, se ajusta el modelo sobre las observaciones restantes, y se compara el pronóstico con los valores observados:
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+## Dividir la serie en entrenamiento y validación
+n <- length(log_air)
+entrenamiento <- window(log_air, end = time(log_air)[n - 24])
+validacion <- window(log_air, start = time(log_air)[n - 23])
+
+## Ajustar el modelo sobre el conjunto de entrenamiento
+modelo_train <- auto.arima(entrenamiento, d = 1, D = 1, seasonal = TRUE,
+                            stepwise = TRUE, approximation = FALSE)
+
+## Pronosticar sobre el conjunto de validación
+fc_valid <- forecast(modelo_train, h = 24)
+
+## Calcular las medidas de error
+accuracy(fc_valid, validacion)
+
+## Gráfico comparativo
+plot(fc_valid, main = "Pronóstico SARIMA vs. valores observados",
+     xlab = "Año", ylab = "Pasajeros (log)", lwd = 2)
+lines(validacion, col = "darkred", lwd = 2)
+legend("topleft", legend = c("Pronóstico", "Observado"),
+       col = c("darkblue", "darkred"),
+       lwd = 2, bty = "n")
+```
+
+El gráfico muestra el pronóstico del modelo SARIMA superpuesto con los valores observados del conjunto de validación. Si el pronóstico sigue de cerca a los valores observados, el modelo tiene buena capacidad predictiva. Las medidas de error (MAE, RMSE, MAPE) cuantifican la magnitud del error en promedio.
+
+La comparación entre el error en el conjunto de entrenamiento y el error en el conjunto de validación permite detectar sobreajuste: si el error en la validación es mucho mayor que en el entrenamiento, el modelo está capturando ruido en lugar de la estructura de la serie. En el caso de `AirPassengers`, el error en la validación es comparable al error en el entrenamiento, lo que indica que el modelo generaliza bien.
+
+
+#### Resumen del caso {#subsubsec:series-aplic-caso-resumen}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subsubsección 8.5.6            -->
+<!-- Resumen del caso               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Este caso de estudio ilustra el flujo de trabajo completo para el análisis de una serie temporal con estacionalidad:
+
+1. **Análisis descriptivo**: gráfico de la serie, identificación de tendencia, estacionalidad y heterocedasticidad.
+2. **Transformación**: logaritmo para estabilizar la varianza, diferenciación regular y estacional para eliminar tendencia y estacionalidad.
+3. **Contraste de estacionariedad**: prueba de Dickey-Fuller para verificar que la serie transformada es estacionaria.
+4. **Ajuste del modelo**: `auto.arima()` para seleccionar automáticamente los órdenes del SARIMA.
+5. **Diagnóstico de residuos**: `checkresiduals()`, prueba de Ljung-Box, contraste de normalidad y prueba ARCH.
+6. **Pronóstico**: `forecast()` para generar el pronóstico puntual y los intervalos de confianza.
+7. **Evaluación**: `accuracy()` sobre un conjunto de validación para medir la capacidad predictiva.
+
+El mismo flujo de trabajo se aplica a cualquier serie con estructura similar. Los cambios son la transformación específica que se aplique (logaritmo, Box-Cox, raíz cuadrada) y los órdenes del modelo ARIMA, que dependen de la serie concreta.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+El caso de estudio de `AirPassengers` es un ejemplo didáctico, pero ilustra un flujo de trabajo que se aplica a cualquier serie temporal con estacionalidad. Conviene recordar tres aspectos fundamentales:
+
+1. **La transformación previa al modelado es parte del análisis.** El logaritmo no es una elección arbitraria, sino una consecuencia del diagnóstico de la serie original. Aplicar logaritmos sin justificación puede empeorar el modelo en lugar de mejorarlo.
+
+2. **Los contrastes de estacionariedad son orientativos.** La prueba de Dickey-Fuller aumentada tiene baja potencia para muestras pequeñas y puede dar resultados ambiguos. Conviene combinarla con el análisis gráfico y con el conocimiento sustantivo de la serie.
+
+3. **El diagnóstico de residuos es esencial.** Un modelo con un AIC bajo pero con residuos autocorrelacionados no es fiable, aunque su ajuste a los datos de entrenamiento sea bueno. La verificación de que los residuos se comportan como ruido blanco es la garantía de que el modelo ha capturado la estructura de la serie.
+</div>
+
+---
+
+## Advertencias y buenas prácticas {#sec:series-adv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 9                                                               -->
+<!-- Advertencias y buenas prácticas                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A lo largo de este capítulo hemos presentado las herramientas que R ofrece para el análisis de series temporales. En esta sección reunimos los errores más frecuentes, las buenas prácticas recomendadas y algunos recursos adicionales para el lector que quiera profundizar.
+
+### Errores comunes {#subsec:series-adv-errores}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.1                                         -->
+<!-- Errores comunes                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los errores que se describen a continuación aparecen con frecuencia en el análisis de series temporales, tanto en el trabajo cotidiano como en la enseñanza. Reconocerlos es el primer paso para evitarlos.
+
+<br>
+
+##### **Aplicar modelos ARIMA sin verificar la estacionariedad** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Aplicar modelos ARIMA sin verificar la estacionariedad -->
+<!-- %%%%%%%%%%%%%% -->
+
+La mayoría de los modelos ARIMA requieren que la serie sea estacionaria, o que se pueda transformar en estacionaria mediante diferenciación. Ajustar un modelo ARIMA a una serie con tendencia o estacionalidad sin aplicar las diferenciaciones adecuadas produce estimaciones sesgadas y pronósticos poco fiables. El resultado típico es un modelo con coeficientes muy cercanos a 1 (raíces unitarias implícitas) y residuos que no se comportan como ruido blanco.
+
+La verificación de la estacionariedad debe hacerse antes del ajuste, mediante pruebas formales y análisis gráfico.
+
+<br>
+
+##### **Confiar únicamente en la prueba ADF** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Confiar únicamente en la prueba ADF -->
+<!-- %%%%%%%%%%%%%% -->
+
+La prueba de Dickey-Fuller aumentada (`adf.test()`) es la más utilizada para contrastar la presencia de raíces unitarias, pero tiene dos limitaciones importantes. La primera es que su hipótesis nula es la existencia de una raíz unitaria, lo que significa que **no rechazar la hipótesis nula no prueba que la serie no sea estacionaria**: solo indica que no hay evidencia suficiente para afirmar lo contrario. La segunda es que no está diseñada para detectar raíces unitarias **estacionales**, por lo que puede rechazar la raíz unitaria en series con una estacionalidad fuerte, como `AirPassengers`, dando una falsa impresión de estacionariedad.
+
+La práctica recomendada es complementar la prueba ADF con la prueba **KPSS** (`kpss.test()`), cuya hipótesis nula es la estacionariedad. La combinación de ambas pruebas permite identificar el tipo de no estacionariedad.
+
+<br>
+
+##### **Confundir precios con rendimientos en finanzas** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Confundir precios con rendimientos en finanzas -->
+<!-- %%%%%%%%%%%%%% -->
+
+En el análisis de series financieras, conviene trabajar con **rendimientos logarítmicos**, no con precios. Los precios tienen una tendencia estocástica y no son estacionarios, mientras que los rendimientos suelen ser estacionarios y presentan las propiedades estadísticas necesarias para aplicar modelos como ARIMA o GARCH. Además, la volatilidad condicional de los precios no tiene una interpretación económica clara, mientras que la de los rendimientos mide el riesgo de la inversión.
+
+La transformación habitual es calcular los rendimientos logarítmicos como `diff(log(precios)) * 100`.
+
+<br>
+
+##### **Ignorar la estacionalidad multiplicativa** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Ignorar la estacionalidad multiplicativa -->
+<!-- %%%%%%%%%%%%%% -->
+
+Cuando la amplitud de las fluctuaciones estacionales crece con el nivel de la serie, la estacionalidad es **multiplicativa** y no aditiva. Ignorar este hecho y aplicar un modelo con estacionalidad aditiva produce pronósticos que subestiman los picos en los períodos de mayor nivel y sobreestiman los valles en los períodos de menor nivel.
+
+La solución es aplicar una transformación logarítmica a la serie antes de modelarla, lo que convierte la estacionalidad multiplicativa en aditiva y estabiliza la varianza.
+
+<br>
+
+##### **Evaluar el modelo sobre los datos de entrenamiento** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Evaluar el modelo sobre los datos de entrenamiento -->
+<!-- %%%%%%%%%%%%%% -->
+
+Evaluar la capacidad predictiva de un modelo sobre los mismos datos que se usaron para ajustarlo produce una medida **optimista** del error. El modelo se ha ajustado para minimizar el error sobre esos datos, por lo que el error de entrenamiento no es representativo del error que cometerá sobre datos nuevos.
+
+La práctica recomendada es dividir la serie en un conjunto de **entrenamiento** y otro de **validación**, ajustar el modelo sobre el primero y evaluar el pronóstico sobre el segundo.
+
+<br>
+
+##### **Usar validación cruzada clásica en series temporales** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Usar validación cruzada clásica en series temporales -->
+<!-- %%%%%%%%%%%%%% -->
+
+La validación cruzada clásica divide los datos en pliegues aleatorios, lo que **rompe el orden temporal** y permite que el modelo entrene con observaciones futuras para predecir observaciones pasadas. En series temporales esto es inválido: el futuro no puede usarse para predecir el pasado.
+
+La validación cruzada correcta para series temporales respeta el orden temporal y se implementa con la función `tsCV()` del paquete `forecast`, que ajusta el modelo sobre ventanas de datos pasados y evalúa sobre datos futuros.
+
+<br>
+
+##### **Extrapolar pronósticos muy lejos del horizonte observado** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Extrapolar pronósticos muy lejos del horizonte observado -->
+<!-- %%%%%%%%%%%%%% -->
+
+Los pronósticos de un modelo de series temporales son fiables dentro del rango de datos observados y en un horizonte cercano. A medida que el horizonte crece, los intervalos de confianza se ensanchan rápidamente y el error de pronóstico aumenta. Extrapolar más allá de dos o tres ciclos estacionales suele producir pronósticos con un nivel de incertidumbre tan elevado que resultan poco útiles en la práctica.
+
+<br>
+
+##### **No diagnosticar los residuos** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- No diagnosticar los residuos -->
+<!-- %%%%%%%%%%%%%% -->
+
+Un modelo con un AIC bajo y un buen ajuste a los datos de entrenamiento puede tener residuos autocorrelacionados, heterocedásticos o no normales, lo que invalida los intervalos de confianza y reduce la fiabilidad del pronóstico.
+
+El diagnóstico de residuos con `checkresiduals()` es una etapa obligatoria del análisis, no opcional. Si los residuos no se comportan como ruido blanco, hay que revisar la especificación del modelo.
+
+<br>
+
+##### **Usar `forecast()` sin verificar la clase del modelo** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Usar `forecast()` sin verificar la clase del modelo -->
+<!-- %%%%%%%%%%%%%% -->
+
+La función `forecast()` del paquete `forecast` no acepta cualquier objeto. Requiere que el modelo haya sido ajustado con las funciones del paquete (`auto.arima()`, `ets()`, `hw()`, `nnetar()`, etc.) o con funciones de R base compatibles (`arima()`, `HoltWinters()`, `ar()`). Si se intenta aplicar `forecast()` a un modelo ajustado con otra función, R produce un error o un resultado incorrecto.
+
+En el enfoque de `fable`, la función `forecast()` es diferente: opera sobre objetos `mable` y produce objetos `fable`. Confundir ambas funciones es una fuente frecuente de errores.
+
+<br>
+
+##### **Olvidar fijar la semilla** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Olvidar fijar la semilla -->
+<!-- %%%%%%%%%%%%%% -->
+
+Los ejemplos del libro usan `set.seed()` para garantizar la reproducibilidad de las simulaciones y de los resultados que dependen de números aleatorios. En la práctica profesional, si un análisis incluye simulaciones (por ejemplo, para simular un proceso GARCH o para generar datos de prueba), conviene fijar la semilla para que los resultados puedan reproducirse.
+
+<br>
+
+<div class="recomendacion">
+**⚠️ IMPORTANTE**  
+
+Los errores anteriores comparten una misma causa raíz: **saltar directamente al modelado sin comprender la estructura de la serie**. El análisis descriptivo, la descomposición y el contraste de estacionariedad no son pasos opcionales que se puedan omitir; son la base que determina qué modelo es adecuado y qué transformaciones hay que aplicar. Dedicar tiempo a la exploración inicial ahorra tiempo después y evita conclusiones erróneas.
+</div>
+
+---
+
+### Buenas prácticas {#subsec:series-adv-buenas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.2                                         -->
+<!-- Buenas prácticas                                      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las siguientes recomendaciones resumen el flujo de trabajo que hemos seguido a lo largo del capítulo y que constituye una práctica sólida en el análisis de series temporales.
+
+<br>
+
+##### **Comenzar siempre por el análisis descriptivo** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Comenzar siempre por el análisis descriptivo -->
+<!-- %%%%%%%%%%%%%% -->
+
+
+El primer paso de cualquier análisis es graficar la serie y examinar sus componentes. Un gráfico de la serie a lo largo del tiempo revela la presencia de tendencia, estacionalidad, ciclos, valores atípicos y cambios de estructura. La descomposición con `decompose()` o `stl()` ayuda a separar la señal del ruido y a decidir qué transformaciones aplicar.
+
+<br>
+
+##### **Verificar la estacionariedad con múltiples pruebas** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Verificar la estacionariedad con múltiples pruebas -->
+<!-- %%%%%%%%%%%%%% -->
+
+Ninguna prueba de raíz unitaria es concluyente por sí sola. La recomendación es combinar:
+
+- **Análisis gráfico**: el gráfico de la serie y el correlograma.
+- **Prueba ADF** (`adf.test()`): hipótesis nula de raíz unitaria.
+- **Prueba KPSS** (`kpss.test()`): hipótesis nula de estacionariedad.
+- **Funciones `ndiffs()` y `nsdiffs()`**: determinan el número de diferencias regulares y estacionales necesarias.
+
+La coincidencia de varias pruebas refuerza la conclusión; la discrepancia obliga a investigar más.
+
+<br>
+
+##### **Dividir la serie en entrenamiento y validación** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Dividir la serie en entrenamiento y validación -->
+<!-- %%%%%%%%%%%%%% -->
+
+La evaluación de un modelo debe hacerse siempre sobre datos que no se hayan usado para ajustarlo. La práctica recomendada es reservar las últimas observaciones (entre el 10% y el 20% de la serie) como conjunto de validación, y ajustar el modelo sobre las restantes.
+
+<br>
+
+##### **Usar validación cruzada de series temporales** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Usar validación cruzada de series temporales -->
+<!-- %%%%%%%%%%%%%% -->
+
+Cuando la serie es suficientemente larga, la validación cruzada con ventana deslizante (`tsCV()`) proporciona una medida más robusta de la capacidad predictiva que una única división en entrenamiento y validación. La comparación de varios modelos con `tsCV()` permite elegir el que mejor generaliza.
+
+<br>
+
+##### **Diagnosticar los residuos del modelo** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Diagnosticar los residuos del modelo -->
+<!-- %%%%%%%%%%%%%% -->
+
+Una vez ajustado el modelo, hay que verificar que los residuos se comportan como ruido blanco. La función `checkresiduals()` del paquete `forecast` proporciona un diagnóstico completo, con gráficos y pruebas formales. Si los residuos no cumplen los supuestos, hay que revisar la especificación del modelo.
+
+<br>
+
+##### **Comparar varios modelos** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Comparar varios modelos -->
+<!-- %%%%%%%%%%%%%% -->
+
+Rara vez existe un único modelo adecuado para una serie. La práctica recomendada es ajustar varios modelos (ARIMA, ETS, Holt-Winters, naive estacional, etc.), comparar sus criterios de información (AIC, AICc, BIC) y evaluar su capacidad predictiva por validación cruzada. La elección final debe basarse en el desempeño predictivo, no solo en el ajuste a los datos de entrenamiento.
+
+<br>
+
+##### **Documentar las decisiones** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Documentar las decisiones -->
+<!-- %%%%%%%%%%%%%% -->
+
+Cada transformación, cada elección de modelo y cada contraste deben quedar documentados en el código o en un informe complementario. Un análisis de series temporales implica muchas decisiones subjetivas (qué transformación aplicar, cuántas diferencias tomar, qué modelo elegir), y documentarlas permite reproducir el análisis y revisarlo críticamente.
+
+<br>
+
+##### **Usar `tsibble` y `fable` en flujos tidyverse** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Usar `tsibble` y `fable` en flujos tidyverse -->
+<!-- %%%%%%%%%%%%%% -->
+
+Si el análisis se integra con el resto del ecosistema tidyverse, conviene usar `tsibble` para almacenar las series y `fable` para ajustar y pronosticar modelos. Esta combinación ofrece una sintaxis coherente con el resto de las herramientas del tidyverse y facilita el encadenamiento de operaciones con `dplyr` y `ggplot2`.
+
+<br>
+
+##### **Preferir rendimientos en finanzas y elegir la distribución adecuada** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Preferir rendimientos en finanzas y elegir la distribución adecuada -->
+<!-- %%%%%%%%%%%%%% -->
+
+En el análisis de series financieras, trabajar con rendimientos logarítmicos, no con precios. En los modelos GARCH, elegir distribuciones que capturen las colas pesadas (t de Student o GED), no la normal estándar, que subestima la frecuencia de valores extremos.
+
+<br>
+
+##### **Fijar la semilla y documentar las versiones** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Fijar la semilla y documentar las versiones -->
+<!-- %%%%%%%%%%%%%% -->
+
+Para garantizar la reproducibilidad, usar `set.seed()` antes de cualquier simulación y documentar las versiones de R y de los paquetes utilizados. La función `sessionInfo()` permite obtener esta información al final de una sesión.
+
+<br>
+
+<div id="boxedtext">
+**Resumen del flujo de trabajo recomendado**
+
+1. **Explorar**: gráfico de la serie, descomposición, correlograma.
+2. **Transformar**: logaritmo si es necesario, diferenciación regular y estacional.
+3. **Verificar**: contraste de estacionariedad con ADF, KPSS, `ndiffs()` y `nsdiffs()`.
+4. **Ajustar**: modelo ARIMA, ETS o SARIMA, con selección automática o manual.
+5. **Diagnosticar**: `checkresiduals()`, Ljung-Box, normalidad, ARCH.
+6. **Comparar**: varios modelos con AIC, AICc, BIC y `tsCV()`.
+7. **Pronosticar**: `forecast()` con intervalos de confianza.
+8. **Evaluar**: `accuracy()` sobre el conjunto de validación.
+9. **Documentar**: decisiones, transformaciones, versiones de paquetes.
+</div>
+
+---
+
+### Recursos adicionales {#subsec:series-adv-recursos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.3                                         -->
+<!-- Recursos adicionales                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El análisis de series temporales es una disciplina amplia, y este capítulo solo cubre una introducción a sus herramientas principales. A continuación se presentan algunos recursos para el lector que quiera profundizar.
+
+<br>
+
+##### **Libros de referencia** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Libros de referencia -->
+<!-- %%%%%%%%%%%%%% -->
+
+- **Hyndman, R. J. y Athanasopoulos, G.** (2021). *Forecasting: Principles and Practice* (3.ª edición). OTexts. Disponible en línea de forma gratuita en `https://otexts.com/fpp3/`. Es la referencia estándar para el pronóstico en R, y cubre con detalle los modelos ARIMA, ETS, de suavizado exponencial y de series jerárquicas. Los ejemplos usan los paquetes `tsibble`, `fable` y `feasts`.
+
+- **Shumway, R. H. y Stoffer, D. S.** (2017). *Time Series Analysis and Its Applications: With R Examples* (4.ª edición). Springer. Cubre los fundamentos teóricos del análisis de series temporales con un enfoque aplicado y ejemplos en R.
+
+- **Box, G. E. P., Jenkins, G. M., Reinsel, G. C. y Ljung, G. M.** (2015). *Time Series Analysis: Forecasting and Control* (5.ª edición). Wiley. Es el libro clásico de la metodología ARIMA, escrito por los autores que desarrollaron la metodología.
+
+- **Hamilton, J. D.** (1994). *Time Series Analysis*. Princeton University Press. Es una referencia avanzada para el análisis econométrico de series temporales, con cobertura detallada de modelos VAR, raíces unitarias y cointegración.
+
+- **Enders, W.** (2014). *Applied Econometric Time Series* (4.ª edición). Wiley. Enfoque aplicado con énfasis en econometría de series temporales.
+
+- **Tsay, R. S.** (2010). *Analysis of Financial Time Series* (3.ª edición). Wiley. Cubre con detalle los modelos GARCH y sus aplicaciones a series financieras.
+
+<br>
+
+##### **Paquetes de R** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Paquetes de R -->
+<!-- %%%%%%%%%%%%%% -->
+
+- **`forecast`** : el paquete de referencia para el pronóstico clásico. Incluye `auto.arima()`, `ets()`, `forecast()`, `accuracy()`, `tsCV()` y muchas funciones auxiliares.
+
+- **`tsibble`** : estructura de datos para series temporales que extiende el `tibble` del tidyverse.
+
+- **`fable`** : modelos de pronóstico (ETS, ARIMA, etc.) en el ecosistema tidyverse.
+
+- **`feasts`** : herramientas de análisis exploratorio para series temporales (gráficos estacionales, autocorrelación, etc.).
+
+- **`rugarch`** : modelos GARCH y sus variantes, con funciones para especificación, ajuste, diagnóstico y pronóstico.
+
+- **`tseries`** : pruebas de raíz unitaria (ADF, KPSS), modelos GARCH básicos y funciones auxiliares.
+
+- **`urca`** : pruebas de raíz unitaria y cointegración, incluyendo la prueba HEGY para raíces estacionales.
+
+- **`zoo`** : series temporales irregulares y regulares, con indexación flexible.
+
+- **`xts`** : extensión de `zoo` optimizada para series temporales financieras, con funciones para subconjuntos por fecha.
+
+- **`vars`** : modelos VAR para series temporales multivariadas.
+
+- **`dynlm`** : modelos dinámicos de regresión lineal con retardos.
+
+- **`prophet`** : modelo de pronóstico desarrollado por Meta, adecuado para series con estacionalidad múltiple y datos faltantes.
+
+- **`sweep`** : herramientas para el flujo de trabajo tidyverse con series temporales (agregación, suavizado, etc.).
+
+<br>
+
+##### **Recursos en línea** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Recursos en línea -->
+<!-- %%%%%%%%%%%%%% -->
+
+- **CRAN Task View: Time Series Analysis** : una lista curada de paquetes de R para series temporales, organizada por categoría. Disponible en `https://cran.r-project.org/web/views/TimeSeries.html`.
+
+- **Rob J. Hyndman's blog** (`https://robjhyndman.com/hyndsight/`) : blog del autor de `forecast` y `fable`, con artículos sobre pronóstico, series temporales y buenas prácticas.
+
+- **Stack Overflow** (`https://stackoverflow.com/questions/tagged/r+time-series`) : preguntas y respuestas sobre series temporales en R.
+
+- **Cross Validated** (`https://stats.stackexchange.com/questions/tagged/time-series`) : preguntas y respuestas sobre estadística y series temporales.
+
+- **R-bloggers** (`https://www.r-bloggers.com/`) : agregador de blogs sobre R, con abundantes artículos sobre series temporales.
+
+<br>
+
+##### **Cursos y materiales didácticos** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Cursos y materiales didácticos -->
+<!-- %%%%%%%%%%%%%% -->
+- **Forecasting: Principles and Practice** (`https://otexts.com/fpp3/`) : el libro de Hyndman y Athanasopoulos, disponible gratuitamente en línea, con ejemplos, ejercicios y recursos adicionales.
+
+- **DataCamp** (`https://www.datacamp.com/`) : cursos interactivos sobre series temporales en R.
+
+- **Coursera** (`https://www.coursera.org/`) : cursos universitarios sobre análisis de series temporales.
+
+- **edX** (`https://www.edx.org/`) : cursos sobre pronóstico y análisis de series temporales.
+
+<br>
+
+##### **Datos para practicar** {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- Datos para practicar -->
+<!-- %%%%%%%%%%%%%% -->
+- **`AirPassengers`** : serie mensual de pasajeros de una aerolínea (1949-1960), incluida en R base.
+
+- **`USAccDeaths`** : serie mensual de muertes por accidentes en Estados Unidos (1973-1978), incluida en R base.
+
+- **`nhtemp`** : serie anual de temperaturas medias en New Haven (1912-1971), incluida en R base.
+
+- **`JohnsonJohnson`** : serie trimestral de ganancias de Johnson & Johnson (1960-1980), incluida en R base.
+
+- **`EuStockMarkets`** : serie diaria de índices bursátiles europeos (1991-1998), incluida en R base.
+
+- **`gas`**, **`wineind`**, **`woolyrnq`** : series del paquete `forecast`.
+
+- **`goog`** : serie diaria del precio de las acciones de Google, incluida en el paquete `fpp2`.
+
+- **`aus_accommodation`**, **`aus_retail`** : series del paquete `tsibbledata`, útiles para practicar con `tsibble`.
+
+- **`FANG`** : serie diaria de precios de las acciones de Facebook, Amazon, Netflix y Google, incluida en el paquete `fpp3`.
+
+<br>
+
+<div id="boxedtext">
+**📌 Sugerencia final**  
+
+El análisis de series temporales es una disciplina que se aprende con la práctica. La recomendación es comenzar con series sencillas (como `AirPassengers` o `USAccDeaths`), aplicar el flujo de trabajo completo que hemos presentado en el capítulo, y luego explorar series más complejas (con múltiples estacionalidades, valores atípicos o cambios estructurales) para profundizar en las herramientas avanzadas.
+
+La combinación de los paquetes `forecast`, `tsibble`, `fable` y `rugarch` cubre la mayor parte de las necesidades del análisis de series temporales en R, tanto en el enfoque clásico como en el tidyverse. El lector que domine estas herramientas estará preparado para abordar problemas reales en economía, finanzas, biología, ingeniería y otras disciplinas.
+</div>
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

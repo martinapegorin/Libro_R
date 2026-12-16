@@ -1,0 +1,656 @@
+## Programación funcional con apply
+
+```{r setup-C3P2, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Motivación: eficiencia y legibilidad {#sec:prog-motiv}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Motivación: eficiencia y legibilidad                                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La programación funcional es un paradigma que trata a las funciones como ciudadanos de primera clase: se pueden pasar como argumentos, devolver como resultados y almacenar en variables. En R, este paradigma se materializa en la familia de funciones `apply`, que permiten aplicar una función a cada elemento de una estructura de datos sin escribir bucles explícitos.
+
+Las ventajas de este enfoque son varias:
+
+- **Legibilidad:** el código expresa *qué* se quiere hacer, no *cómo* recorrerlo. Una llamada a `lapply(lista, mean)` dice directamente que se calcula la media de cada elemento de la lista, sin necesidad de describir el bucle.
+
+- **Concisión:** se evitan bucles y variables auxiliares. El código resultante es más corto y más fácil de leer.
+
+- **Menos errores:** se eliminan los errores típicos de los bucles, como índices fuera de rango, preasignación incorrecta o crecimiento ineficiente de vectores.
+
+- **Eficiencia:** las funciones de la familia `apply` están implementadas en C y suelen ser más rápidas que los bucles escritos en R. Aunque no siempre es así, en general la diferencia es notable.
+
+La idea central es que, en lugar de escribir un bucle que recorra los elementos y aplique una función a cada uno, se pasa la función como argumento a una función de orden superior que se encarga de la iteración.
+
+---
+
+### Funciones como objetos de primera clase {#sec:prog-fc}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Funciones como objetos de primera clase                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de entrar en la familia `apply`, es importante comprender que en R las funciones son **objetos como cualquier otro**. Se pueden asignar a variables, pasar como argumentos y devolver como resultados. Este concepto es el fundamento de toda la programación funcional en R.
+
+```{r}
+## Una función es un objeto
+f <- function(x) x^2
+class(f)
+
+## Se puede pasar como argumento
+aplicar_dos_veces <- function(funcion, x) {
+  funcion(funcion(x))
+}
+
+aplicar_dos_veces(f, 2)
+
+## Se puede devolver como resultado
+crear_suma <- function(n) {
+  function(x) x + n
+}
+
+suma_5 <- crear_suma(5)
+suma_5(10)
+```
+
+En este ejemplo, `f` es una función que se asigna a una variable. 
+Luego, `aplicar_dos_veces()` la recibe como argumento y la aplica dos veces al valor `x`. 
+Finalmente, `crear_suma()` devuelve una nueva función que suma un valor fijo. 
+Este tipo de construcción se conoce como **clausura** (*closure*), porque la función devuelta "recuerda" el valor de `n` del entorno donde fue creada.
+
+El hecho de que las funciones sean objetos de primera clase es lo que permite que la familia `apply` exista: estas funciones reciben otra función como argumento y se encargan de aplicarla a cada elemento de una estructura de datos.
+
+---
+
+### La familia apply: `apply()`, `lapply()`, `sapply()` {#sec:prog-apply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- La familia apply: `apply()`, `lapply()`, `sapply()`                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La familia `apply` es un conjunto de funciones que aplican una función a cada elemento o margen de una estructura de datos. Las tres más utilizadas son `apply()`, `lapply()` y `sapply()`.
+
+
+#### `apply()` {#subsec:prog-apply-apply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.1                                         -->
+<!-- `apply()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`apply()` aplica una función a los márgenes de una matriz o array. Su sintaxis es:
+
+`apply(X, MARGIN, FUN, ...)`
+
+donde:
+
+- `X` : una matriz o array.
+- `MARGIN` : un vector que indica los márgenes sobre los que se aplica la función. En una matriz, `1` corresponde a las filas y `2` a las columnas. En un array de dimensiones superiores, los márgenes se numeran según cada dimensión (`3` para la tercera dimensión, etc.). También es posible indicar varios márgenes a la vez, como `c(1, 2)`, para aplicar la función sobre la combinación de ambos.
+- `FUN` : la función a aplicar.
+- `...` : argumentos adicionales que se pasan a `FUN`.
+
+
+Consideremos una matriz de ejemplo y apliquemos distintas funciones sobre sus filas y columnas para ilustrar el uso de los márgenes.
+
+```{r}
+## Matriz de ejemplo
+m <- matrix(1:12, nrow = 3, ncol = 4)
+m
+## Suma de cada fila
+apply(m, 1, sum)
+
+## Media de cada columna
+apply(m, 2, mean)
+
+## Rango de cada columna
+apply(m, 2, range)
+```
+
+
+La aplicación de `sum()` sobre el margen 1 devuelve un vector de longitud 3 con la suma de cada fila, mientras que `mean()` sobre el margen 2 devuelve un vector de longitud 4 con la media de cada columna. 
+Al aplicar `range()` sobre las columnas, en cambio, el resultado es una matriz de 2x4, ya que esta función devuelve dos valores (mínimo y máximo) por cada columna.
+
+
+<br>
+
+###### `apply()` en arrays {-}
+<!-- %%%%%%%%%%%%%% -->
+<!-- `apply()` en arrays -->
+<!-- %%%%%%%%%%%%%% -->
+
+Del mismo modo que con las matrices, `apply()` puede utilizarse sobre arrays de dimensiones superiores. Consideremos, por ejemplo, un array de dimensiones 2x3x3, que puede interpretarse como tres capas (por ejemplo, tres años consecutivos) de una matriz de 2x3.
+
+```{r}
+## Array de dimensiones 2x3x3
+a <- array(1:18, dim = c(2, 3, 3))
+a
+
+## Suma de cada capa (margen 3)
+apply(a, 3, sum)
+
+## Suma sobre las filas de cada capa (margen c(2, 3))
+apply(a, c(2, 3), sum)
+
+## Media sobre la combinación de filas y columnas (margen c(1, 2))
+apply(a, c(1, 2), mean)
+```
+
+La aplicación de `sum()` sobre el margen 3 devuelve un vector de longitud 3 con la suma de cada capa. 
+Al aplicar `sum()` sobre los márgenes `c(2, 3)` se obtiene una matriz de 3x3, donde cada fila corresponde a una columna del array y cada columna a una capa. 
+Finalmente, al aplicar `mean()` sobre los márgenes `c(1, 2)` se obtiene un vector de longitud 3 con la media de los elementos de cada capa.
+
+---
+
+#### `lapply()` {#subsec:prog-apply-lapply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.2                                         -->
+<!-- `lapply()`                 				                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`lapply()` aplica una función a cada elemento de una lista o vector y devuelve **siempre una lista**. 
+Su sintaxis es:
+
+`lapply(X, FUN, ...)`
+
+La "l" inicial viene de *list*, porque el resultado es siempre una lista, independientemente del tipo de los resultados individuales.
+
+```{r}
+## Lista de vectores
+lista <- list(a = 1:5, b = 6:10, c = 11:15)
+
+## Suma de cada vector
+lapply(lista, sum)
+
+## Media de cada vector
+lapply(lista, mean)
+```
+
+La ventaja de `lapply()` es que el tipo de retorno es siempre el mismo (una lista), lo cual es predecible y seguro. 
+La desventaja es que, si los resultados son todos del mismo tipo, la lista puede ser innecesariamente complicada. 
+Para esos casos existe `sapply()`.
+
+---
+
+#### `sapply()` {#subsec:prog-apply-sapply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.3                                         -->
+<!-- `sapply()`                 				                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`sapply()` es una versión simplificada de `lapply()` que intenta devolver un vector o una matriz en lugar de una lista, cuando es posible. 
+Su sintaxis es:
+
+`sapply(X, FUN, ..., simplify = TRUE, USE.NAMES = TRUE)`
+
+La "s" inicial viene de *simplify*, porque simplifica el resultado siempre que puede.
+
+```{r}
+## sapply devuelve un vector
+sapply(lista, sum)
+
+## Con una función que devuelve un vector, devuelve una matriz
+sapply(lista, range)
+```
+
+En el primer caso, como cada resultado es un único número, `sapply()` devuelve un vector. 
+En el segundo, como cada resultado es un vector de dos elementos, `sapply()` devuelve una matriz con dos filas y tres columnas.
+
+
+<div class="recomendacion">
+**<span style="color: #FFD700;">⚠️ PRECAUCIÓN</span>**  
+`sapply()` es cómodo pero puede devolver resultados inesperados si la función no siempre devuelve el mismo tipo o la misma longitud de resultado. 
+Por ejemplo, si en una lista la función devuelve un número y en otra devuelve un vector, `sapply()` intentará simplificar y puede dar un resultado extraño. 
+En código de producción, es preferible `vapply()`, que permite especificar el tipo de retorno esperado y falla si no coincide.
+
+Veamos un caso concreto que ilustra este comportamiento. Consideremos una lista con dos elementos de distinto tipo, un número y una cadena de texto:
+
+```{r}
+## Lista con un número y un texto
+mi_lista <- list(a = 1, b = "texto")
+
+## sapply aplica la función identidad
+sapply(mi_lista, function(x) x)
+```
+</div>
+
+---
+
+### `vapply()` y `mapply()` {#sec:prog-vapply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- `vapply()` y `mapply()`                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las funciones presentadas en la sección anterior cubren la mayoría de los casos en los que se necesita aplicar una función a los elementos de una estructura de datos. 
+Sin embargo, presentan dos limitaciones que conviene conocer. 
+La primera es que `sapply()` no garantiza el tipo de retorno, lo que puede producir resultados inesperados si la función aplicada no devuelve siempre el mismo tipo o la misma longitud. 
+La segunda es que ninguna de ellas permite recorrer varios vectores en paralelo. 
+Las funciones `vapply()` y `mapply()` resuelven, respectivamente, cada una de estas limitaciones.
+
+
+#### `vapply()` {#subsec:prog-vapply-vapply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- `vapply()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`vapply()` cumple la misma función que `sapply()`, pero exige que el programador especifique de antemano el tipo y la longitud del resultado esperado mediante el argumento `FUN.VALUE`. 
+Si el resultado no coincide con lo especificado, la función produce un error. 
+Esta exigencia la convierte en una herramienta más segura y predecible, especialmente cuando se escribe código que debe ser robusto o que será reutilizado por otras personas.
+
+Su sintaxis es:
+
+`vapply(X, FUN, FUN.VALUE, ..., USE.NAMES = TRUE)`
+
+donde `FUN.VALUE` es un valor de ejemplo que indica el tipo y la longitud del resultado esperado. 
+Por ejemplo, `numeric(1)` indica un número de longitud 1, `numeric(2)` indica un vector de dos números, y `character(1)` indica una cadena de texto de longitud 1.
+
+```{r}
+## vapply con tipo numérico de longitud 1
+vapply(lista, sum, FUN.VALUE = numeric(1))
+
+# vapply con tipo numérico de longitud 2
+vapply(lista, range, FUN.VALUE = numeric(2))
+
+# vapply con tipo carácter
+vapply(lista, function(x) ifelse(mean(x) > 8, "alto", "bajo"), 
+       FUN.VALUE = character(1))
+```
+
+La ventaja de `vapply()` es que obliga al programador a pensar en el tipo de resultado esperado y detecta errores de forma temprana. 
+Es la opción recomendada cuando se escribe código que debe ser robusto.
+
+
+---
+
+#### `mapply()` {#subsec:prog-vapply-mapply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- `mapply()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`mapply()` aplica una función a múltiples vectores o listas **en paralelo**. 
+Es decir, toma el primer elemento de cada vector, aplica la función, luego el segundo elemento de cada uno, y así sucesivamente. 
+Su sintaxis es:
+
+`mapply(FUN, ..., MoreArgs = NULL, SIMPLIFY = TRUE, USE.NAMES = TRUE)`
+
+donde `...` son los vectores o listas sobre los que se aplica la función.
+
+```{r}
+## Sumar elementos correspondientes de dos vectores
+mapply(sum, 1:3, 4:6)
+
+## Crear una secuencia de potencias
+mapply(function(base, exp) base^exp, c(2, 3, 4), c(2, 3, 2))
+```
+
+En el primer caso, `mapply()` suma 1+4, 2+5 y 3+6, devolviendo el vector `c(5, 7, 9)`. 
+En el segundo, eleva 2^2, 3^3 y 4^2, devolviendo `c(4, 27, 16)`. 
+`mapply()` es útil cuando se necesita recorrer varios vectores a la vez, como cuando se combinan parámetros en una simulación.
+
+---
+
+
+### `tapply()` y `split()` {#sec:prog-tapply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- `tapply()` y `split()`                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las funciones de la familia `apply` vistas hasta ahora operan sobre listas, matrices o arrays. 
+Sin embargo, en el análisis de datos es muy frecuente necesitar aplicar una función a subconjuntos de un vector definidos por los niveles de un factor, o bien separar los datos en grupos para procesarlos por separado. 
+Las funciones `tapply()` y `split()` cubren precisamente estas dos necesidades y suelen utilizarse de forma complementaria.
+
+#### `tapply()` {#subsec:prog-tapply-tapply}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.1                                         -->
+<!-- `tapply()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`tapply()` aplica una función a subconjuntos de un vector, definidos por los niveles de un factor. 
+Es la herramienta base de R para calcular resúmenes por grupos, una operación extremadamente común en el análisis de datos económicos.
+
+Su sintaxis es:
+
+`tapply(X, INDEX, FUN, ..., simplify = TRUE)`
+
+donde:
+
+- `X` : el vector sobre el que se aplica la función.
+- `INDEX` : un factor (o una lista de factores) que define los grupos.
+- `FUN` : la función a aplicar a cada subconjunto.
+
+Consideremos un vector de edades y un vector que indica el grupo al que pertenece cada observación:
+
+```{r}
+## Datos de ejemplo
+edades <- c(25, 30, 35, 40, 28, 32)
+grupo <- c("A", "A", "B", "B", "A", "B")
+
+## Media de edades por grupo
+tapply(edades, grupo, mean)
+
+## Suma de edades por grupo
+tapply(edades, grupo, sum)
+```
+
+En este ejemplo, `tapply()` divide el vector `edades` en dos subconjuntos (los del grupo A y los del grupo B) y calcula la media de cada uno. 
+El resultado es un vector con nombres, donde cada nombre corresponde a un nivel del factor.
+
+---
+
+#### `split()` {#subsec:prog-tapply-split}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.2                                         -->
+<!-- `split()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`split()` divide un vector o data frame en una lista de subconjuntos según un factor. 
+Es, en cierto sentido, la operación inversa a la agregación: en lugar de resumir por grupos, separa los datos en grupos. 
+Su utilidad principal es que devuelve una lista que puede pasarse a funciones de la familia `apply` para aplicar operaciones más complejas a cada subconjunto.
+
+Su sintaxis es:
+
+`split(x, f, drop = FALSE, ...)`
+
+donde `x` es el objeto a dividir y `f` es el factor que define los grupos.
+
+```{r}
+## Dividir el vector de edades por grupo
+split(edades, grupo)
+
+## Combinar con lapply para calcular la media de cada subconjunto
+lapply(split(edades, grupo), mean)
+```
+
+La combinación `lapply(split(x, f), FUN)` es un patrón muy común en R y se conoce como **dividir-aplicar-combinar**: primero se divide el objeto en subconjuntos mediante `split()`, luego se aplica una función a cada subconjunto mediante `lapply()`, y finalmente se combinan los resultados en una única estructura. 
+Este patrón es la base de muchas operaciones de agregación y resulta especialmente útil cuando la función que se quiere aplicar es más compleja que una simple media o suma.
+
+---
+
+
+### Uso de funciones anónimas {#sec:prog-anonimas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Uso de funciones anónimas                                               -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En muchas ocasiones, la función que queremos aplicar no tiene nombre ni es necesario que lo tenga. En esos casos se usan **funciones anónimas**, que se definen directamente en la llamada a `apply` o `lapply`, sin asignarlas a ninguna variable.
+
+```{r}
+## Función anónima con lapply
+lapply(1:3, FUN = function(x) x^2 + 1)
+
+## Función anónima con sapply
+sapply(1:5, FUN =  function(x) ifelse(x %% 2 == 0, "par", "impar"))
+```
+
+En el primer ejemplo, la función `function(x) x^2 + 1` se define directamente en la llamada a `lapply()`. 
+No tiene nombre y solo existe durante esa llamada. 
+En el segundo, se usa una función anónima que clasifica cada número como par o impar.
+
+El uso de funciones anónimas es especialmente útil cuando la operación es simple y no se va a reutilizar. 
+Si la operación es compleja o se usa varias veces, conviene definirla como una función con nombre aparte, para mejorar la legibilidad del código.
+
+---
+
+### `do.call()` para consolidar resultados {#sec:prog-docall}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- `do.call()` para consolidar resultados                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`do.call()` construye y ejecuta una llamada a una función a partir de una lista de argumentos. 
+Es útil para consolidar los resultados de un `lapply` cuando cada elemento de la lista es a su vez una lista o un vector, y se quiere combinar todo en un único objeto.
+
+Su sintaxis es:
+
+`do.call(what, args, quote = FALSE, envir = parent.frame())`
+
+donde:
+
+- `what` : la función que se quiere llamar.
+- `args` : una lista con los argumentos que se pasarán a la función.
+
+```{r}
+## Lista de vectores
+lista <- list(c(1, 2), c(3, 4), c(5, 6))
+
+## Combinar todos los vectores en uno solo
+do.call(c, lista)
+
+## Combinar en una matriz por filas
+do.call(rbind, lista)
+
+## Combinar en una matriz por columnas
+do.call(cbind, lista)
+```
+
+En el primer caso, `do.call(c, lista)` es equivalente a `c(c(1, 2), c(3, 4), c(5, 6))`, es decir, concatena todos los vectores en uno. 
+En el segundo, `do.call(rbind, lista)` combina los vectores como filas de una matriz y en el tercero, los combina como columnas.
+
+`do.call()` es especialmente útil cuando el número de elementos de la lista no se conoce de antemano, porque permite construir la llamada dinámicamente sin tener que escribir los argumentos uno por uno. 
+Es un patrón muy común para consolidar los resultados de un `lapply` o de un `split`.
+
+---
+
+### Otras primitivas funcionales: `Reduce()`, `Filter()`, `Find()` {#sec:prog-otras}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Otras primitivas funcionales: `Reduce()`, `Filter()`, `Find()`                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Además de la familia `apply`, R base incluye otras funciones que implementan patrones clásicos de la programación funcional. 
+Las tres más importantes son `Reduce()`, `Filter()` y `Find()`.
+
+
+#### `Reduce()` {#subsec:prog-otras-split-reduce}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.1                                         -->
+<!-- `Reduce()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`Reduce()` aplica de forma acumulativa una **función binaria** (es decir, una función que toma dos argumentos) a los elementos de un vector o lista. 
+Primero aplica la función a los dos primeros elementos, luego al resultado y al tercero, y así sucesivamente hasta agotar la secuencia. 
+Su utilidad principal aparece cuando la operación no es asociativa (es decir, cuando el orden de aplicación importa) o cuando se quiere combinar una lista de objetos mediante una función que no tiene una versión vectorizada.
+
+
+Su sintaxis es:
+
+`Reduce(f, x, init, accumulate = FALSE)`
+
+donde:
+
+- `f` : la función binaria a aplicar.
+- `x` : el vector o lista sobre el que se aplica.
+- `init` : un valor inicial opcional.
+- `accumulate` : si es `TRUE`, devuelve todos los resultados intermedios en lugar de solo el final.
+
+
+Un caso típico es la combinación de una lista de data frames que comparten una columna en común. 
+La función `merge()` combina dos data frames a la vez, y no existe una versión que acepte una lista completa, por lo que `Reduce()` es la herramienta natural para extender la operación a cualquier número de tablas.
+
+```{r}
+## Lista de data frames que comparten una columna
+df1 <- data.frame(id = 1:3, x = c(10, 20, 30))
+df2 <- data.frame(id = 1:3, y = c(40, 50, 60))
+df3 <- data.frame(id = 1:3, z = c(70, 80, 90))
+
+## Combinar los tres data frames por la columna id
+Reduce(function(a, b) merge(a, b, by = "id"), list(df1, df2, df3))
+```
+
+La ventaja de `Reduce()` es que la operación se extiende de forma natural a cualquier número de data frames: basta con añadir elementos a la lista. 
+Sin `Reduce()`, habría que anidar manualmente las llamadas a `merge()`, lo que resulta engorroso y difícil de generalizar.
+
+
+<br>
+
+Otro caso donde `Reduce()` resulta útil es la aplicación de una operación no asociativa cuando se quiere controlar explícitamente la dirección y ver los pasos intermedios. 
+La resta, por ejemplo, da resultados distintos según se aplique de izquierda a derecha o de derecha a izquierda. 
+Además, con `accumulate = TRUE` podemos ver cómo se construye el resultado paso a paso, lo que ayuda a comprender el orden en que se van combinando los elementos.
+
+
+```{r}
+## Resta acumulativa de izquierda a derecha
+Reduce(`-`, 1:5)
+
+## Resta acumulativa de derecha a izquierda
+Reduce(`-`, 1:5, right = TRUE)
+
+
+## Pasos intermedios de la resta de izquierda a derecha
+Reduce(`-`, 1:5, accumulate = TRUE)
+
+## Pasos intermedios de la resta de derecha a izquierda
+Reduce(`-`, 1:5, right = TRUE, accumulate = TRUE)
+```
+
+Los dos primeros ejemplos muestran el resultado final de aplicar la resta en una dirección o en la otra. 
+Los dos últimos, con `accumulate = TRUE`, devuelven todos los resultados intermedios, lo que permite ver cómo se va construyendo el resultado en cada caso. En el primer caso (izquierda a derecha) los pasos son 1, -1, -4, -8 y -13; en el segundo (derecha a izquierda), los pasos son 5, 4, 2, -1 y -5.
+
+
+---
+
+#### `Filter()` {#subsec:prog-otras-split-filter}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.2                                         -->
+<!-- `Filter()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`Filter()` selecciona los elementos de un vector o lista que cumplen una condición, es decir, aquellos para los que la función predicado devuelve `TRUE`. Su sintaxis es:
+
+`Filter(f, x)`
+
+donde `f` es la función que actúa como predicado y `x` es el vector o la lista sobre la que se filtra.
+
+
+Consideremos primero el caso de un vector. Para conservar solo los números mayores que 5:
+
+```{r}
+## Filtrar números mayores que 5
+Filter(function(x) x > 5, 1:10)
+```
+
+En este caso, `Filter()` es equivalente a la indexación lógica: `(1:10)[(1:10) > 5]` produce el mismo resultado. 
+La ventaja de `Filter()` aparece cuando se trabaja con listas, donde la indexación lógica no es directa. 
+Por ejemplo, si queremos conservar solo aquellos vectores de una lista cuya suma supera 10:
+
+
+```{r}
+## Filtrar una lista de vectores, conservando solo aquellos cuya suma supera 10
+lista <- list(a = 1:3, b = 4:6, c = 7:9)
+Filter(function(v) sum(v) > 10, lista)
+```
+
+Aquí la condición no se aplica a cada elemento individual del vector, sino a cada vector completo dentro de la lista. 
+La indexación lógica no permitiría expresar esta operación de forma directa, porque el predicado opera sobre objetos completos y no sobre elementos atómicos. Por eso `Filter()` resulta especialmente útil en el contexto de listas y de estructuras anidadas.
+
+---
+
+#### `Find()` {#subsec:prog-otras-split-find}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.3                                         -->
+<!-- `Find()`                 				                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`Find()` devuelve el **primer** elemento que cumple una condición. 
+Si ninguno la cumple, devuelve `NULL`, salvo que se especifique otro valor mediante el argumento `nomatch`. 
+Su sintaxis es:
+
+`Find(f, x, right = FALSE, nomatch = NULL)`
+
+donde `right = TRUE` invierte la búsqueda, comenzando por el final en lugar del principio, y `nomatch` permite indicar qué devolver cuando no hay coincidencia.
+
+
+Veamos algunos ejemplos que ilustran su comportamiento:
+
+```{r}
+## Primer número mayor que 5
+Find(function(x) x > 5, 1:10)
+
+## Primer número par, buscando desde el final
+Find(function(x) x %% 2 == 0, 1:10, right = TRUE)
+
+## Sin coincidencia: devuelve NULL por defecto
+Find(function(x) x > 100, 1:10)
+
+## Sin coincidencia: valor personalizado con nomatch
+Find(function(x) x > 100, 1:10, nomatch = NA)
+```
+
+
+A diferencia de `Filter()`, que devuelve todos los elementos que cumplen la condición, `Find()` se detiene en cuanto encuentra el primero. 
+Esto lo hace útil cuando se busca una única coincidencia y no es necesario recorrer toda la estructura.
+
+
+<br>
+
+Estas tres funciones, `Reduce()`, `Filter()` y `Find()`, junto con la familia `apply` estudiada en las secciones anteriores, completan el repertorio básico de la programación funcional en R y permiten escribir código más expresivo y declarativo, sin recurrir a bucles explícitos.
+
+<!-- --- -->
+
+<!-- # Resumen del capítulo {#sec:resumen} -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 9                                                               -->
+<!-- Resumen del capítulo                                                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+<!-- En este capítulo hemos aprendido a: -->
+
+<!-- - Definir funciones propias en R, con argumentos, valores por defecto y documentación. -->
+<!-- - Comprender el ámbito (_scope_) y los entornos, y usar el operador `<<-` cuando es necesario modificar variables globales. -->
+<!-- - Usar el argumento `...` para aceptar un número arbitrario de argumentos y reenviarlos. -->
+<!-- - Escribir condicionales con `if`, `else`, `else if` e `ifelse()`. -->
+<!-- - Usar `switch()` para seleccionar entre múltiples alternativas. -->
+<!-- - Escribir bucles `for`, `while` y `repeat`, y controlarlos con `break` y `next`. -->
+<!-- - Evitar bucles cuando sea posible mediante operaciones vectorizadas y `Vectorize()`. -->
+<!-- - Comprender el paradigma de programación funcional y el concepto de funciones como objetos de primera clase. -->
+<!-- - Usar la familia `apply` (`apply`, `lapply`, `sapply`, `vapply`, `mapply`) para aplicar funciones a estructuras de datos. -->
+<!-- - Usar `tapply()` y `split()` para agrupar y dividir datos. -->
+<!-- - Escribir funciones anónimas y usarlas con `apply`. -->
+<!-- - Consolidar resultados con `do.call()`. -->
+<!-- - Aplicar otras primitivas funcionales: `Reduce()`, `Filter()` y `Find()`. -->
+
+<!-- Con estas herramientas, el lector está preparado para escribir código más modular, reutilizable y eficiente, y para abordar problemas que requieren operaciones repetitivas sobre conjuntos de datos. -->
+
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->

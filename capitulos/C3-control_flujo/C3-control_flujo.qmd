@@ -1,0 +1,7 @@
+---
+title: "Control de flujo y programación funcional"
+---
+
+{{< include C3_P1-CFyPF-control_flujo.qmd >}}
+
+{{< include C3_P2-CFyPF-programacion_funcional.qmd >}}

@@ -1,0 +1,1673 @@
+## Gráficos con ggplot2
+
+```{r setup-C5P2, include=FALSE}
+library(kableExtra)
+## Configuración global del documento (no se muestra en la salida)
+# knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.align = 'center')
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+# ## Generar traducciones en _bookdown.yml
+# bookdown_yml <- '
+# language:
+#   label:
+#     fig: "Figura "
+#     tab: "Tabla "
+#     eq: "Ecuación "
+#     thm: "Teorema "
+#     lem: "Lema "
+#     cor: "Corolario "
+#     prp: "Proposición "
+#     def: "Definición "
+#     exm: "Ejemplo "
+#     exr: "Ejercicio "
+#     proof: "Demostración "
+#     remark: "Observación "
+#     solution: "Solución "
+#     refs: "Referencias "
+#   ui:
+#     chapter_name: "Capítulo "
+# '
+# writeLines(bookdown_yml, "_bookdown.yml")
+```
+
+
+### Introducción {#sec:ggplot-intro}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 1                                                               -->
+<!-- Introducción                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En la Parte 1 de este capítulo estudiamos el **sistema gráfico base** de R: un sistema secuencial, en el que cada elemento del gráfico se añade con una función distinta y en el que el orden de las llamadas determina el resultado final. Ese sistema es directo, rápido y muy adecuado para gráficos de funciones matemáticas, figuras clásicas de cálculo y visualizaciones exploratorias. En la presente Parte 2 estudiaremos un segundo sistema, **`ggplot2`**, que parte de una filosofía completamente distinta: en lugar de describir **cómo** dibujar un gráfico paso a paso, se describe **qué** se quiere representar, y el sistema se encarga de los detalles.
+
+`ggplot2` es el paquete de visualización más utilizado del ecosistema **tidyverse**, y se ha convertido en el estándar de facto para la producción de gráficos estadísticos en R. Su popularidad se debe a tres razones principales: la coherencia de su sintaxis, la calidad estética de sus gráficos por defecto y la facilidad con la que se integra con el resto de las herramientas del tidyverse que ya hemos estudiado en capítulos anteriores.
+
+
+#### El modelo declarativo frente al modelo secuencial {#subsec:ggplot-intro-modelo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 1.1                                         -->
+<!-- El modelo declarativo frente al modelo secuencial     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Conviene comenzar por entender en qué se diferencia `ggplot2` del sistema base, porque esa diferencia es la que explica por qué merece la pena aprender un segundo sistema gráfico. En el sistema base, el usuario construye el gráfico **secuencialmente**: primero crea el lienzo con `plot()` o `curve()`, luego añade puntos con `points()`, líneas con `lines()`, áreas con `polygon()`, anotaciones con `text()`, etc. Cada elemento se dibuja en el momento en que se llama la función, y el gráfico es el resultado de una serie de operaciones sucesivas.
+
+En `ggplot2`, en cambio, el usuario construye el gráfico **declarativamente**: describe qué datos quiere representar, qué variables se mapean a cada estética (posición, color, tamaño, forma) y qué geometría debe usarse, y el sistema se encarga de generar el gráfico correspondiente. No hay un "lienzo" que se crea primero, ni una sucesión de funciones que se llaman una tras otra; hay una **especificación** del gráfico que se construye por capas mediante el operador `+`.
+
+Esta diferencia puede parecer abstracta, pero tiene consecuencias muy concretas. Por ejemplo, cambiar el color de todos los puntos en un gráfico de `ggplot2` requiere modificar una sola línea, mientras que en base R puede requerir cambiar varias llamadas. Del mismo modo, añadir una faceta que divida el gráfico en subgrupos es trivial en `ggplot2` y muy laborioso en base R. A cambio, construir una figura muy específica con muchas capas y anotaciones es más directo en base R, porque se controla cada detalle de forma explícita.
+
+---
+
+#### La gramática de gráficos {#subsec:ggplot-intro-gramatica}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 1.2                                         -->
+<!-- La gramática de gráficos                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+El modelo conceptual en el que se apoya `ggplot2` se conoce como **gramática de gráficos** (*grammar of graphics*), y fue formulado por Leland Wilkinson en su libro homónimo de 1999. La idea central es que cualquier gráfico estadístico puede descomponerse en un conjunto reducido de componentes independientes, que se combinan para producir la figura final. Los componentes principales son los siguientes:
+
+- **Datos** : el conjunto de observaciones que se quiere representar, habitualmente un data frame o una tibble.
+- **Mapeos estéticos** : la correspondencia entre las variables de los datos y las propiedades visuales del gráfico (posición, color, tamaño, forma, etc.).
+- **Geometrías** : el tipo de elemento gráfico que se dibuja para representar los datos (puntos, líneas, barras, áreas, etc.).
+- **Escalas** : la forma en que los valores de las variables se traducen en valores concretos de las estéticas (qué colores, qué tamaños, qué posiciones).
+- **Facetas** : la división del gráfico en subgráficos, uno por cada nivel de una o más variables categóricas.
+- **Temas** : el aspecto visual general del gráfico: colores de fondo, tipografía, ejes, cuadrículas, márgenes.
+
+Cada uno de estos componentes es **independiente** de los demás, y puede modificarse sin afectar a los otros. Esto es lo que hace que `ggplot2` sea tan expresivo: para cambiar el color de un gráfico, se modifica la escala correspondiente; para dividirlo en subgrupos, se añade una faceta; para cambiar el aspecto general, se aplica un tema distinto. Cada cambio afecta solo a la parte del gráfico que le corresponde, sin necesidad de reescribir el resto.
+
+---
+
+#### Instalación y carga {#subsec:ggplot-intro-instalacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 1.3                                         -->
+<!-- Instalación y carga                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`ggplot2` forma parte del metapaquete `tidyverse`, y se instala y carga como cualquier otro paquete:
+
+```{r, eval=FALSE}
+## Instalar solo ggplot2
+install.packages("ggplot2")
+
+## O instalar el metapaquete completo del tidyverse
+install.packages("tidyverse")
+```
+
+```{r, echo=FALSE}
+library(ggplot2)
+```
+
+Si el lector ya ha cargado `library(tidyverse)` en alguna parte del libro, `ggplot2` ya está disponible. En los ejemplos de este capítulo, usaremos `library(ggplot2)` de forma explícita para que el código sea autocontenido.
+
+---
+
+#### Conexión con tidy data {#subsec:ggplot-intro-tidydata}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 1.4                                         -->
+<!-- Conexión con tidy data                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`ggplot2` está diseñado para trabajar con **datos en formato tidy**, es decir, con data frames en los que cada variable ocupa una columna y cada observación ocupa una fila. Este formato ya lo presentamos en el capítulo 4, dedicado al tidyverse y a `dplyr`, y es la base sobre la que se construyen todos los gráficos de este capítulo.
+
+Esto significa que, antes de graficar con `ggplot2`, es habitual pasar los datos por una serie de operaciones de limpieza y transformación con `dplyr`: filtrar las observaciones de interés, seleccionar las variables relevantes, calcular nuevos campos con `mutate()`, agrupar y resumir con `group_by()` y `summarise()`. Solo después de estas operaciones se pasa la tibble resultante a `ggplot2` para graficarla. Este flujo de trabajo —**transformar y luego graficar**— es una de las características distintivas del tidyverse, y es una de las razones por las que `ggplot2` se integra tan bien con el resto del ecosistema.
+
+---
+
+#### Advertencia sobre qué cosas conviene seguir haciendo en base R {#subsec:ggplot-intro-advertencia}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 1.5                                         -->
+<!-- Advertencia sobre qué cosas conviene seguir haciendo en base R -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Antes de comenzar, conviene subrayar que `ggplot2` **no reemplaza** al sistema base, sino que lo complementa. Hay tareas para las que el sistema base es mucho más adecuado, y que conviene seguir haciendo con él:
+
+- **Gráficos de funciones matemáticas** : `curve()` y `plot()` con expresiones en términos de `x` son mucho más directos que cualquier equivalente en `ggplot2`. Para graficar $f(x) = x^2$ en un intervalo, `curve(x^2, from = -2, to = 2)` es insuperable.
+- **Figuras clásicas de cálculo** : rectas tangentes, áreas bajo curvas, sumas de Riemann y otras figuras del cálculo se construyen de forma natural con el sistema base, porque requieren un control muy fino sobre cada elemento.
+- **Curvas paramétricas y polares** : aunque es posible construirlas con `ggplot2`, el flujo de trabajo natural es generar los puntos con un vector de parámetros y dibujarlos con `plot(type = "l")`, como vimos en la Parte 1.
+- **Superficies 3D** : `persp()` y sus alternativas en base R son, en la actualidad, más directas que cualquier solución en ggplot2 (que requeriría recurrir a paquetes externos como `plotly` o `rayshader`).
+
+En cambio, `ggplot2` brilla en los siguientes casos:
+
+- **Gráficos estadísticos** : distribuciones, comparaciones entre grupos, series temporales, gráficos de dispersión con muchos puntos.
+- **Facetas** : dividir un gráfico en subgrupos según una o más variables categóricas.
+- **Coherencia estética** : aplicar el mismo estilo a varios gráficos de un mismo análisis.
+- **Integración con tidyverse** : pasar directamente de una tibble a un gráfico, sin conversiones intermedias.
+
+A lo largo de este capítulo, iremos indicando en cada sección cuándo conviene cada sistema, y mostraremos ejemplos comparativos que ilustren las diferencias.
+
+---
+
+### Estructura básica de un gráfico ggplot2 {#sec:ggplot-estructura}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 2                                                               -->
+<!-- Estructura básica de un gráfico ggplot2                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Un gráfico de `ggplot2` se construye a partir de **tres componentes mínimos**: un conjunto de datos, una especificación de los mapeos estéticos y una geometría. A estos tres componentes se añaden, opcionalmente, escalas, facetas y temas, que estudiaremos en las secciones siguientes.
+
+#### La función `ggplot()` {#subsec:ggplot-estructura-ggplot}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.1                                         -->
+<!-- La función ggplot()                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `ggplot()` es el punto de partida de todo gráfico. Su sintaxis básica es:
+
+`ggplot(data = NULL, mapping = aes(), ...)`
+
+donde:
+
+- **`data`** : el data frame o tibble que contiene los datos que se quieren representar. Puede ser `NULL` (valor por defecto) si se especifica en cada capa por separado, pero en la práctica conviene especificarlo aquí.
+- **`mapping`** : una lista de mapeos estéticos creada con `aes()`, que indica qué variable de los datos se asigna a qué estética del gráfico. También puede ser la función `aes()` sin argumentos si se especifican en cada capa por separado.
+- **`...`** : argumentos adicionales, que en la práctica se usan poco. Los más habituales son `environment`, que controla el entorno donde se evalúan las expresiones, y `inherit.aes`, que controla si las capas heredan los mapeos de la llamada principal.
+
+La llamada a `ggplot()` por sí sola **no dibuja nada**: solo crea un objeto de clase `ggplot` que contiene la información básica del gráfico. Es la adición de capas lo que produce la figura final, y esto se hace con el operador `+`, como veremos en la subsección siguiente.
+
+#### El operador `+` como constructor de capas {#subsec:ggplot-estructura-mas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.2                                         -->
+<!-- El operador `+` como constructor de capas            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En el sistema base, los elementos se añaden a un gráfico con funciones como `points()`, `lines()` o `polygon()` que actúan sobre el gráfico activo. En `ggplot2`, los elementos se añaden con el **operador `+`**, que combina capas para producir un único objeto gráfico. La idea es que un gráfico de `ggplot2` es la **suma** de sus componentes: los datos, los mapeos, las geometrías, las escalas, las facetas y los temas.
+
+```{r}
+## Un gráfico de ggplot2 es la suma de sus componentes
+p <- ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point()
+
+p
+```
+
+En este ejemplo, `ggplot(data = mtcars, mapping = aes(x = wt, y = mpg))` crea el objeto gráfico básico, y `geom_point()` añade una capa de puntos. El operador `+` combina las dos partes en un único objeto, que se asigna a la variable `p` y se imprime al evaluarla.
+
+Una de las ventajas del operador `+` es que **permite construir el gráfico por partes**. Se puede comenzar con la estructura básica, guardarla en una variable, e ir añadiendo capas en llamadas sucesivas, modificando el objeto original:
+
+```{r, eval=FALSE}
+p <- ggplot(data = mtcars, mapping = aes(x = wt, y = mpg))
+
+p <- p + geom_point()
+
+p <- p + labs(title = "Peso y consumo de combustible")
+
+p
+```
+
+Este estilo es especialmente útil cuando se está explorando un conjunto de datos y se quiere ir modificando el gráfico de forma incremental. También permite guardar gráficos en variables y reutilizarlos en distintos contextos, como veremos más adelante.
+
+---
+
+#### Un primer ejemplo {#subsec:ggplot-estructura-ejemplo}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 2.3                                         -->
+<!-- Un primer ejemplo                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Veamos un ejemplo completo y mínimo, que ilustra los tres componentes básicos: datos, mapeos y geometría.
+
+```{r}
+## Gráfico de dispersión básico con ggplot2
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point()
+```
+
+El resultado es un gráfico de dispersión con el peso de los automóviles (`wt`) en el eje horizontal y el consumo de combustible (`mpg`) en el eje vertical. Cada punto representa un automóvil del conjunto de datos `mtcars`.
+
+Algunas observaciones sobre este primer gráfico:
+
+- **Los ejes se etiquetan automáticamente** con el nombre de las variables usadas en los mapeos. En este caso, `wt` y `mpg`, que son los nombres de las columnas del data frame.
+- **La estética por defecto** es un tema gris con fondo blanco y cuadrícula blanca, que es el tema por defecto de ggplot2 (`theme_gray()`). Este estilo es diferente al del sistema base, que usa fondo blanco con ejes negros, y volveremos sobre él en la sección de temas.
+- **No hay leyenda**, porque no se ha mapeado ninguna variable a una estética adicional (color, tamaño, forma). Las leyendas aparecen automáticamente cuando se mapean variables a estéticas no posicionales, como veremos en la sección de mapeos estéticos.
+
+Para comparar con el sistema base, el equivalente en `plot()` sería:
+
+```{r, eval=FALSE}
+plot(mtcars$wt, mtcars$mpg)
+```
+
+La diferencia principal es que en `ggplot2` los datos y los mapeos se declaran **una sola vez** en la llamada a `ggplot()`, y luego se añaden las capas. En base R, los datos y los mapeos se especifican **en cada llamada** a una función gráfica.
+
+---
+
+### Mapeos estéticos (`aes`) {#sec:ggplot-aes}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 3                                                               -->
+<!-- Mapeos estéticos (`aes`)                                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los **mapeos estéticos** son la correspondencia entre las variables de los datos y las propiedades visuales del gráfico. Se especifican con la función `aes()`, que es una de las piezas centrales de ggplot2 y la que establece la diferencia más importante respecto al sistema base.
+
+
+#### Qué es un mapeo estético {#subsec:ggplot-aes-que}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.1                                         -->
+<!-- Qué es un mapeo estético                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Un mapeo estético es una regla que asocia una **variable** de los datos a una **propiedad visual** del gráfico. Por ejemplo, asignar la variable `cyl` (número de cilindros) al color de los puntos significa que cada valor distinto de `cyl` se representará con un color diferente. Asignar `wt` (peso) al tamaño de los puntos significa que los puntos más pesados serán más grandes.
+
+El mapeo se especifica con la función `aes()`, cuyos argumentos son pares `estética = variable`. Por ejemplo, `aes(x = wt, y = mpg, color = cyl)` indica que `wt` se asigna al eje horizontal, `mpg` al eje vertical y `cyl` al color de los puntos.
+
+```{r}
+## Mapeo de tres variables a tres estéticas
+ggplot(data = mtcars, 
+       mapping = aes(x = wt, y = mpg, 
+                     color = factor(cyl))) +
+  geom_point()
+```
+
+El resultado es un gráfico de dispersión en el que cada punto tiene un color distinto según el número de cilindros del automóvil. Además, ggplot2 genera automáticamente una **leyenda** que asocia cada color con su valor de `cyl`.
+
+--- 
+
+#### Estéticas más habituales {#subsec:ggplot-aes-esteticas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.2                                         -->
+<!-- Estéticas más habituales                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`ggplot2` reconoce un conjunto amplio de estéticas, que se pueden agrupar en varias categorías:
+
+**Estéticas posicionales** :
+- **`x`** : posición en el eje horizontal.
+- **`y`** : posición en el eje vertical.
+- **`xmin`, `xmax`, `ymin`, `ymax`** : límites para geometrías que ocupan regiones (rectángulos, áreas).
+- **`xend`, `yend`** : puntos de destino para geometrías de segmentos y flechas.
+
+**Estéticas de color** :
+- **`color`** : color del borde o del punto. Se usa en `geom_point()`, `geom_line()`, `geom_text()`, etc.
+- **`fill`** : color de relleno. Se usa en `geom_bar()`, `geom_histogram()`, `geom_boxplot()`, `geom_area()`, etc.
+- **`alpha`** : transparencia, con valores entre 0 y 1.
+
+**Estéticas de forma** :
+- **`shape`** : forma de los puntos. Equivalente al argumento `pch` del sistema base.
+- **`size`** : tamaño de los puntos o del texto.
+- **`linetype`** : tipo de línea. Equivalente al argumento `lty` del sistema base.
+- **`linewidth`** : grosor de línea. Equivalente al argumento `lwd` del sistema base.
+
+**Estética de agrupamiento** :
+- **`group`** : agrupa las observaciones para que se dibujen como una sola serie. Se usa principalmente en `geom_line()` cuando se quieren dibujar varias series distintas.
+
+El siguiente ejemplo ilustra varias de estas estéticas a la vez:
+
+```{r}
+## Mapeo de varias estéticas simultáneamente
+ggplot(data = mtcars,
+       mapping = aes(x = wt, y = mpg,
+                     color = factor(cyl),
+                     size = hp)) +
+  geom_point(alpha = 0.7)
+```
+
+En este gráfico, el color de los puntos indica el número de cilindros, el tamaño indica la potencia (`hp`) y la transparencia se fija en 0.7 para todos los puntos. Obsérvese que `alpha = 0.7` está **fuera** de `aes()`, porque es un valor fijo, no un mapeo a una variable. Esta distinción es importante y la discutimos en la subsección siguiente.
+
+--- 
+
+#### Valores fijos vs. mapeos {#subsec:ggplot-aes-fijos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.3                                         -->
+<!-- Valores fijos vs. mapeos                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una de las fuentes más frecuentes de confusión al comenzar con ggplot2 es la diferencia entre especificar una estética **dentro** de `aes()` y especificarla **fuera** de `aes()`. La regla es la siguiente:
+
+- **Dentro de `aes()`** : se mapea una **variable** de los datos a la estética. ggplot2 usará la escala correspondiente para traducir los valores de la variable a valores concretos de la estética, y generará una leyenda.
+- **Fuera de `aes()`** : se especifica un **valor fijo** para la estética. ggplot2 usará ese valor para todos los elementos de la capa, y no generará ninguna leyenda.
+
+Veamos la diferencia con dos ejemplos:
+
+```{r}
+## Color como valor fijo (fuera de aes)
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point(color = "darkblue")
+```
+
+```{r}
+## Color como mapeo (dentro de aes)
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point(aes(color = factor(cyl)))
+```
+
+En el primer caso, todos los puntos son azules y no hay leyenda. En el segundo caso, cada punto tiene un color distinto según el número de cilindros, y aparece una leyenda. La diferencia es sutil en el código, pero muy importante en el resultado.
+
+Este es un cambio de mentalidad respecto al sistema base, donde los argumentos `col`, `pch`, `cex` etc. siempre se especifican como **valores** (nombres de colores, números, etc.), nunca como variables. En ggplot2, en cambio, la distinción entre "valor" y "mapeo" es explícita y fundamental.
+
+---
+
+#### Comparación con el sistema base {#subsec:ggplot-aes-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 3.4                                         -->
+<!-- Comparación con el sistema base                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para un lector que ya conoce el sistema base, la siguiente tabla resume las equivalencias entre los argumentos más habituales de `plot()`, `points()` y `lines()` y las estéticas de ggplot2:
+
+```{r, echo=FALSE}
+tabla_equiv <- data.frame(
+  Sistema_base = c("`col`", "`bg`", "`pch`", "`cex`", "`lty`", "`lwd`", "`x`, `y`"),
+  ggplot2 = c("`color`", "`fill`", "`shape`", "`size`", "`linetype`", "`linewidth`", "`x`, `y`"),
+  Comentario = c(
+    "Color del borde o del punto",
+    "Color de relleno de áreas y barras",
+    "Forma de los puntos (0 a 25)",
+    "Tamaño del símbolo",
+    "Tipo de línea (1 = sólida, 2 = discontinua, etc.)",
+    "Grosor de línea",
+    "Posición en los ejes"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla_equiv,
+  escape = FALSE,
+  col.names = c("Sistema base", "ggplot2", "Comentario"),
+  align = "l"
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = "6em") |>
+  kableExtra::column_spec(2, width = "6em") |>
+  kableExtra::column_spec(3, width = "20em")
+```
+
+La diferencia fundamental es que en ggplot2 cada estética puede ser un **valor fijo** o un **mapeo a una variable**, según esté fuera o dentro de `aes()`. En base R, en cambio, los argumentos son siempre valores (no variables), y si se quiere mapear una variable a un color, hay que construir el vector de colores a mano.
+
+---
+
+### Geometrías (`geom_*`) {#sec:ggplot-geoms}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 4                                                               -->
+<!-- Geometrías (`geom_*`)                                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las **geometrías** son los elementos gráficos que se dibujan para representar los datos: puntos, líneas, barras, áreas, etc. Cada geometría corresponde a una función cuyo nombre comienza con `geom_` y que se añade al gráfico con el operador `+`. En esta sección presentamos las geometrías más utilizadas, agrupadas por tipo de gráfico, y las comparamos con sus equivalentes en el sistema base.
+
+#### Dispersión: `geom_point()` y `geom_jitter()` {#subsec:ggplot-geoms-point}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.1                                         -->
+<!-- Dispersión: geom_point() y geom_jitter()              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La geometría de dispersión es una de las más utilizadas. `geom_point()` dibuja un punto por cada observación, en la posición indicada por los mapeos `x` e `y`. Es el equivalente a `plot()` o `points()` del sistema base.
+
+```{r}
+## Dispersión básica
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point()
+```
+
+Cuando hay muchos puntos muy cercanos entre sí, se superponen y la lectura del gráfico se vuelve difícil. En esos casos se usa `geom_jitter()`, que añade un pequeño desplazamiento aleatorio a cada punto para separarlos visualmente:
+
+```{r}
+## Dispersión con jitter para evitar la superposición
+ggplot(data = mtcars, mapping = aes(x = factor(cyl), y = mpg)) +
+  geom_jitter(width = 0.15, height = 0, alpha = 0.7)
+```
+
+En este ejemplo, la variable `cyl` se mapea a `x`, pero como es una variable categórica (o al menos discreta), los puntos se superponen en pocas posiciones horizontales. El argumento `width = 0.15` indica cuánto se desplazan los puntos horizontalmente, y `height = 0` indica que no se desplazan verticalmente (para no distorsionar el valor de `mpg`).
+
+Para añadir una recta de regresión sobre el gráfico, se usa `geom_smooth()`, que ajusta un modelo y lo dibuja como una línea:
+
+```{r}
+## Dispersión con recta de regresión
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = TRUE)
+```
+
+El argumento `method = "lm"` indica que se ajuste un modelo lineal; `se = TRUE` indica que se dibuje la banda de confianza alrededor de la recta. Otros métodos habituales son `method = "loess"` (regresión local, valor por defecto para menos de 1000 puntos) y `method = "gam"` (modelos aditivos generalizados).
+
+---
+
+#### Líneas y series: `geom_line()` y `geom_path()` {#subsec:ggplot-geoms-line}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.2                                         -->
+<!-- Líneas y series: geom_line() y geom_path()            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`geom_line()` conecta los puntos **en el orden de la variable `x`**, lo que la hace adecuada para series temporales y funciones. `geom_path()` los conecta **en el orden en que aparecen en los datos**, lo que la hace adecuada para trayectorias y curvas paramétricas.
+
+```{r}
+## Serie temporal con geom_line()
+datos_serie <- data.frame(
+  anio = 2010:2023,
+  valor = c(100, 105, 112, 118, 125, 135, 142, 150, 160, 172, 185, 200, 218, 240)
+)
+
+ggplot(data = datos_serie, mapping = aes(x = anio, y = valor)) +
+  geom_line(linewidth = 1.2, color = "darkblue") +
+  geom_point(size = 2, color = "darkblue")
+```
+
+El resultado es un gráfico de líneas con puntos marcados en cada observación. La combinación de `geom_line()` y `geom_point()` es habitual para series temporales, porque la línea muestra la tendencia y los puntos indican las observaciones.
+
+Para dibujar varias series en un mismo gráfico, se mapea la variable que distingue las series a la estética `color` o `group`:
+
+```{r}
+## Varias series en un mismo gráfico
+datos_multi <- data.frame(
+  anio = rep(2010:2023, 2),
+  valor = c(100, 105, 112, 118, 125, 135, 142, 150, 160, 172, 185, 200, 218, 240,
+            80, 82, 85, 88, 92, 96, 100, 105, 110, 116, 122, 130, 138, 148),
+  serie = rep(c("A", "B"), each = 14)
+)
+
+ggplot(data = datos_multi, mapping = aes(x = anio, y = valor, color = serie)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 2)
+```
+
+Cuando se mapea una variable a `color`, ggplot2 dibuja una línea distinta por cada valor de esa variable y añade una leyenda automáticamente. Si en cambio solo se quiere agrupar las líneas sin colorearlas, se usa la estética `group`.
+
+---
+
+#### Barras: `geom_bar()` y `geom_col()` {#subsec:ggplot-geoms-bar}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.3                                         -->
+<!-- Barras: geom_bar() y geom_col()                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`ggplot2` distingue dos geometrías para gráficos de barras:
+
+- **`geom_bar()`** : cuenta las observaciones de cada categoría y dibuja barras con las frecuencias. Es el equivalente a `barplot(table(x))` del sistema base.
+- **`geom_col()`** : toma los valores de una variable `y` y los dibuja como alturas de las barras. Es el equivalente a `barplot(x)` cuando ya se tienen las alturas.
+
+```{r}
+## Barras con geom_bar() (conteo)
+ggplot(data = mtcars, mapping = aes(x = factor(cyl))) +
+  geom_bar(fill = "steelblue") +
+  labs(x = "Cilindros", y = "Frecuencia")
+```
+
+```{r}
+## Barras con geom_col() (alturas ya calculadas)
+datos_barras <- data.frame(
+  producto = c("A", "B", "C", "D"),
+  ventas = c(120, 200, 150, 180)
+)
+
+ggplot(data = datos_barras, mapping = aes(x = producto, y = ventas)) +
+  geom_col(fill = "steelblue") +
+  labs(x = "Producto", y = "Ventas")
+```
+
+Para barras agrupadas según una segunda variable categórica, se mapea esa variable a `fill`:
+
+```{r}
+## Barras agrupadas
+datos_agrup <- data.frame(
+  producto = rep(c("A", "B", "C", "D"), 2),
+  ventas = c(120, 200, 150, 180, 90, 160, 140, 130),
+  region = rep(c("Norte", "Sur"), each = 4)
+)
+
+ggplot(data = datos_agrup, mapping = aes(x = producto, y = ventas, fill = region)) +
+  geom_col(position = "dodge") +
+  labs(x = "Producto", y = "Ventas", fill = "Región")
+```
+
+El argumento `position = "dodge"` coloca las barras de cada grupo una al lado de la otra. Otras opciones son `position = "stack"` (valor por defecto, apiladas) y `position = "fill"` (apiladas y normalizadas a 1).
+
+---
+
+#### Histogramas y densidades: `geom_histogram()` y `geom_density()` {#subsec:ggplot-geoms-hist}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.4                                         -->
+<!-- Histogramas y densidades: geom_histogram() y geom_density() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`geom_histogram()` construye un histograma a partir de una variable numérica. Los intervalos se controlan con el argumento `bins` o con `binwidth`, según se prefiera especificar el número de intervalos o su amplitud.
+
+```{r}
+## Histograma con geom_histogram()
+ggplot(data = mtcars, mapping = aes(x = mpg)) +
+  geom_histogram(bins = 15, fill = "steelblue", color = "white") +
+  labs(x = "Rendimiento (mpg)", y = "Frecuencia")
+```
+
+Para superponer una estimación de densidad, se usa `geom_density()`. A diferencia de `geom_histogram()`, que cuenta frecuencias, `geom_density()` calcula una densidad estimada, y el resultado es una curva suave:
+
+```{r}
+## Densidad estimada
+ggplot(data = mtcars, mapping = aes(x = mpg)) +
+  geom_density(fill = "steelblue", alpha = 0.5) +
+  labs(x = "Rendimiento (mpg)", y = "Densidad")
+```
+
+Para comparar las distribuciones de varios grupos, se mapea la variable categórica a `fill` o `color`:
+
+```{r}
+## Densidades superpuestas por grupo
+ggplot(data = mtcars, mapping = aes(x = mpg, fill = factor(cyl))) +
+  geom_density(alpha = 0.4) +
+  labs(x = "Rendimiento (mpg)", y = "Densidad", fill = "Cilindros")
+```
+
+---
+
+#### Diagramas de caja y violín: `geom_boxplot()` y `geom_violin()` {#subsec:ggplot-geoms-box}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.5                                         -->
+<!-- Diagramas de caja y violín: geom_boxplot() y geom_violin() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`geom_boxplot()` dibuja un diagrama de caja, que resume la distribución de una variable numérica mediante los cuartiles, la mediana y los valores atípicos. `geom_violin()` dibuja una versión suavizada del diagrama de caja, en la que la forma refleja la densidad de la distribución.
+
+```{r}
+## Diagrama de caja
+ggplot(data = mtcars, mapping = aes(x = factor(cyl), y = mpg)) +
+  geom_boxplot(fill = "steelblue") +
+  labs(x = "Cilindros", y = "Rendimiento (mpg)")
+```
+
+```{r}
+## Diagrama de violín
+ggplot(data = mtcars, mapping = aes(x = factor(cyl), y = mpg)) +
+  geom_violin(fill = "steelblue", alpha = 0.7) +
+  labs(x = "Cilindros", y = "Rendimiento (mpg)")
+```
+
+También se pueden combinar ambas geometrías en un mismo gráfico, superponiendo los diagramas de caja sobre los violines:
+
+```{r}
+## Violín con diagrama de caja superpuesto
+ggplot(data = mtcars, mapping = aes(x = factor(cyl), y = mpg)) +
+  geom_violin(fill = "lightblue", alpha = 0.5) +
+  geom_boxplot(width = 0.15, fill = "white") +
+  labs(x = "Cilindros", y = "Rendimiento (mpg)")
+```
+
+---
+
+#### Áreas: `geom_area()` y `geom_ribbon()` {#subsec:ggplot-geoms-area}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.6                                         -->
+<!-- Áreas: geom_area() y geom_ribbon()                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`geom_area()` dibuja un área bajo una curva y es útil para representar acumulaciones a lo largo del tiempo. `geom_ribbon()` dibuja una banda entre dos curvas, definidas por `ymin` e `ymax`, y se usa para representar intervalos de confianza o rangos.
+
+```{r}
+## Área bajo una curva
+datos_area <- data.frame(
+  x = seq(0, 10, length.out = 100),
+  y = dnorm(seq(0, 10, length.out = 100), mean = 5, sd = 1.5)
+)
+
+ggplot(data = datos_area, mapping = aes(x = x, y = y)) +
+  geom_area(fill = "steelblue", alpha = 0.5) +
+  labs(x = "x", y = "Densidad")
+```
+
+---
+
+#### Rectas auxiliares: `geom_hline()`, `geom_vline()`, `geom_abline()` {#subsec:ggplot-geoms-hline}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.7                                         -->
+<!-- Rectas auxiliares: geom_hline(), geom_vline(), geom_abline() -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`ggplot2` proporciona tres geometrías para añadir rectas auxiliares a un gráfico. Su sintaxis es similar a la de `abline()` del sistema base:
+
+- **`geom_hline(yintercept = valor)`** : línea horizontal.
+- **`geom_vline(xintercept = valor)`** : línea vertical.
+- **`geom_abline(intercept = a, slope = b)`** : línea con intercepto y pendiente.
+
+```{r}
+## Recta horizontal de referencia
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  geom_hline(yintercept = mean(mtcars$mpg), linetype = "dashed", color = "darkred") +
+  labs(x = "Peso", y = "Rendimiento (mpg)")
+```
+
+Estas geometrías son útiles para marcar valores de referencia (medias, medianas, umbrales) y para añadir asíntotas o líneas notables.
+
+---
+
+#### Texto y etiquetas: `geom_text()` y `geom_label()` {#subsec:ggplot-geoms-text}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.8                                         -->
+<!-- Texto y etiquetas: geom_text() y geom_label()         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`geom_text()` añade etiquetas de texto en las posiciones de los datos. `geom_label()` hace lo mismo, pero dibuja un rectángulo alrededor del texto, lo que mejora la legibilidad cuando las etiquetas se superponen a otros elementos.
+
+```{r}
+## Etiquetas de texto sobre los puntos
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  geom_text(aes(label = rownames(mtcars)), size = 2.5, vjust = -0.5) +
+  labs(x = "Peso", y = "Rendimiento (mpg)")
+```
+
+El argumento `label` dentro de `aes()` indica qué variable o vector contiene el texto de cada etiqueta. En este caso, se usan los nombres de las filas del data frame `mtcars`, que corresponden a los modelos de automóvil.
+
+Para evitar que las etiquetas se superpongan entre sí, se puede usar el paquete **`ggrepel`**, que ajusta las posiciones de las etiquetas de forma automática:
+
+```{r, eval=FALSE}
+library(ggrepel)
+
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  geom_text_repel(aes(label = rownames(mtcars)), size = 2.5) +
+  labs(x = "Peso", y = "Rendimiento (mpg)")
+```
+
+---
+
+#### Mapas de calor: `geom_tile()` {#subsec:ggplot-geoms-tile}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.9                                         -->
+<!-- Mapas de calor: geom_tile()                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`geom_tile()` dibuja un rectángulo por cada combinación de dos variables categóricas (o discretas), y rellena cada rectángulo con un color proporcional a una tercera variable. Es el equivalente a `image()` del sistema base.
+
+```{r}
+## Mapa de calor
+datos_tile <- expand.grid(
+  fila = c("A", "B", "C"),
+  columna = c("X", "Y", "Z")
+)
+datos_tile$valor <- c(1, 3, 5, 2, 4, 6, 3, 5, 7)
+
+ggplot(data = datos_tile, mapping = aes(x = columna, y = fila, fill = valor)) +
+  geom_tile(color = "white") +
+  scale_fill_gradient(low = "lightblue", high = "darkblue") +
+  labs(x = NULL, y = NULL)
+```
+
+---
+
+#### Curvas de nivel: `geom_contour()` {#subsec:ggplot-geoms-contour}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.10                                        -->
+<!-- Curvas de nivel: geom_contour()                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`geom_contour()` dibuja las curvas de nivel de una función de dos variables, y `geom_contour_filled()` las dibuja con relleno. Son los equivalentes a `contour()` y `filled.contour()` del sistema base.
+
+```{r}
+## Curvas de nivel
+datos_contour <- expand.grid(
+  x = seq(-3, 3, length.out = 50),
+  y = seq(-3, 3, length.out = 50)
+)
+datos_contour$z <- exp(-datos_contour$x^2 - datos_contour$y^2)
+
+ggplot(data = datos_contour, mapping = aes(x = x, y = y, z = z)) +
+  geom_contour(color = "darkblue") +
+  labs(x = "x", y = "y")
+```
+
+A diferencia de `contour()` del sistema base, que espera tres vectores (`x`, `y`, `z`), `geom_contour()` espera una tibble en la que cada fila corresponda a una combinación de `x`, `y` y `z`, es decir, una tabla en formato largo. Este es un ejemplo típico de cómo ggplot2 requiere que los datos estén en formato tidy antes de graficarlos.
+
+---
+
+#### Lo que ggplot2 no cubre directamente {#subsec:ggplot-geoms-limitaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 4.11                                        -->
+<!-- Lo que ggplot2 no cubre directamente                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Aunque ggplot2 es extremadamente versátil, hay algunas cosas que no cubre directamente y para las que el sistema base sigue siendo más adecuado:
+
+- **Gráficos de funciones matemáticas puras.** Aunque existe `stat_function()`, que permite dibujar una función sobre un rango de `x`, no es tan directo como `curve()`. Para gráficos rápidos de funciones, el sistema base es más cómodo.
+- **Curvas paramétricas y polares.** Se pueden construir con `geom_path()` o `geom_line()` a partir de una tabla de puntos, pero requieren generar previamente las coordenadas, lo que hace que el código sea menos directo.
+- **Superficies 3D.** No hay una geometría equivalente a `persp()` en ggplot2. Para superficies 3D, hay que recurrir a paquetes como `plotly`, `rayshader` o `rgl`, que extienden ggplot2 o implementan su propio sistema.
+- **Diagramas con anotaciones muy específicas.** Los gráficos que requieren muchas anotaciones, flechas, polígonos con agujeros, etc., son más directos en el sistema base, donde cada elemento se controla de forma explícita.
+
+En todos estos casos, la recomendación es usar el sistema base, y reservar ggplot2 para los gráficos estadísticos y las visualizaciones que se benefician de su modelo declarativo.
+
+---
+
+### Transformaciones estadísticas (`stat_*`) {#sec:ggplot-stats}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 5                                                               -->
+<!-- Transformaciones estadísticas (`stat_*`)                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En ggplot2, cada geometría puede asociarse a una **transformación estadística** que se aplica a los datos antes de dibujarlos. Por ejemplo, `geom_bar()` cuenta las observaciones de cada categoría antes de dibujar las barras, `geom_histogram()` agrupa los valores en intervalos, y `geom_smooth()` ajusta un modelo a los datos. Estas transformaciones se especifican con funciones cuyo nombre comienza con `stat_` y, en muchos casos, se pueden usar directamente como geometrías.
+
+#### Qué es una transformación estadística {#subsec:ggplot-stats-que}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.1                                         -->
+<!-- Qué es una transformación estadística                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una **transformación estadística** es una operación que se aplica a los datos antes de dibujarlos. Algunas transformaciones son muy comunes y están integradas en las geometrías habituales. Por ejemplo:
+
+- `geom_bar()` aplica internamente `stat_count()`, que cuenta las observaciones de cada categoría.
+- `geom_histogram()` aplica internamente `stat_bin()`, que agrupa los valores numéricos en intervalos y calcula las frecuencias.
+- `geom_smooth()` aplica internamente `stat_smooth()`, que ajusta un modelo a los datos y calcula la curva ajustada y su banda de confianza.
+- `geom_boxplot()` aplica internamente `stat_boxplot()`, que calcula los cuartiles y la mediana de cada grupo.
+- `geom_density()` aplica internamente `stat_density()`, que estima la densidad de una variable numérica.
+
+En la mayoría de los casos, el usuario no necesita preocuparse por la transformación estadística subyacente: la geometría se encarga de todo. Sin embargo, hay situaciones en las que conviene usar el `stat_*` directamente, porque permite más flexibilidad o porque el resultado es diferente.
+
+---
+
+#### Ejemplos {#subsec:ggplot-stats-ejemplos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 5.2                                         -->
+<!-- Ejemplos                                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Uno de los `stat_*` más útiles es `stat_summary()`, que calcula resúmenes estadísticos por grupo y los dibuja. Por ejemplo, para dibujar la media de `mpg` por número de cilindros:
+
+```{r}
+## Media de mpg por número de cilindros
+ggplot(data = mtcars, mapping = aes(x = factor(cyl), y = mpg)) +
+  stat_summary(fun = mean, geom = "point", size = 3, color = "darkred") +
+  labs(x = "Cilindros", y = "Rendimiento medio (mpg)")
+```
+
+El argumento `fun` indica la función de resumen (en este caso `mean`), y `geom` indica qué geometría usar para representar el resumen (en este caso `"point"`). Otras geometrías útiles con `stat_summary()` son `"bar"`, `"line"`, `"errorbar"` y `"ribbon"`.
+
+Otro `stat_*` muy útil es `stat_function()`, que permite dibujar una función matemática sobre un rango de `x`. Es el equivalente parcial de `curve()` del sistema base, aunque requiere especificar explícitamente el rango de `x` a través del data frame:
+
+```{r}
+## Dibujo de una función matemática con stat_function()
+ggplot(data = data.frame(x = c(-3, 3)), mapping = aes(x = x)) +
+  stat_function(fun = function(x) x^2, color = "darkblue", linewidth = 1.2) +
+  labs(x = "x", y = "f(x)")
+```
+
+En este ejemplo, el data frame solo se usa para definir el rango de `x` que se va a dibujar (de -3 a 3). `stat_function()` evalúa la función en una secuencia de valores de `x` dentro de ese rango y la dibuja como una curva.
+
+---
+
+### Escalas {#sec:ggplot-escalas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 6                                                               -->
+<!-- Escalas                                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las **escalas** controlan la forma en que los valores de las variables se traducen en valores concretos de las estéticas. Cada vez que se mapea una variable a una estética, ggplot2 crea una escala automática que traduce los valores de la variable en valores de la estética (colores, tamaños, posiciones, etc.). Si no se especifica ninguna escala, ggplot2 elige una por defecto en función del tipo de variable y la estética.
+
+#### Qué es una escala {#subsec:ggplot-escalas-que}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.1                                         -->
+<!-- Qué es una escala                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una escala en ggplot2 es una función que asigna valores concretos de una estética (colores, tamaños, formas, etc.) a los valores de una variable. Las escalas más utilizadas se agrupan en las siguientes categorías:
+
+- **Escalas de posición** : controlan los ejes (`scale_x_*`, `scale_y_*`).
+- **Escalas de color** : controlan los colores de bordes y puntos (`scale_color_*`).
+- **Escalas de relleno** : controlan los colores de áreas y barras (`scale_fill_*`).
+- **Escalas de tamaño** : controlan los tamaños de puntos y textos (`scale_size_*`).
+- **Escalas de forma** : controlan las formas de los puntos (`scale_shape_*`).
+- **Escalas de transparencia** : controlan la transparencia (`scale_alpha_*`).
+- **Escalas de tipo de línea** : controlan los tipos de línea (`scale_linetype_*`).
+
+Cada escala se especifica con una función cuyo nombre empieza con `scale_` seguido del nombre de la estética y del tipo de escala. Por ejemplo, `scale_color_manual()` permite especificar manualmente los colores, `scale_y_log10()` aplica una escala logarítmica al eje `y`, y `scale_fill_brewer()` usa las paletas de `RColorBrewer`.
+
+---
+
+#### Escalas de posición {#subsec:ggplot-escalas-posicion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.2                                         -->
+<!-- Escalas de posición                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las escalas de posición controlan los ejes. Las más habituales son:
+
+- **`scale_x_continuous()`** y **`scale_y_continuous()`** : escalas continuas (por defecto para variables numéricas).
+- **`scale_x_discrete()`** y **`scale_y_discrete()`** : escalas discretas (para variables categóricas).
+- **`scale_x_log10()`** y **`scale_y_log10()`** : escalas logarítmicas en base 10.
+- **`scale_x_reverse()`** y **`scale_y_reverse()`** : invierten el sentido del eje.
+- **`scale_x_date()`** y **`scale_y_date()`** : escalas para variables de tipo `Date`.
+
+```{r}
+## Escala logarítmica en el eje y
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  scale_y_log10() +
+  labs(x = "Peso", y = "Rendimiento (escala logarítmica)")
+```
+
+Los argumentos más habituales de estas escalas son:
+
+- **`limits`** : los límites del eje (un vector de dos valores).
+- **`breaks`** : las posiciones donde se dibujan las marcas del eje.
+- **`labels`** : las etiquetas que se muestran en cada marca.
+- **`name`** : el nombre del eje (equivalente a `xlab` o `ylab` del sistema base).
+
+---
+
+#### Escalas de color y relleno {#subsec:ggplot-escalas-color}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.3                                         -->
+<!-- Escalas de color y relleno                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las escalas de color y relleno son las más utilizadas, y hay varias familias según el tipo de variable y el origen de los colores. Las más habituales son:
+
+**Escalas manuales** : permiten especificar una lista de colores. Se usan cuando se tiene una paleta específica en mente.
+
+```{r}
+## Escala de color manual
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, color = factor(cyl))) +
+  geom_point(size = 3) +
+  scale_color_manual(values = c("4" = "steelblue", "6" = "darkorange", "8" = "darkred")) +
+  labs(x = "Peso", y = "Rendimiento (mpg)", color = "Cilindros")
+```
+
+**Escalas basadas en `RColorBrewer`** : usan las paletas que vimos en la Parte 1. Son apropiadas cuando se quiere una paleta diseñada con criterios perceptivos.
+
+```{r}
+## Escala de relleno basada en RColorBrewer
+ggplot(data = mtcars, mapping = aes(x = factor(cyl), fill = factor(cyl))) +
+  geom_bar() +
+  scale_fill_brewer(palette = "Set2") +
+  labs(x = "Cilindros", y = "Frecuencia", fill = "Cilindros")
+```
+
+**Escalas de gradiente** : para variables continuas. Las más habituales son `scale_color_gradient()` y `scale_fill_gradient()`, que interpolan entre dos colores, y `scale_color_gradient2()` y `scale_fill_gradient2()`, que interpolan entre tres colores (para variables divergentes).
+
+```{r}
+## Escala de gradiente para una variable continua
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, color = hp)) +
+  geom_point(size = 3) +
+  scale_color_gradient(low = "lightblue", high = "darkblue") +
+  labs(x = "Peso", y = "Rendimiento (mpg)", color = "Potencia")
+```
+
+**Escalas de `viridis`** : implementan la paleta `viridis`, diseñada para ser perceptivamente uniforme y accesible a personas con daltonismo. Es una de las paletas más recomendadas en la actualidad.
+
+```{r}
+## Escala viridis para una variable continua
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, color = hp)) +
+  geom_point(size = 3) +
+  scale_color_viridis_c() +
+  labs(x = "Peso", y = "Rendimiento (mpg)", color = "Potencia")
+```
+
+---
+
+#### Escalas de tamaño {#subsec:ggplot-escalas-size}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 6.4                                         -->
+<!-- Escalas de tamaño                                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las escalas de tamaño controlan el tamaño de los puntos o del texto. La más habitual es `scale_size()`, que mapea los valores de una variable a un rango de tamaños:
+
+```{r}
+## Escala de tamaño personalizada
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, size = hp)) +
+  geom_point(alpha = 0.7) +
+  scale_size(range = c(2, 8)) +
+  labs(x = "Peso", y = "Rendimiento (mpg)", size = "Potencia")
+```
+
+El argumento `range` especifica el rango de tamaños que se usarán para mapear los valores de la variable. En este caso, los puntos más pequeños tendrán tamaño 2 y los más grandes, tamaño 8.
+
+---
+
+### Facetas {#sec:ggplot-facetas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 7                                                               -->
+<!-- Facetas                                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Una de las ventajas más importantes de ggplot2 sobre el sistema base es la capacidad de dividir un gráfico en **subgráficos** (llamados **facetas**) según los niveles de una o más variables categóricas. Las facetas permiten comparar el mismo tipo de gráfico entre distintos subgrupos de datos, sin necesidad de generar gráficos separados y combinarlos manualmente.
+
+#### `facet_wrap()` para una variable {#subsec:ggplot-facetas-wrap}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.1                                         -->
+<!-- facet_wrap() para una variable                        -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`facet_wrap()` divide el gráfico en subgráficos, uno por cada nivel de una variable categórica, y los distribuye en una cuadrícula. Su sintaxis básica es:
+
+`facet_wrap(facets, nrow = NULL, ncol = NULL, scales = "fixed", ...)`
+
+donde:
+
+- **`facets`** : una fórmula de la forma `~ variable` (o `vars(variable)` en versiones recientes) que indica la variable por la que se divide.
+- **`nrow`, `ncol`** : el número de filas y columnas de la cuadrícula. Si se especifican ambos, deben multiplicar el número de subgráficos.
+- **`scales`** : controla si los ejes se comparten entre subgráficos. Los valores posibles son `"fixed"` (todos los subgráficos usan los mismos límites), `"free"` (cada subgráfico usa sus propios límites), `"free_x"` (libertad solo en el eje `x`) y `"free_y"` (libertad solo en el eje `y`).
+
+```{r}
+## Facetas por número de cilindros
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  facet_wrap(~ factor(cyl), ncol = 3) +
+  labs(x = "Peso", y = "Rendimiento (mpg)")
+```
+
+El resultado es un gráfico con tres subgráficos, uno por cada número de cilindros (4, 6, 8), distribuidos en una sola fila. Cada subgráfico tiene sus propios ejes, pero con los mismos límites, porque `scales = "fixed"` es el valor por defecto.
+
+---
+
+#### `facet_grid()` para dos variables {#subsec:ggplot-facetas-grid}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.2                                         -->
+<!-- facet_grid() para dos variables                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`facet_grid()` divide el gráfico en subgráficos según los niveles de **dos** variables categóricas, distribuyéndolos en una cuadrícula donde las filas corresponden a una variable y las columnas a la otra. Su sintaxis básica es:
+
+`facet_grid(rows, cols, scales = "fixed", ...)`
+
+donde `rows` y `cols` son fórmulas de la forma `variable ~ .` (solo filas), `. ~ variable` (solo columnas) o `var1 ~ var2` (filas y columnas).
+
+```{r}
+## Facetas por dos variables
+datos_facet <- mtcars
+datos_facet$transmision <- factor(ifelse(datos_facet$am == 0, "Automática", "Manual"))
+
+ggplot(data = datos_facet, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  facet_grid(transmision ~ factor(cyl)) +
+  labs(x = "Peso", y = "Rendimiento (mpg)")
+```
+
+El resultado es una cuadrícula en la que cada fila corresponde a un tipo de transmisión y cada columna a un número de cilindros. Los subgráficos comparten los mismos ejes, lo que permite comparar directamente las distribuciones de todos los subgrupos.
+
+---
+
+#### Comparación con `par(mfrow)` del sistema base {#subsec:ggplot-facetas-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 7.3                                         -->
+<!-- Comparación con par(mfrow) del sistema base           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En el sistema base, para dividir un gráfico en subgráficos se usan `par(mfrow = c(nf, nc))` o `layout()`, y se dibuja un gráfico por cada subgrupo con bucles o llamadas repetidas. En ggplot2, en cambio, las facetas se especifican con una sola línea (`facet_wrap()` o `facet_grid()`) y el sistema se encarga de calcular los subgráficos, escalas y etiquetas automáticamente.
+
+Comparación:
+
+- **Sistema base**: se dibuja un gráfico por subgrupo. Los ejes pueden ser compartidos o no, según cómo se configure. El código se repite por cada subgrupo.
+- **ggplot2 con facetas**: se dibuja un único gráfico con facetas. Los ejes se pueden compartir o no, según el argumento `scales`. El código no se repite.
+
+Para la mayoría de los análisis estadísticos, las facetas de ggplot2 son mucho más naturales y menos propensas a errores que los bucles con `par(mfrow)` del sistema base.
+
+---
+
+### Temas {#sec:ggplot-temas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 8                                                               -->
+<!-- Temas                                                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los **temas** controlan el aspecto visual general del gráfico: colores de fondo, tipografía, ejes, cuadrículas, márgenes, etc. A diferencia de las escalas, que afectan a la representación de los datos, los temas afectan a los elementos no vinculados a los datos, es decir, al "marco" del gráfico. Cambiar el tema no modifica la información representada, sino solo su apariencia.
+
+#### Temas predefinidos {#subsec:ggplot-temas-predefinidos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.1                                         -->
+<!-- Temas predefinidos                                    -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+ggplot2 incluye varios temas predefinidos, que se especifican añadiendo una función `theme_*()` al gráfico. Los más utilizados son:
+
+- **`theme_gray()`** : el tema por defecto. Fondo gris claro, cuadrícula blanca, ejes sin líneas.
+- **`theme_bw()`** : fondo blanco, cuadrícula gris, ejes con líneas. Es un estilo más sobrio.
+- **`theme_minimal()`** : fondo blanco, sin cuadrícula salvo por las líneas de los ejes.
+- **`theme_classic()`** : fondo blanco, ejes en negro, sin cuadrícula. Recuerda al estilo del sistema base.
+- **`theme_light()`** : similar a `theme_bw()`, pero con fondo ligeramente más claro.
+- **`theme_dark()`** : fondo oscuro, líneas claras.
+- **`theme_void()`** : elimina todos los elementos no vinculados a los datos (ejes, cuadrículas, títulos). Es útil para gráficos que se van a combinar con otros o para gráficos que se van a exportar sin elementos de marco.
+
+```{r}
+## Tema clásico
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  theme_classic() +
+  labs(x = "Peso", y = "Rendimiento (mpg)")
+```
+
+---
+
+#### Personalización con `theme()` {#subsec:ggplot-temas-theme}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.2                                         -->
+<!-- Personalización con theme()                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `theme()` permite personalizar cada componente del tema. Sus argumentos son pares `elemento = element_*()`, donde `elemento` indica el componente (por ejemplo, `axis.text`, `legend.position`, `plot.title`) y `element_*()` especifica cómo debe verse ese componente. Los cuatro `element_*()` más utilizados son:
+
+- **`element_text()`** : para textos (color, tamaño, fuente, ángulo, alineación, etc.).
+- **`element_line()`** : para líneas (color, grosor, tipo de línea).
+- **`element_rect()`** : para rectángulos (color de fondo, color de borde, grosor).
+- **`element_blank()`** : elimina el componente.
+
+```{r}
+## Personalización de varios elementos del tema
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point(color = "darkblue", size = 2) +
+  labs(title = "Relación entre peso y rendimiento",
+       subtitle = "Datos del conjunto mtcars",
+       x = "Peso (1000 lb)",
+       y = "Rendimiento (millas por galón)") +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 14, face = "bold", color = "darkblue"),
+    plot.subtitle = element_text(size = 11, color = "gray40"),
+    axis.text = element_text(size = 10),
+    axis.title = element_text(size = 11, face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+```
+
+---
+
+#### Comparación con `par()` del sistema base {#subsec:ggplot-temas-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 8.3                                         -->
+<!-- Comparación con par() del sistema base                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Los temas de ggplot2 cumplen una función análoga a la de los parámetros de `par()` en el sistema base, pero con un enfoque más estructurado y con mayor control sobre cada componente. La siguiente tabla compara algunas de las equivalencias más habituales:
+
+```{r, echo=FALSE}
+tabla_temas <- data.frame(
+  `Elemento` = c(
+    "Márgenes",
+    "Fondo del panel",
+    "Cuadrícula",
+    "Título principal",
+    "Etiquetas de ejes",
+    "Tamaño del texto"
+  ),
+  `Sistema base` = c(
+    "`par(mar = ...)`",
+    "`par(bg = ...)`",
+    "`grid()`",
+    "`main` en `plot()`",
+    "`xlab`, `ylab`",
+    "`par(cex = ...)`"
+  ),
+  ggplot2 = c(
+    "`theme(plot.margin = ...)`",
+    "`theme(panel.background = ...)`",
+    "`theme(panel.grid = ...)`",
+    "`labs(title = ...)`",
+    "`labs(x = ..., y = ...)`",
+    "`theme(text = element_text(size = ...))`"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla_temas,
+  escape = FALSE,
+  col.names = c("Elemento", "Sistema base", "ggplot2"),
+  align = "l"
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "8.6em" else "12em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "10em" else "14em") |>
+  kableExtra::column_spec(3, width = if (knitr::is_latex_output()) "15.8em" else "22em")
+```
+
+La diferencia fundamental es que en el sistema base los parámetros gráficos son **globales**: se aplican a todos los gráficos que se dibujen a partir de ese momento, y hay que restaurarlos manualmente con `par(op)`. En ggplot2, en cambio, los temas se especifican **por gráfico**: cada gráfico puede tener su propio tema, y los cambios no afectan a los demás.
+
+---
+
+### Leyendas {#sec:ggplot-leyendas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 9                                                               -->
+<!-- Leyendas                                                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Las **leyendas** son uno de los elementos que ggplot2 genera automáticamente cuando se mapea una variable a una estética no posicional (color, tamaño, forma, etc.). A diferencia del sistema base, donde la leyenda hay que construirla manualmente con `legend()`, en ggplot2 la leyenda es el resultado natural del mapeo, y su aspecto puede personalizarse de muchas formas.
+
+#### Generación automática {#subsec:ggplot-leyendas-auto}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.1                                         -->
+<!-- Generación automática                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cada vez que se mapea una variable a una estética no posicional, ggplot2 añade una leyenda que asocia cada valor de la variable con su valor correspondiente de la estética. Por ejemplo, si se mapea `cyl` a `color`, la leyenda muestra un color por cada valor de `cyl`.
+
+```{r}
+## Leyenda generada automáticamente
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, color = factor(cyl))) +
+  geom_point(size = 3) +
+  labs(x = "Peso", y = "Rendimiento (mpg)", color = "Cilindros")
+```
+
+---
+
+#### Control de la posición {#subsec:ggplot-leyendas-posicion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.2                                         -->
+<!-- Control de la posición                                -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La posición de la leyenda se controla con el argumento `legend.position` del tema. Los valores posibles son `"right"` (por defecto), `"left"`, `"top"`, `"bottom"` y `"none"` (para eliminar la leyenda). También se puede especificar una posición numérica `c(x, y)` con coordenadas entre 0 y 1.
+
+```{r}
+## Leyenda en la parte inferior
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, color = factor(cyl))) +
+  geom_point(size = 3) +
+  labs(x = "Peso", y = "Rendimiento (mpg)", color = "Cilindros") +
+  theme(legend.position = "bottom")
+```
+
+---
+
+#### Personalización {#subsec:ggplot-leyendas-personalizacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 9.3                                         -->
+<!-- Personalización                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Además de la posición, se pueden personalizar otros aspectos de la leyenda, como el título, las etiquetas y el espaciado:
+
+```{r}
+## Leyenda personalizada
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, color = factor(cyl))) +
+  geom_point(size = 3) +
+  scale_color_manual(
+    values = c("4" = "steelblue", "6" = "darkorange", "8" = "darkred"),
+    name = "Número de cilindros",
+    labels = c("4 cilindros", "6 cilindros", "8 cilindros")
+  ) +
+  labs(x = "Peso", y = "Rendimiento (mpg)") +
+  theme(
+    legend.position = "top",
+    legend.title = element_text(face = "bold"),
+    legend.text = element_text(size = 10)
+  )
+```
+
+---
+
+### Etiquetas y anotaciones {#sec:ggplot-labels}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 10                                                              -->
+<!-- Etiquetas y anotaciones                                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Además de las geometrías que representan los datos, ggplot2 proporciona herramientas específicas para añadir **etiquetas** (título, subtítulo, pie de página) y **anotaciones** (texto, rectángulos, líneas) al gráfico. Estas herramientas se usan cuando se quiere enriquecer el gráfico con información contextual que no proviene directamente de los datos.
+
+#### `labs()` para etiquetas {#subsec:ggplot-labels-labs}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 10.1                                        -->
+<!-- labs() para etiquetas                                 -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `labs()` permite especificar el título, el subtítulo, la leyenda del eje horizontal, la leyenda del eje vertical, el pie de página y los títulos de las leyendas de las estéticas. Su sintaxis básica es:
+
+`labs(title = NULL, subtitle = NULL, caption = NULL, x = NULL, y = NULL, color = NULL, fill = NULL, size = NULL, ...)`
+
+```{r}
+## Gráfico con todas las etiquetas
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg, color = factor(cyl))) +
+  geom_point(size = 3) +
+  labs(
+    title = "Relación entre peso y rendimiento",
+    subtitle = "Datos del conjunto mtcars (1974)",
+    caption = "Fuente: Motor Trend Car Road Tests",
+    x = "Peso (1000 lb)",
+    y = "Rendimiento (millas por galón)",
+    color = "Número de cilindros"
+  )
+```
+
+---
+
+#### `annotate()` para anotaciones {#subsec:ggplot-labels-annotate}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 10.2                                        -->
+<!-- annotate() para anotaciones                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `annotate()` permite añadir anotaciones al gráfico que no provienen de los datos: texto, rectángulos, líneas, segmentos, etc. Su sintaxis básica es:
+
+`annotate(geom, x, y, xmin, xmax, ymin, ymax, label, ...)`
+
+donde `geom` indica el tipo de anotación (`"text"`, `"rect"`, `"segment"`, `"point"`, etc.) y los demás argumentos dependen del tipo.
+
+```{r}
+## Anotaciones de texto y rectángulo
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point() +
+  annotate("rect", xmin = 4, xmax = 5.5, ymin = 10, ymax = 20,
+           alpha = 0.2, fill = "darkred") +
+  annotate("text", x = 4.75, y = 25,
+           label = "Automóviles pesados", color = "darkred", size = 4) +
+  labs(x = "Peso", y = "Rendimiento (mpg)")
+```
+
+Las anotaciones con `annotate()` son útiles para destacar regiones del gráfico, marcar puntos notables o añadir comentarios sobre los datos.
+
+---
+
+### Composición de múltiples gráficos {#sec:ggplot-composicion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 11                                                              -->
+<!-- Composición de múltiples gráficos                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+En muchas ocasiones conviene combinar varios gráficos de ggplot2 en una misma figura. Para esto, el sistema base ofrece `par(mfrow = ...)` y `layout()`, pero no se integran bien con ggplot2. La solución moderna es el paquete **`patchwork`**, que permite combinar gráficos de ggplot2 con una sintaxis muy intuitiva basada en operadores.
+
+#### Instalación y carga {#subsec:ggplot-composicion-instalacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 11.1                                        -->
+<!-- Instalación y carga                                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+install.packages("patchwork")
+library(patchwork)
+```
+
+```{r, echo=FALSE}
+library(patchwork)
+```
+
+---
+
+#### Combinación con operadores {#subsec:ggplot-composicion-operadores}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 11.2                                        -->
+<!-- Combinación con operadores                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`patchwork` utiliza operadores aritméticos para combinar gráficos:
+
+- **`+`** : coloca dos gráficos uno al lado del otro.
+- **`/`** : coloca dos gráficos uno encima del otro.
+- **`|`** : coloca dos gráficos uno al lado del otro (similar a `+`, pero con más flexibilidad).
+- **`&`** : aplica un tema a todos los gráficos.
+
+```{r}
+## Dos gráficos lado a lado
+p1 <- ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point(color = "darkblue") +
+  labs(title = "Peso vs. rendimiento")
+
+p2 <- ggplot(data = mtcars, mapping = aes(x = hp, y = mpg)) +
+  geom_point(color = "darkred") +
+  labs(title = "Potencia vs. rendimiento")
+
+p1 + p2
+```
+
+```{r}
+## Dos gráficos uno encima del otro
+p1 / p2
+```
+
+---
+
+#### Composición más compleja {#subsec:ggplot-composicion-compleja}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 11.3                                        -->
+<!-- Composición más compleja                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Para composiciones más complejas, se pueden combinar los operadores y usar la función `plot_layout()` para especificar el número de columnas, la proporción de cada celda, etc.
+
+```{r}
+## Composición 2x2 con plot_layout()
+p3 <- ggplot(data = mtcars, mapping = aes(x = factor(cyl), y = mpg)) +
+  geom_boxplot(fill = "steelblue") +
+  labs(title = "Distribución por cilindros")
+
+p4 <- ggplot(data = mtcars, mapping = aes(x = mpg, fill = factor(cyl))) +
+  geom_density(alpha = 0.4) +
+  labs(title = "Densidad por cilindros")
+
+(p1 + p2) / (p3 + p4)
+```
+
+La ventaja de `patchwork` es que la sintaxis refleja directamente la disposición deseada: `+` y `|` para composiciones horizontales, `/` para verticales, y paréntesis para agrupar. Esto lo hace mucho más intuitivo que las alternativas como `gridExtra::grid.arrange()`, que requiere especificar explícitamente el número de filas y columnas y pasar los gráficos en el orden correcto.
+
+---
+
+### Guardar gráficos con `ggsave()` {#sec:ggplot-ggsave}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 12                                                              -->
+<!-- Guardar gráficos con ggsave()                                           -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+En la Parte 1 vimos cómo guardar gráficos con `png()`, `pdf()` y `dev.off()`. En ggplot2, la forma recomendada de guardar gráficos es la función `ggsave()`, que se encarga de abrir el dispositivo, dibujar el gráfico y cerrarlo, todo en una sola llamada.
+
+
+#### Sintaxis de `ggsave()` {#subsec:ggplot-ggsave-sintaxis}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 12.1                                        -->
+<!-- Sintaxis de ggsave()                                  -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+`ggsave()` tiene la siguiente sintaxis:
+
+`ggsave(filename, plot = last_plot(), width = NA, height = NA, units = c("in", "cm", "mm", "px"), dpi = 300, ...)`
+
+donde:
+
+- **`filename`** : la ruta del archivo de salida. La extensión del archivo determina el formato (por ejemplo, `.png`, `.pdf`, `.svg`, `.jpg`, `.tiff`).
+- **`plot`** : el gráfico que se quiere guardar. Por defecto es `last_plot()`, que es el último gráfico dibujado. También se puede pasar un objeto de clase `ggplot` guardado previamente en una variable.
+- **`width`, `height`** : las dimensiones del gráfico, en las unidades indicadas por `units`.
+- **`units`** : las unidades de las dimensiones (`"in"`, `"cm"`, `"mm"`, `"px"`). Por defecto, `"in"` (pulgadas).
+- **`dpi`** : la resolución en puntos por pulgada, solo para formatos de mapa de bits (PNG, JPEG, TIFF). Por defecto es 300.
+
+---
+
+#### Ejemplos {#subsec:ggplot-ggsave-ejemplos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 12.2                                        -->
+<!-- Ejemplos                                              -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+```{r, eval=FALSE}
+## Guardar el último gráfico como PNG
+ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point()
+
+ggsave("grafico.png", width = 8, height = 6, dpi = 300)
+```
+
+```{r, eval=FALSE}
+## Guardar un gráfico específico como PDF
+p <- ggplot(data = mtcars, mapping = aes(x = wt, y = mpg)) +
+  geom_point()
+
+ggsave("grafico.pdf", plot = p, width = 8, height = 6)
+```
+
+---
+
+#### Comparación con `png()` y `dev.off()` {#subsec:ggplot-ggsave-comparacion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 12.3                                        -->
+<!-- Comparación con png() y dev.off()                     -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La función `ggsave()` ofrece varias ventajas sobre el enfoque tradicional de `png()` ... `dev.off()`:
+
+- **No hay que abrir ni cerrar dispositivos manualmente.** `ggsave()` se encarga de todo.
+- **La extensión del archivo determina el formato.** No hay que recordar qué función usar para cada formato.
+- **Por defecto, guarda el último gráfico dibujado.** Esto es cómodo cuando se está explorando un conjunto de datos y se quiere guardar el gráfico actual sin asignarlo a una variable.
+- **Acepta un gráfico como argumento**, lo que permite guardar gráficos guardados previamente sin necesidad de volver a dibujarlos.
+
+El único caso en el que conviene usar `png()` ... `dev.off()` en lugar de `ggsave()` es cuando se quieren guardar gráficos de la Parte 1 (sistema base) o cuando se necesita un control muy específico sobre el dispositivo gráfico.
+
+---
+
+### Aplicaciones {#sec:ggplot-aplicaciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 13                                                              -->
+<!-- Aplicaciones                                                            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Como en la Parte 1, cerramos el capítulo con un conjunto de aplicaciones de ggplot2 en distintas áreas de la ciencia. Estas aplicaciones ilustran cómo el modelo declarativo de ggplot2 permite construir gráficos complejos con relativamente poco código, especialmente cuando los datos están en formato tidy.
+
+#### Análisis de la evolución de una serie económica {#subsec:ggplot-aplic-serie}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 13.1                                        -->
+<!-- Análisis de la evolución de una serie económica       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Consideremos una serie simulada con el PIB trimestral de dos países a lo largo de diez años. Queremos representar la evolución y comparar los dos países.
+
+```{r}
+## Serie simulada
+set.seed(123)
+pib <- data.frame(
+  trimestre = rep(seq(as.Date("2014-01-01"), by = "quarter", length.out = 40), 2),
+  pais = rep(c("Argentina", "Brasil"), each = 40),
+  valor = c(
+    100 * (1.015)^(0:39) + rnorm(40, sd = 3),
+    120 * (1.008)^(0:39) + rnorm(40, sd = 4)
+  )
+)
+
+## Gráfico de la evolución del PIB
+ggplot(data = pib, mapping = aes(x = trimestre, y = valor, color = pais)) +
+  geom_line(linewidth = 1.2) +
+  labs(
+    title = "Evolución del PIB trimestral",
+    subtitle = "Serie simulada de Argentina y Brasil",
+    x = "Trimestre",
+    y = "PIB (índice)",
+    color = "País"
+  ) +
+  theme_minimal()
+```
+
+
+---
+
+#### Comparación de distribuciones entre grupos {#subsec:ggplot-aplic-distribuciones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 13.2                                        -->
+<!-- Comparación de distribuciones entre grupos            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Supongamos que tenemos las mediciones de un experimento con tres tratamientos distintos, y queremos comparar las distribuciones de la variable respuesta.
+
+```{r}
+## Datos simulados de un experimento
+set.seed(123)
+experimento <- data.frame(
+  tratamiento = rep(c("Control", "Tratamiento A", "Tratamiento B"), each = 50),
+  respuesta = c(
+    rnorm(50, mean = 10, sd = 2),
+    rnorm(50, mean = 12, sd = 2.5),
+    rnorm(50, mean = 11, sd = 1.5)
+  )
+)
+
+## Comparación con violines y cajas
+ggplot(data = experimento, mapping = aes(x = tratamiento, y = respuesta, fill = tratamiento)) +
+  geom_violin(alpha = 0.6) +
+  geom_boxplot(width = 0.15, fill = "white") +
+  labs(
+    title = "Comparación de tres tratamientos",
+    x = NULL,
+    y = "Respuesta"
+  ) +
+  theme_classic() +
+  theme(legend.position = "none")
+```
+
+---
+
+#### Análisis de una serie temporal con facetas {#subsec:ggplot-aplic-facetas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 13.3                                        -->
+<!-- Análisis de una serie temporal con facetas            -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Supongamos que tenemos una serie temporal de varios países y queremos comparar sus trayectorias. Las facetas de ggplot2 son la herramienta ideal para este tipo de análisis.
+
+```{r}
+## Serie temporal de varios países
+set.seed(123)
+paises <- c("Argentina", "Brasil", "Chile", "Uruguay")
+serie_multi <- data.frame(
+  anio = rep(2010:2023, times = 4),
+  pais = rep(paises, each = 14),
+  valor = c(
+    100 * (1.02)^(0:13),
+    110 * (1.015)^(0:13),
+    120 * (1.018)^(0:13),
+    90  * (1.025)^(0:13)
+  ) + rnorm(56, sd = 2)
+)
+
+## Facetas por país
+ggplot(data = serie_multi, mapping = aes(x = anio, y = valor)) +
+  geom_line(linewidth = 1, color = "darkblue") +
+  geom_point(size = 1.5, color = "darkblue") +
+  facet_wrap(~ pais, ncol = 2, scales = "free_y") +
+  labs(
+    title = "Evolución económica por país",
+    x = "Año",
+    y = "Valor (índice)"
+  ) +
+  theme_minimal()
+```
+
+
+---
+
+
+### Consejos prácticos para ggplot2 {#sec:ggplot-consejos}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 14                                                              -->
+<!-- Consejos prácticos para ggplot2                                         -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+Cerramos el capítulo con un conjunto de recomendaciones prácticas para el uso de ggplot2. Como en la Parte 1, no son reglas rígidas, sino criterios que ayudan a producir gráficos más claros y menos propensos a errores.
+
+#### Buenas prácticas {#subsec:ggplot-consejos-buenas}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 14.1                                        -->
+<!-- Buenas prácticas                                      -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+- **Guardar los gráficos como objetos.** Es más fácil construir un gráfico por partes si se asigna a una variable y se van añadiendo capas con `+`. Esto también permite reutilizar el gráfico en distintos contextos.
+
+- **Usar `labs()` para las etiquetas.** Es más claro que especificar los nombres de los ejes directamente con `xlab` y `ylab`, y permite especificar también título, subtítulo y pie de página en una sola llamada.
+
+- **Evitar valores fijos dentro de `aes()`.** Si se quiere un color fijo, especificarlo fuera de `aes()`; si se quiere mapear una variable, especificarla dentro. Confundir los dos casos es una fuente frecuente de errores.
+
+- **Ordenar los niveles de los factores para controlar el orden.** Por defecto, los niveles se ordenan alfabéticamente, lo que puede no coincidir con el orden natural de la variable. Para controlar el orden, se usa `factor(x, levels = c(...))`.
+
+- **Usar `theme_minimal()`, `theme_classic()` o `theme_bw()` para gráficos publicables.** El tema por defecto (`theme_gray()`) es adecuado para la exploración, pero para materiales finales conviene usar un tema más sobrio.
+
+- **Aprovechar las facetas en lugar de repetir gráficos.** Si se quiere comparar el mismo tipo de gráfico entre varios subgrupos, las facetas son más naturales y menos propensas a errores que generar gráficos separados.
+
+---
+
+#### Errores comunes {#subsec:ggplot-consejos-errores}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 14.2                                        -->
+<!-- Errores comunes                                       -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+- **Confundir `color` con `fill`.** En general, `color` se usa para el borde o el trazo (puntos, líneas, textos), y `fill` para el relleno de áreas y barras (boxplots, barras, densidades). Aplicar `color` a una geometría que espera `fill` puede dar resultados inesperados.
+
+- **Olvidar `aes()`.** Es fácil escribir `ggplot(data, x = wt, y = mpg)` cuando lo correcto es `ggplot(data, aes(x = wt, y = mpg))`. El error se detecta rápidamente, pero conviene tenerlo presente.
+
+- **No ordenar los niveles de un factor.** Si se quiere que un gráfico de barras muestre las categorías en un orden específico, hay que ordenar los niveles del factor antes de graficarlo.
+
+- **Abusar de `theme()`.** Es tentador personalizar cada elemento del tema, pero un gráfico con demasiadas personalizaciones puede volverse difícil de leer. Conviene empezar con un tema predefinido y modificar solo lo necesario.
+
+- **No verificar el formato de los datos.** ggplot2 espera datos en formato tidy. Si los datos no están en ese formato, los gráficos pueden no tener el aspecto esperado. En esos casos, conviene transformar los datos con `tidyr` antes de graficar.
+
+- **Confundir `geom_bar()` con `geom_col()`.** `geom_bar()` cuenta las observaciones, `geom_col()` toma las alturas. Es un error frecuente al comienzo.
+
+---
+
+#### Cuándo usar ggplot2 y cuándo base R {#subsec:ggplot-consejos-eleccion}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Subección 14.3                                        -->
+<!-- Cuándo usar ggplot2 y cuándo base R                   -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+La siguiente tabla resume las recomendaciones sobre cuándo usar cada sistema:
+
+```{r, echo=FALSE}
+tabla_eleccion <- data.frame(
+  `Tipo de gráfico` = c(
+    "Gráficos rápidos de funciones",
+    "Figuras clásicas de cálculo",
+    "Curvas paramétricas y polares",
+    "Superficies 3D",
+    "Gráficos estadísticos",
+    "Comparaciones entre grupos",
+    "Gráficos con facetas",
+    "Visualizaciones publicables"
+  ),
+  `Sistema recomendado` = c(
+    "Base R (`curve()`)",
+    "Base R",
+    "Base R",
+    "Base R (`persp()`)",
+    "ggplot2",
+    "ggplot2 (facetas o geometrías específicas)",
+    "ggplot2 (`facet_wrap()`, `facet_grid()`)",
+    "ggplot2 (con `theme_*()`)"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(
+  tabla_eleccion,
+  escape = FALSE,
+  col.names = c("Tipo de gráfico", "Sistema recomendado"),
+  align = "l"
+) |>
+  kableExtra::kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center",
+    font_size = 14
+  ) |>
+  kableExtra::row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#03495C"
+  ) |>
+  kableExtra::column_spec(1, width = if (knitr::is_latex_output()) "15.8em" else "20em") |>
+  kableExtra::column_spec(2, width = if (knitr::is_latex_output()) "19.8em" else "25em")
+```
+
+
+---
+
+
+### Conexión con capítulos posteriores y extensiones de ggplot2 {#sec:ggplot-extensiones}
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- Sección 15                                                              -->
+<!-- Conexión con capítulos posteriores y extensiones de ggplot2             -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+
+A lo largo de este capítulo hemos presentado el sistema gráfico base y el sistema ggplot2. Ambos se usarán intensivamente en los capítulos siguientes del libro, donde los gráficos son una herramienta fundamental para ilustrar conceptos, verificar resultados y comunicar conclusiones.
+
+Además de los paquetes presentados, el ecosistema de ggplot2 incluye un número creciente de **extensiones** que amplían sus capacidades. Mencionamos a continuación algunas de las más utilizadas, para que el lector sepa que existen y pueda explorarlas según sus necesidades:
+
+- **`GGally`** : extensiones para matrices de dispersión, gráficos de pares y otras visualizaciones multivariadas.
+- **`ggcorrplot`** : gráficos de matrices de correlación.
+- **`ggpubr`** : gráficos con anotaciones estadísticas, comparaciones múltiples y ajustes de estilo para publicaciones.
+- **`ggridges`** : gráficos de crestas (*ridge plots*) para comparar distribuciones.
+- **`gganimate`** : gráficos animados.
+- **`plotly`** : gráficos interactivos, con zoom, selección y tooltips.
+- **`patchwork`** : composición de múltiples gráficos (ya presentado en la sección 11).
+- **`ggrepel`** : etiquetas que no se superponen (ya mencionado en la sección 4.8).
+- **`ggthemes`** : temas adicionales inspirados en publicaciones, películas, etc.
+- **`sf` y `tmap`** : gráficos de datos espaciales, con soporte específico para mapas.
+
+Cada uno de estos paquetes se integra con ggplot2 de forma natural, y su estudio detallado excede los alcances de este capítulo. El lector interesado puede consultar la documentación oficial de cada uno para explorar sus capacidades.
+
+Con esto cerramos el capítulo 5. A lo largo de sus dos partes hemos recorrido las herramientas gráficas más importantes de R, tanto del sistema base como del ecosistema tidyverse, y hemos visto cómo elegir entre ellos según el tipo de gráfico y el contexto. El lector está ahora preparado para producir gráficos de calidad en cualquier área de la matemática aplicada, y para seguir explorando las extensiones y paquetes específicos que mejor se adapten a sus necesidades.
+
+---
+
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
+<!-- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% -->
